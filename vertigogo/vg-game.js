@@ -13,34 +13,30 @@ const cleanCos = (c) => { c = c || {}; const n = (v, m) => { v = Math.floor(Numb
 const r2 = (v) => Math.round(v * 100) / 100;
 
 // ---------- parcours vérifiés, mis en cache ----------
-const cache = new Map();
+// La vérification complète prend plusieurs secondes, elle tourne dans un fil à part (vg-build.js).
+const cache = new Map(); const pending = new Map();
+let Worker = null; try { Worker = require("worker_threads").Worker; } catch (e) { Worker = null; }
 function dayLabel() { try { return new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } }
-function getCourse(opts) {
-  const key = JSON.stringify([opts.seed, opts.zones, opts.diff, opts.pool]); const hit = cache.get(key); if (hit) return hit;
-  let best = null;
-  for (let salt = 0; salt < 12; salt++) {
-    let noSc = []; let C = Cr.generate(Object.assign({}, opts, { salt })); let r = Pilot.validate(C);
-    // un raccourci secret ne doit jamais gêner la route normale, on retire ceux qui sont près d'un lien en échec
-    if (!r.ok && C.secrets.length) {
-      const near = (sc, bi) => { const b = C.boxes[bi]; return sc.pads.concat([sc.from]).some((pi) => { const p = C.boxes[pi]; return Math.hypot((p.x0 + p.x1) / 2 - (b.x0 + b.x1) / 2, (p.z0 + p.z1) / 2 - (b.z0 + b.z1) / 2) < 9 && Math.abs(p.y1 - b.y1) < 9; }); };
-      const drop = C.secrets.filter((sc) => r.bad.some((x) => near(sc, C.nodes[x.k]) || near(sc, C.nodes[x.k + 1]))).map((sc) => sc.id);
-      if (drop.length) { noSc = drop; C = Cr.generate(Object.assign({}, opts, { salt, noSc })); r = Pilot.validate(C); }
-    }
-    if (r.ok) {
-      // chaque raccourci gardé doit être faisable par le pilote, plot par plot
-      const bad = C.secrets.filter((sc) => !secretOk(C, sc)).map((sc) => sc.id);
-      if (bad.length) { noSc = noSc.concat(bad); C = Cr.generate(Object.assign({}, opts, { salt, noSc })); }
-      best = { C, salt, noSc, ok: true, bad: 0 }; break;
-    }
-    if (!best || r.bad.length < best.bad) best = { C, salt, noSc, ok: false, bad: r.bad.length };
-  }
+const keyOf = (opts) => JSON.stringify([opts.seed, opts.zones, opts.diff, opts.pool]);
+function finishCourse(key, opts, b) {
+  const C = Cr.generate(Object.assign({}, opts, { salt: b.salt, skip: b.skip, noAlt: b.noAlt, noSc: b.noSc }));
+  const best = { C, salt: b.salt, skip: b.skip || [], noAlt: b.noAlt || [], noSc: b.noSc || [], ok: !!b.ok, bad: b.bad || 0 };
   if (!best.ok) console.error("vertigogo, aucun parcours entièrement vérifié pour", key, "meilleur", best.bad, "liens douteux");
   cache.set(key, best); if (cache.size > 30) cache.delete(cache.keys().next().value); return best;
 }
-function secretOk(C, sc) {
-  const C2 = Object.assign({}, C, { nodes: [sc.from].concat(sc.pads, [sc.to]) });
-  for (let k = 0; k + 1 < C2.nodes.length; k++) { let good = false; for (const t0 of [0, 2.3]) { if (Pilot.checkLink(C2, k, t0, 14).ok) { good = true; break; } } if (!good) return false; }
-  return true;
+function getCourse(opts, cb) {
+  const key = keyOf(opts); const hit = cache.get(key); if (hit) return cb(hit);
+  if (pending.has(key)) { pending.get(key).push(cb); return; }
+  pending.set(key, [cb]); const done = (b) => { const list = pending.get(key) || []; pending.delete(key); let best; try { best = finishCourse(key, opts, b); } catch (e) { console.error("vertigogo parcours", e); best = finishCourse(key, opts, { salt: 0, skip: [] }); } list.forEach((f) => { try { f(best); } catch (e) { console.error("vertigogo", e); } }); };
+  if (Worker) {
+    try {
+      const w = new Worker(require("path").join(__dirname, "vg-build.js")); let fired = false; const end = (b) => { if (fired) return; fired = true; try { w.terminate(); } catch (e) { /* rien */ } done(b); };
+      w.on("message", (m) => { if (m && m.err) { console.error("vertigogo construction", m.err); end(Pilot.build(Cr, opts)); } else end(m); });
+      w.on("error", (e) => { console.error("vertigogo fil de construction", e); end(Pilot.build(Cr, opts)); });
+      w.postMessage(opts); return;
+    } catch (e) { console.error("vertigogo, pas de fil", e); }
+  }
+  setImmediate(() => done(Pilot.build(Cr, opts)));
 }
 const daily = new Map(); // date -> [{name, t}]
 function addDaily(day, name, t) { let a = daily.get(day); if (!a) { a = []; daily.set(day, a); if (daily.size > 5) daily.delete(daily.keys().next().value); } a.push({ name, t: r2(t) }); a.sort((x, y) => x.t - y.t); if (a.length > 10) a.length = 10; }
@@ -59,12 +55,15 @@ function start(room, api) {
   setImmediate(() => { try { prepare(room); } catch (e) { console.error("vertigogo prepare", e); } });
 }
 function prepare(room) {
-  const g = room.g; if (!g || g.timer) return; const r = getCourse(g.opts); const C = r.C; g.C = C; g.salt = r.salt; g.noSc = r.noSc || []; g.cpOrder = {}; C.cps.forEach((bi, i) => { g.cpOrder[bi] = i + 1; });
+  const g = room.g; if (!g || g.timer) return; getCourse(g.opts, (r) => { if (room.g !== g || g.timer) return; try { prepared(room, r); } catch (e) { console.error("vertigogo prepare", e); } });
+}
+function prepared(room, r) {
+  const g = room.g; const C = r.C; g.C = C; g.salt = r.salt; g.noSc = r.noSc || []; g.skip = r.skip || []; g.noAlt = r.noAlt || []; g.cpOrder = {}; C.cps.forEach((bi, i) => { g.cpOrder[bi] = i + 1; });
   const sb = C.boxes[C.startBox]; const cx = (sb.x0 + sb.x1) / 2, cz = (sb.z0 + sb.z1) / 2;
   const n = room.players.length; room.players.forEach((p, i) => {
     const col = i % 4, row = Math.floor(i / 4); const x = cx + (col - 1.5) * 1.9, z = cz + (row - 0.5) * 2.2 + 0.0;
     const pl = { id: p.id, idx: i, name: p.name, bot: !!p.isBot, x, y: 0, z, ry: C.start.ry, a: 0, s: 0, on: C.startBox, best: 0, bestT: 0, cp: 0, cpN: 0, fin: null, falls: 0, pen: 0, lastT: Date.now(), good: { x, y: 0, z }, viol: 0, away: !p.isBot && !p.connected, vy: 0 };
-    if (p.isBot) { const W = S.makeWorld(C); const P = S.newPlayer(x, 0, z, 0); P.on = C.startBox; pl.sim = { W, P, pilot: Pilot.create(W, C, p.level || "moyen", Math.random), delay: 0.6 + Math.random() * 1.6 }; }
+    if (p.isBot) { const W = S.makeWorld(C); const P = S.newPlayer(x, 0, z, 0); P.on = C.startBox; pl.sim = { W, P, pilot: Object.assign(Pilot.create(W, C, p.level || "moyen", Math.random), { giveUp: true }), delay: 0.6 + Math.random() * 1.6 }; }
     g.pl[p.id] = pl;
   });
   // cordées, dans l'ordre du salon
@@ -75,7 +74,7 @@ function prepare(room) {
   g.timer = setInterval(() => { try { loop(room); } catch (e) { console.error("vertigogo loop", e); } }, 8); if (g.timer.unref) g.timer.unref();
 }
 function courseMsg(room) {
-  const g = room.g; const C = g.C; return { opts: Object.assign({}, g.opts, { salt: g.salt, noSc: g.noSc }), mode: g.mode, seed: g.seedLabel, day: g.day, tl: g.tl, summit: C.summitTop, lava: g.lava || null, mate: g.mate || {}, players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, bot: !!p.isBot })), cos: cosMap(room), left: Math.max(0, (g.tCount - Date.now()) / 1000) };
+  const g = room.g; const C = g.C; return { opts: Object.assign({}, g.opts, { salt: g.salt, noSc: g.noSc, skip: g.skip, noAlt: g.noAlt }), mode: g.mode, seed: g.seedLabel, day: g.day, tl: g.tl, summit: C.summitTop, lava: g.lava || null, mate: g.mate || {}, players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, bot: !!p.isBot })), cos: cosMap(room), left: Math.max(0, (g.tCount - Date.now()) / 1000) };
 }
 function onDestroy(room) { if (room.g && room.g.timer) { clearInterval(room.g.timer); room.g.timer = null; } }
 
@@ -208,5 +207,5 @@ function onReconnect(room, p) { const g = room.g; if (!g) return; if (g.pl[p.id]
 function onDisconnect(room, p) { const g = room.g; if (!g) return; if (g.pl && g.pl[p.id]) g.pl[p.id].away = true; }
 function onLeave(room, p) { const g = room.g; if (!g) return; if (g.pl && g.pl[p.id]) g.pl[p.id].away = true; if (!room.players.some((x) => !x.isBot && !x.left)) onDestroy(room); }
 // préchauffe le parcours du jour, pour que la première partie ne fasse pas attendre
-function warm() { setTimeout(() => { try { getCourse(Rules.courseOpts(Rules.normalize({ mode: "jour" }), dayLabel())); } catch (e) { console.error(e); } }, 4000).unref(); }
+function warm() { setTimeout(() => { try { getCourse(Rules.courseOpts(Rules.normalize({ mode: "jour" }), dayLabel()), () => {}); } catch (e) { console.error(e); } }, 4000).unref(); }
 module.exports = { start, bind, onDestroy, onReconnect, onDisconnect, onLeave, canReturn: (room) => !!(room.g && room.g.over), cleanCos, warm, getCourse, dayLabel };

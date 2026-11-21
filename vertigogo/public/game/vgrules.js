@@ -19,7 +19,7 @@
       { id: "timeLimit", label: "Temps maximum", type: "range", min: 5, max: 30, step: 5, default: 15, unit: " min", info: "La partie s'arrête quand tout le monde a fini ou quand le temps est écoulé." },
     ] },
     { category: "🌆 Les environnements", rules: [
-      { id: "pool", label: "Environnements possibles", type: "multi", default: Cr.THEMES.map((t, i) => String(i)), options: Cr.NAMES.map((n, i) => ({ value: String(i), label: n, desc: Cr.BLURBS[i] })), info: "Les zones s'empilent toujours dans le même ordre, de la plage au pied de la tour jusqu'à l'espace tout en haut. Décoche celles que tu ne veux pas croiser.", showIf: { mode: ["classique", "points", "chrono", "lave", "corde"] } },
+      { id: "pool", label: "Environnements possibles", type: "multi", default: Cr.THEMES.map((t, i) => String(i)), options: Cr.NAMES.map((n, i) => ({ value: String(i), label: n, desc: Cr.BLURBS[i] })), info: "Les univers s'empilent toujours dans le même ordre, de la rue en vrac au pied de la tour jusqu'à l'espace tout en haut. Décoche ceux que tu ne veux pas croiser.", showIf: { mode: ["classique", "points", "chrono", "lave", "corde"] } },
     ] },
   ];
   const allRules = () => SCHEMA.reduce((a, c) => a.concat(c.rules), []);

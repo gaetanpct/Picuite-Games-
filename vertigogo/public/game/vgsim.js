@@ -19,11 +19,13 @@
       b.i = i; b.ox = 0; b.oy = 0; b.oz = 0; b.px = 0; b.py = 0; b.pz = 0; b.live = true;
       b.X0 = b.x0; b.X1 = b.x1; b.Y0 = b.y0; b.Y1 = b.y1; b.Z0 = b.z0; b.Z1 = b.z1;
       // planche inclinée, gérée à part avec sa propre collision par plan penché
-      if (b.k === "ramp") { W.ramps.push(b); return; }
+      if (b.k === "ramp") { W.ramps.push(b); addRamp(W, b); return; }
       if (b.mv) { W.movers.push(b); } else addGrid(W, b);
     });
     return W;
   }
+  // les rampes ont leur propre grille, on ne teste que celles qui sont proches
+  function addRamp(W, b) { const c = W.cell; if (!W.rgrid) W.rgrid = new Map(); for (let gx = Math.floor((b.x0 - 1.5) / c); gx <= Math.floor((b.x1 + 1.5) / c); gx++) for (let gz = Math.floor((b.z0 - 1.5) / c); gz <= Math.floor((b.z1 + 1.5) / c); gz++) { const k = gx * 4096 + gz; let a = W.rgrid.get(k); if (!a) { a = []; W.rgrid.set(k, a); } a.push(b); } }
   function addGrid(W, b) {
     const c = W.cell; for (let gx = Math.floor(b.x0 / c); gx <= Math.floor(b.x1 / c); gx++) for (let gz = Math.floor(b.z0 / c); gz <= Math.floor(b.z1 / c); gz++) { const k = gx * 4096 + gz; let a = W.grid.get(k); if (!a) { a = []; W.grid.set(k, a); } a.push(b); }
   }
@@ -43,8 +45,9 @@
   function rampTop(b, t, x, z) { const rp = b.rp; const u = (x - rp.cx) * rp.ux + (z - rp.cz) * rp.uz, v = -(x - rp.cx) * rp.uz + (z - rp.cz) * rp.ux; return { u, v, h: rp.hc + u * Math.tan(rampA(rp, t)) }; }
   function stepRamps(W, P, ev) {
     if (!W.ramps.length || P.st === "hang" || P.st === "climb") return; const R = K.R, H = K.H;
-    for (let i = 0; i < W.ramps.length; i++) {
-      const b = W.ramps[i]; if (P.x < b.X0 - 1 || P.x > b.X1 + 1 || P.z < b.Z0 - 1 || P.z > b.Z1 + 1 || P.y > b.Y1 + 2 || P.y + H < b.Y0 - 1) continue;
+    const list = W.rgrid ? (W.rgrid.get(Math.floor(P.x / W.cell) * 4096 + Math.floor(P.z / W.cell)) || []) : W.ramps;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i]; if (P.x < b.X0 - 1 || P.x > b.X1 + 1 || P.z < b.Z0 - 1 || P.z > b.Z1 + 1 || P.y > b.Y1 + 2 || P.y + H < b.Y0 - 1) continue;
       const rp = b.rp; const q = rampTop(b, W.t, P.x, P.z); const hl = rp.len / 2, hw = rp.wid / 2; if (Math.abs(q.u) > hl + R * 0.4 || Math.abs(q.v) > hw + R * 0.4) continue;
       const onIt = P.on === b.i && P.st === "ground"; const feet = P.y; const inside = Math.abs(q.u) <= hl && Math.abs(q.v) <= hw;
       const prevFeet = feet - Math.min(0, P.vy) * DT; // chute rapide, la planche ne doit pas être traversée en une image

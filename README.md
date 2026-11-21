@@ -1600,3 +1600,43 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 
 ### Ce qu'il faut déposer sur GitHub
 - Les dossiers orapa-mine et vertigogo, et le fichier README.md.
+
+## Cinquante-huitième mise à jour, refonte complète de Vertigogo façon Only Up
+
+### Le grand assemblage
+- Le parcours n'est plus une suite de blocs. C'est un immense tas d'objets réels empilés dans le vide, qui tourne librement autour de l'axe de la tour, sans spirale carrée ni ligne droite prévisible.
+- Plus de 130 modèles 3D différents. Voitures, taxis, camions de pompiers, bennes à ordures, ambulances, camionnettes, maisons, immeubles, arbres, palmiers, troncs morts, rochers, pitons, structures métalliques, foreuses, palettes, poutres, piliers, échafaudages, canapés, lits, frigos, fours, tables, étagères, cuves, conteneurs, tuyaux, éoliennes, panneaux solaires, modules lunaires, donuts, burgers, pizzas, gâteaux, cupcakes, sucettes, canettes, tasses, poêles, bateaux, épaves, îles flottantes, nuages.
+- Chaque objet peut être debout, retourné, couché sur le flanc, dressé à la verticale, posé à plat, penché comme une rampe ou suspendu à des câbles. Les poses sont choisies selon la situation de jeu voulue, une voiture retournée donne un dessous plat, un camion couché devient une poutre, une pizza penchée une rampe, un frigo dressé un pilier à escalader.
+- Les collisions viennent de la vraie géométrie de chaque modèle, calculée hors ligne en petites boîtes, et suivent exactement la pose de l'objet. Le dessus où l'on se pose est le plus grand rectangle réellement couvert par l'objet, sans rien juste au-dessus, et il doit être dégagé tout autour pour qu'on puisse y arriver.
+- Sous la route, des objets d'appui sont glissés sous les autres pour l'impression d'une construction continue. Ils restent hors des trajectoires de saut.
+
+### Neuf univers
+- La rue en vrac, la forêt renversée, le chantier géant, la maison en l'air, la zone industrielle, le pays des bonbons, la montagne, les îles du ciel et l'espace, toujours dans cet ordre de bas en haut.
+- Chaque univers a ses objets, son ciel, sa brume, sa lumière et ses particules d'ambiance, poussière dans la rue et au chantier, feuilles qui tombent dans la forêt, étincelles dans l'usine, vermicelles colorés au pays des bonbons, neige en montagne, voiles de nuages dans le ciel, poussière d'étoiles dans l'espace.
+- Au loin, de grandes silhouettes d'objets géants, couchés, retournés ou penchés, donnent la profondeur de chaque univers.
+
+### Des situations de jeu variées
+- Sauter de toit de voiture en toit de voiture, monter sur un objet posé en travers sur un autre, empiler une petite tour d'objets, longer un tronc, un tuyau ou un camion couché, grimper une rampe penchée, glisser sur une pente raide vers l'objet suivant, enchaîner des poteaux étroits, rebondir sur un lit, un cupcake ou un nuage, attraper une charge qui se balance au bout de ses câbles, monter sur un plateau qui monte et descend, traverser des îles qui dérivent, des palettes et des gaufres qui cèdent, des plaques rondes qui tournent, des barres qui balaient, des stalactites qui tombent sur les côtés.
+- Les structures du code restent présentes là où elles ont du sens, la grue et l'échafaudage du chantier, le tapis roulant et le tuyau de l'usine, l'avion du ciel, le pont de planches de la montagne, les champignons de la forêt, la fusée et le satellite de l'espace.
+- Chaque univers a ses propres poids de situations, la rue joue sur les véhicules empilés, la forêt sur les troncs et les rampes, le chantier sur les poutres, les charges et les palettes, la maison sur les meubles empilés et les lits, l'usine sur les tuyaux, les plaques tournantes et les barres, les bonbons sur les rebonds et les poteaux, la montagne sur l'escalade, les pentes et les stalactites, le ciel sur ce qui dérive et se balance.
+- Virages secs, le prochain objet n'est pas toujours devant, il faut parfois tourner la caméra pour le trouver.
+
+### Plusieurs chemins
+- Par endroits la route se sépare. Un détour facile passe sur le côté, et tout droit un objet plus étroit, plus loin, demande un saut long et précis mais fait gagner du temps. Chaque parcours en compte en général entre trois et dix.
+- Les raccourcis secrets marqués d'un petit cristal violet restent, un ou deux par parcours.
+
+### Tout est vérifié
+- Le pilote automatique essaie chaque saut de la route avec la vraie physique, puis chaque chemin de traverse et chaque raccourci. Une étape dont un saut échoue est remplacée par un passage sûr dans le même univers, puis tout est revérifié. Un chemin de traverse ou un raccourci qui ne passe pas est retiré.
+- Cette vérification tourne dans un fil à part sur le serveur, elle ne bloque jamais les autres salons. Elle prend en général entre cinq et vingt secondes, pendant l'écran Construction du parcours. Un parcours déjà construit est gardé en mémoire et sert tout de suite.
+- Le pilote est plus malin. Il saute en diagonale, vise le point de la cible le plus proche de lui, court jusqu'au bout des objets penchés, essaie d'autres points d'appel quand il bloque, et se hisse sur n'importe quel rebord. Les bots coincés trop longtemps se laissent tomber pour repartir de leur point de reprise.
+
+### Rendu et performances
+- Chaque modèle est cuit au chargement en une seule géométrie par matériau, ce qui divise par quatre le nombre d'appels de dessin.
+- Matériaux mats pour tous les modèles, sans les reflets métalliques qui noircissaient certains objets.
+- Les collisions, le marqueur d'atterrissage, l'ombre sous le personnage et la caméra interrogent une grille au lieu de parcourir toutes les boîtes. La caméra ne recule que derrière les gros objets, les petits détails deviennent transparents.
+
+### Commandes
+- Inchangées, flèche haut pour avancer, flèche bas pour reculer, flèches gauche et droite pour orienter la caméra, le déplacement suit la caméra.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier vertigogo en entier, et le fichier README.md. Le dossier vertigogo contient deux nouveaux fichiers de modèles et de données, public/assets/parts.glb, public/game/vgpieces.js, public/game/vgshapes.js, et le nouveau fichier vg-build.js à la racine du dossier.

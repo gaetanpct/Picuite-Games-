@@ -6,7 +6,7 @@
 // ============================================================
 (function () {
   const T = THREE; const TAU = Math.PI * 2;
-  const P3 = { state: 0, P: {}, waiters: [] }; window.VgProps3D = P3;
+  const P3 = { state: 0, P: {}, Q: {}, waiters: [] }; window.VgProps3D = P3;
   const compat = () => !!(window.PicuiteGL && PicuiteGL.compat && PicuiteGL.compat());
   P3.ok = () => P3.state === 2 && !compat();
   P3.pending = () => P3.state === 1;
@@ -16,10 +16,23 @@
     const done = (ok) => { P3.state = ok ? 2 : 3; const w = P3.waiters; P3.waiters = []; w.forEach((f) => { try { f(); } catch (e) { /* rien */ } }); };
     if (compat() || !T.GLTFLoader) { P3.state = 3; return cb && cb(); }
     P3.state = 1;
-    fetch("assets/props.glb").then((r) => { if (!r.ok) throw new Error("props"); return r.arrayBuffer(); }).then((b) => {
-      new T.GLTFLoader().parse(b, "", (g) => { g.scene.children.forEach((n) => { P3.P[n.name] = n; }); done(Object.keys(P3.P).length > 20); }, () => done(false));
+    // deux bibliothèques, les objets historiques (props.glb) et les nouveaux objets du grand assemblage (parts.glb)
+    const get = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.arrayBuffer(); });
+    const parse = (b) => new Promise((res, rej) => new T.GLTFLoader().parse(b, "", res, rej));
+    Promise.all([get("assets/props.glb").then(parse), get("assets/parts.glb").then(parse).catch(() => null)]).then(([a, b]) => {
+      a.scene.children.forEach((n) => { P3.P[n.name] = lambert(n); }); if (b) b.scene.children.forEach((n) => { P3.Q[n.name] = lambert(n); });
+      done(Object.keys(P3.P).length > 20);
     }).catch(() => done(false));
   };
+  // matériaux mats et légers, sans reflets métalliques qui noircissent sans carte d'environnement
+  const LCACHE = new Map();
+  function lambert(root) {
+    root.traverse((o) => {
+      if (!o.isMesh) return; const conv = (m) => { if (!m || m.isMeshLambertMaterial) return m; let L = LCACHE.get(m); if (!L) { L = new T.MeshLambertMaterial({ color: m.color ? m.color.clone() : 0xffffff, map: m.map || null, vertexColors: !!m.vertexColors, emissive: m.emissive ? m.emissive.clone() : 0x000000, emissiveMap: m.emissiveMap || null, transparent: !!m.transparent, opacity: m.opacity != null ? m.opacity : 1, side: m.side, alphaTest: m.alphaTest || 0 }); LCACHE.set(m, L); } return L; };
+      o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+    });
+    return root;
+  }
 
   // ---------- petites textures ----------
   const cache = {}; let seed = 4242; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -251,8 +264,51 @@
   });
   const BUILD = Object.assign({ sapin: buildSapin, arbre: buildTree, champi: buildMush, trampoline: buildTramp, tapis: buildBelt }, P);
 
+  // ---------- modèles cuits : toutes les pièces d'un modèle fusionnées, une seule géométrie par matériau texturé, couleurs dans les sommets sinon ----------
+  // cela divise le nombre d'appels de dessin, la tour compte des centaines d'objets
+  const BAKE = {};
+  function baked(lib, name) {
+    const key = lib + "|" + name; if (BAKE[key] !== undefined) return BAKE[key]; const src = (lib === "parts" ? P3.Q : P3.P)[name]; if (!src) return (BAKE[key] = null);
+    src.updateWorldMatrix(true, true); const inv = new T.Matrix4().copy(src.matrixWorld).invert(); const plain = { pos: [], nor: [], col: [], uv: null, idx: [], mat: null }; const tex = new Map(); const v = new T.Vector3(); const nv = new T.Vector3();
+    src.traverse((o) => {
+      if (!o.isMesh) return; const m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld); const nm = new T.Matrix3().getNormalMatrix(m); const g = o.geometry; const P = g.attributes.position, N = g.attributes.normal, UV = g.attributes.uv, CO = g.attributes.color; if (!P) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material]; const cnt = g.index ? g.index.count : P.count; const groups = g.groups && g.groups.length ? g.groups : [{ start: 0, count: cnt, materialIndex: 0 }];
+      for (const gr of groups) {
+        const mat = mats[gr.materialIndex || 0] || mats[0]; let t = plain; if (mat && mat.map) { t = tex.get(mat); if (!t) { t = { pos: [], nor: [], col: [], uv: [], idx: [], mat }; tex.set(mat, t); } }
+        const base = t.pos.length / 3; const map = new Map();
+        for (let i = gr.start; i < gr.start + gr.count; i++) {
+          const vi = g.index ? g.index.getX(i) : i; let ni = map.get(vi);
+          if (ni === undefined) { ni = base + map.size; map.set(vi, ni); v.set(P.getX(vi), P.getY(vi), P.getZ(vi)).applyMatrix4(m); t.pos.push(v.x, v.y, v.z); if (N) { nv.set(N.getX(vi), N.getY(vi), N.getZ(vi)).applyMatrix3(nm).normalize(); t.nor.push(nv.x, nv.y, nv.z); } else t.nor.push(0, 1, 0);
+            const c = mat && mat.color ? mat.color : { r: 1, g: 1, b: 1 }; const k = CO ? [CO.getX(vi), CO.getY(vi), CO.getZ(vi)] : [1, 1, 1]; t.col.push(c.r * k[0], c.g * k[1], c.b * k[2]); if (t.uv) t.uv.push(UV ? UV.getX(vi) : 0, UV ? UV.getY(vi) : 0); }
+          t.idx.push(ni);
+        }
+      }
+    });
+    const out = []; const mk = (t, mat) => { if (!t.idx.length) return; const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(t.pos, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(t.nor, 3)); g.setAttribute("color", new T.Float32BufferAttribute(t.col, 3)); if (t.uv) g.setAttribute("uv", new T.Float32BufferAttribute(t.uv, 2)); g.setIndex(t.idx); g.computeBoundingSphere(); g.computeBoundingBox(); out.push({ g, m: mat }); };
+    mk(plain, mat("vcol", () => new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true })));
+    tex.forEach((t, m0) => { const key2 = "vt" + m0.uuid; mk(t, mat(key2, () => new T.MeshLambertMaterial({ color: 0xffffff, map: m0.map, vertexColors: true, transparent: !!m0.transparent, alphaTest: m0.alphaTest || 0, side: m0.side }))); });
+    return (BAKE[key] = out);
+  }
+  function bakedMesh(lib, name) { const B = baked(lib, name); if (!B || !B.length) return null; const g = new T.Group(); B.forEach((q) => g.add(new T.Mesh(q.g, q.m))); return g; }
+
+  // ---------- objet du grand assemblage, posé exactement comme ses collisions ----------
+  function buildPiece(o, C, ctx) {
+    const H = Math.PI / 2; const m = bakedMesh(o.src, o.m); if (!m) return null; m.scale.setScalar(o.s); m.position.set(-o.c[0] * o.s, -o.c[1] * o.s, -o.c[2] * o.s);
+    const pose = new T.Group(); pose.rotation.set(o.e[0] * H, o.e[1] * H, o.e[2] * H); pose.add(m);
+    const yaw = new T.Group(); yaw.rotation.y = o.q * H; yaw.add(pose);
+    let g;
+    if (o.ramp) { g = new T.Group(); g.position.set(o.ramp.cx, o.ramp.hc, o.ramp.cz); g.rotation.y = o.ramp.ry; const tilt = new T.Group(); tilt.rotation.z = o.ramp.a; g.add(tilt); yaw.position.set(o.off[0], o.off[1] - o.hh, o.off[2]); tilt.add(yaw); }
+    else if (o.spin != null) { const b = C.boxes[o.sb]; const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; g = new T.Group(); g.position.set(cx, o.py, cz); yaw.position.set(o.px - cx + o.off[0], o.off[1], o.pz - cz + o.off[2]); g.add(yaw); }
+    else { g = new T.Group(); g.position.set(o.px + o.off[0], o.py + o.off[1], o.pz + o.off[2]); g.add(yaw); }
+    // charge suspendue, deux câbles qui montent dans le vide
+    if (o.hang) { const b = C.boxes[o.sb]; const w = (b.x1 - b.x0) / 2, d = (b.z1 - b.z0) / 2; const top = b.y1 - g.position.y; const cm = mat("cable", () => lam(0x2a2a30));
+      for (const sx of [-1, 1]) { const c = mesh(geo("cable", () => new T.CylinderGeometry(0.035, 0.035, 1, 5)), cm, 0, 0, 0); const x0 = (b.x0 + b.x1) / 2 - g.position.x + sx * w * 0.7, z0 = (b.z0 + b.z1) / 2 - g.position.z + sx * d * 0.2; c.scale.y = 14; c.position.set(x0 * 0.6, top + 7, z0 * 0.6); c.rotation.z = -x0 * 0.4 / 14; c.rotation.x = z0 * 0.4 / 14; c.userData.noFade = true; g.add(c); }
+      const hook = mesh(geo("hook", () => new T.TorusGeometry(0.22, 0.06, 6, 12)), mat("hook", () => lam(0xffc21a)), 0, top + 0.3, 0); hook.userData.noFade = true; g.add(hook); }
+    shade(g, ctx.sh); return g;
+  }
   // retourne le groupe, ou null si l'objet doit rester en plateformes simples
   P3.build = function (obj, C, ctx) {
+    if (obj.t === "pc") { if (!P3.ok()) return null; try { return buildPiece(obj, C, ctx); } catch (e) { return null; } }
     const f = obj.proc && BUILD[obj.proc]; if (f) { try { return f(obj, C, ctx); } catch (e) { return null; } }
     if (!P3.ok() || !obj.parts || !obj.parts.length) return null; try { return buildModels(obj, ctx.sh); } catch (e) { return null; }
   };
@@ -262,4 +318,10 @@
     if (bb) inner.position.set(-(bb[0] + bb[3]) / 2 * s, -bb[1] * s, -(bb[2] + bb[5]) / 2 * s); g.add(inner); g.userData.r = bb ? Math.max(bb[3] - bb[0], bb[5] - bb[2]) / 2 * s : h / 2; shade(g, sh); return g;
   };
   P3.BB = (window.VgProps && window.VgProps.BB) || null;
+  // modèle libre des deux bibliothèques, mis à la taille voulue (plus grande dimension), centré, posé sur sa base
+  const PBB = {};
+  P3.part = function (name, L, sh) {
+    const src = P3.Q[name] || P3.P[name]; if (!src || !P3.ok()) return null; let bb = PBB[name]; if (!bb) { src.updateWorldMatrix(true, true); const b3 = new T.Box3().setFromObject(src); bb = PBB[name] = [b3.min.x, b3.min.y, b3.min.z, b3.max.x, b3.max.y, b3.max.z]; }
+    const s = L / Math.max(bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2], 1e-3); const g = new T.Group(); const inner = bakedMesh(P3.Q[name] ? "parts" : "props", name) || src.clone(true); inner.scale.setScalar(s); inner.position.set(-(bb[0] + bb[3]) / 2 * s, -(bb[1] + bb[4]) / 2 * s, -(bb[2] + bb[5]) / 2 * s); g.add(inner); g.userData.r = L / 2; shade(g, sh); return g;
+  };
 })();

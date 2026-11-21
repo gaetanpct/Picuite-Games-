@@ -7,20 +7,18 @@
   const C3 = (h) => new T.Color(h);
 
   // ---------- palettes des huit mondes ----------
+  // univers, de bas en haut : rue, forêt, chantier, maison, usine, bonbons, montagne, ciel, espace
+  // fog : distance où la brume commence et où elle couvre tout, dust : particules d'ambiance
   const THEMES = [
-    { n: "jardin", sky: [0x4fa8ff, 0xd8f0ff], fog: 0xd8f0ff, sun: 0xfff4d0, hemi: [0xe6f4ff, 0x6a8a4a], top: ["grass", 0x5cb85c, 0x9be07a], side: ["dirt", 0x7a5a3a, 0x4a3322], accent: 0xffd23d, stars: 0 },
-    { n: "rue", sky: [0x6a8fc4, 0xe4eaf2], fog: 0xdfe6ee, sun: 0xfff2dc, hemi: [0xdde8f6, 0x70747c], top: ["asphalt", 0x474a52, 0x8a8f98], side: ["curb", 0xa4a49c, 0x6c6c68], accent: 0xffc21a, stars: 0 },
-    { n: "chantier", sky: [0x7bb5e8, 0xf3e6c4], fog: 0xe9dfc2, sun: 0xffe0a8, hemi: [0xfff1d0, 0x7a6a50], top: ["plywood", 0xcfa96c, 0x8a6a3a], side: ["concrete", 0x8d887c, 0x6f6a60], accent: 0xffa000, stars: 0 },
-    { n: "maison", sky: [0xffc98a, 0xfff1dc], fog: 0xffe9cf, sun: 0xffe2b8, hemi: [0xfff0dc, 0x8a6a50], top: ["parquet", 0xb87a42, 0x8a5428], side: ["wallpaper", 0xe8d4b8, 0xc0a27c], accent: 0x4da6ff, stars: 0 },
-    { n: "cuisine", sky: [0xa9e4ee, 0xf6fffc], fog: 0xe8f8f6, sun: 0xffffff, hemi: [0xf0fffd, 0x7a9a9a], top: ["checker", 0xf2f2ee, 0x2aa89a], side: ["tilewall", 0xe9f1f0, 0xb4c8c8], accent: 0xff5a5a, stars: 0 },
-    { n: "toits", sky: [0xf29b6a, 0xffd9b0], fog: 0xffd9b0, sun: 0xffc48a, hemi: [0xffe2c4, 0x8a6a6a], top: ["roof", 0xb5654a, 0x8a4a38], side: ["brick", 0xa5543c, 0x7a3c2a], accent: 0xff6a4d, stars: 0 },
-    { n: "cimetiere", sky: [0x1a1540, 0x7a5a8a], fog: 0x5a4468, sun: 0xc8b0ff, hemi: [0x9a88c8, 0x30283a], top: ["moss", 0x5f6f56, 0x3a4a3a], side: ["stone", 0x5a5a62, 0x3a3a44], accent: 0xff8a2a, stars: 1 },
-    { n: "nuages", sky: [0x4a90e8, 0xeaf4ff], fog: 0xeaf4ff, sun: 0xffffff, hemi: [0xf4faff, 0x9ab6d8], top: ["cloud", 0xf6f9ff, 0xdbe8f8], side: ["cloudside", 0xe2ecf8, 0xc6d6ec], accent: 0xffd166, stars: 0 },
-    { n: "plage", sky: [0x3ab8f0, 0xfff4d8], fog: 0xfff0d0, sun: 0xfff2c8, hemi: [0xfff6e0, 0xd8b878], top: ["sand", 0xf0d898, 0xd8b870], side: ["dirt", 0xd8b878, 0xa88a50], accent: 0x2ad0d8, stars: 0 },
-    { n: "automne", sky: [0xe8a060, 0xffe4c0], fog: 0xf6d8b0, sun: 0xffc88a, hemi: [0xffe0c0, 0x8a5a3a], top: ["leaves", 0xc8742a, 0xe8b040], side: ["dirt", 0x7a4a2a, 0x4a2a18], accent: 0xff7a1a, stars: 0 },
-    { n: "hiver", sky: [0x8ab8e8, 0xf4faff], fog: 0xeef6ff, sun: 0xf4f8ff, hemi: [0xf0f8ff, 0x9ab0c8], top: ["snow", 0xf6fbff, 0xcfe2f4], side: ["stone", 0x8a96a8, 0x5a6678], accent: 0x5ac8ff, stars: 0 },
-    { n: "jouets", sky: [0xffb0d8, 0xfff0f8], fog: 0xffe8f4, sun: 0xffffff, hemi: [0xfff0fa, 0x9a8ab8], top: ["plastic", 0x4a9aff, 0xffd23d], side: ["tilewall", 0xff6a8a, 0xffd0dc], accent: 0x3ad070, stars: 0 },
-    { n: "espace", sky: [0x05031a, 0x2a1a5a], fog: 0x1a1240, sun: 0xd8d0ff, hemi: [0x8a80d8, 0x2a2048], top: ["metal", 0x9aa4b8, 0x5a6478], side: ["stone", 0x4a4a62, 0x2a2a3a], accent: 0x5affd8, stars: 1 },
+    { n: "rue", sky: [0x5f8fd0, 0xf2e2c8], fog: 0xe9dcc6, fogN: 45, fogF: 200, sun: 0xffefd2, sunI: 1.0, hemi: [0xe4edf8, 0x6f6a66], top: ["asphalt", 0x474a52, 0x8a8f98], side: ["curb", 0xa4a49c, 0x6c6c68], accent: 0xffc21a, stars: 0, dust: { c: [0xd8cdb8, 0xb8b0a0], n: 160, v: [0, 0.05, 0], sz: 0.16, sway: 0.2 } },
+    { n: "foret", sky: [0x58a8d8, 0xe6f4d0], fog: 0xd6ead0, fogN: 35, fogF: 170, sun: 0xfff2c8, sunI: 0.95, hemi: [0xe8f6dc, 0x4a5a30], top: ["grass", 0x5cb85c, 0x9be07a], side: ["dirt", 0x7a5a3a, 0x4a3322], accent: 0x8ae04a, stars: 0, dust: { c: [0xe8a030, 0xc8742a, 0x9bc83a], n: 220, v: [0.3, -0.9, 0.1], sz: 0.3, sway: 1.2 } },
+    { n: "chantier", sky: [0x7bb5e8, 0xf6e2b8], fog: 0xeedcb8, fogN: 40, fogF: 185, sun: 0xffe0a8, sunI: 1.05, hemi: [0xfff1d0, 0x7a6a50], top: ["plywood", 0xcfa96c, 0x8a6a3a], side: ["concrete", 0x8d887c, 0x6f6a60], accent: 0xffa000, stars: 0, dust: { c: [0xe0cba0, 0xc8b080], n: 260, v: [0.25, 0.08, 0.05], sz: 0.14, sway: 0.4 } },
+    { n: "maison", sky: [0xffb880, 0xfff0d8], fog: 0xffe4c4, fogN: 40, fogF: 180, sun: 0xffdcb0, sunI: 1.0, hemi: [0xfff0dc, 0x8a6a50], top: ["parquet", 0xb87a42, 0x8a5428], side: ["wallpaper", 0xe8d4b8, 0xc0a27c], accent: 0x4da6ff, stars: 0, dust: { c: [0xfff2d0, 0xffe0b0], n: 200, v: [0.02, 0.06, 0.02], sz: 0.12, sway: 0.5 } },
+    { n: "usine", sky: [0x5a6a80, 0xd8b890], fog: 0xb8a490, fogN: 30, fogF: 160, sun: 0xffd2a0, sunI: 0.9, hemi: [0xd8d0c8, 0x40444c], top: ["metal", 0x9aa4b8, 0x5a6478], side: ["concrete", 0x6d6c6a, 0x4f4e4c], accent: 0xff7a1a, stars: 0, dust: { c: [0xffa040, 0xffd070, 0xff6a20], n: 180, v: [0.1, 1.1, 0.0], sz: 0.12, sway: 0.6, glow: 1 } },
+    { n: "bonbons", sky: [0xff9ad0, 0xfff0f8], fog: 0xffe2f2, fogN: 40, fogF: 190, sun: 0xffffff, sunI: 1.05, hemi: [0xfff0fa, 0x9a8ab8], top: ["plastic", 0x4a9aff, 0xffd23d], side: ["tilewall", 0xff6a8a, 0xffd0dc], accent: 0xff4fa0, stars: 0, dust: { c: [0xff5a8a, 0x5ad0ff, 0xffe14d, 0x7be07b, 0xb07aff], n: 260, v: [0.1, -0.6, 0.05], sz: 0.22, sway: 0.8 } },
+    { n: "montagne", sky: [0x7aa8d8, 0xf4faff], fog: 0xe8f0f8, fogN: 25, fogF: 150, sun: 0xf4f8ff, sunI: 1.0, hemi: [0xf0f8ff, 0x8a9ab0], top: ["snow", 0xf6fbff, 0xcfe2f4], side: ["stone", 0x8a96a8, 0x5a6678], accent: 0x5ac8ff, stars: 0, dust: { c: [0xffffff, 0xeaf4ff], n: 380, v: [0.4, -1.6, 0.15], sz: 0.2, sway: 0.9 } },
+    { n: "ciel", sky: [0x3f8ae8, 0xeaf4ff], fog: 0xeaf4ff, fogN: 50, fogF: 230, sun: 0xffffff, sunI: 1.1, hemi: [0xf4faff, 0x9ab6d8], top: ["cloud", 0xf6f9ff, 0xdbe8f8], side: ["cloudside", 0xe2ecf8, 0xc6d6ec], accent: 0xffd166, stars: 0, dust: { c: [0xffffff], n: 90, v: [0.8, 0.0, 0.2], sz: 0.5, sway: 0.2, soft: 1 } },
+    { n: "espace", sky: [0x05031a, 0x2a1a5a], fog: 0x1a1240, fogN: 60, fogF: 260, sun: 0xd8d0ff, sunI: 1.1, hemi: [0x8a80d8, 0x2a2048], top: ["metal", 0x9aa4b8, 0x5a6478], side: ["stone", 0x4a4a62, 0x2a2a3a], accent: 0x5affd8, stars: 1, dust: { c: [0xffffff, 0x9af0ff, 0xd8b0ff], n: 200, v: [0.05, 0.05, 0.02], sz: 0.12, sway: 0.1, glow: 1 } },
   ];
   api.THEMES = THEMES;
 
@@ -168,37 +166,27 @@
   };
 
 
-  // ---------- îlots flottants avec de vrais objets (si le fichier de modèles est là) ----------
-  const ISLE = {
-    0: [["tree_single_A", 11], ["tree_single_B", 10], ["trees_A_large", 9], ["building_windmill_red", 15], ["building_home_A_red", 8], ["rock_single_E", 6], ["bush", 3], ["hill_single_A", 5], ["tent", 6], ["flag_red", 8]],
-    1: [["building_A", 28], ["building_B", 30], ["building_C", 26], ["building_D", 32], ["building_E", 24], ["building_F", 30], ["building_G", 26], ["building_H", 34], ["streetlight", 10], ["trafficlight_A", 9], ["car_taxi", 4], ["watertower", 16], ["firehydrant", 3], ["dumpster", 4]],
-    2: [["building_scaffolding", 18], ["crate_A_big", 5], ["pallet", 2], ["ladder", 9], ["wheelbarrow", 4], ["resource_lumber", 4], ["Primitive_Beam", 4], ["barrel", 4], ["building_tower_A_red", 16]],
-    3: [["couch", 9], ["armchair", 8], ["bed_double_A", 7], ["shelf_A_big", 14], ["lamp_standing", 15], ["table_medium", 6], ["cabinet_medium", 9], ["book_set", 4], ["pillow_A", 4], ["chair_A", 8], ["cactus_medium_A", 9]],
-    4: [["stove_multi", 9], ["fridge_A", 14], ["kitchentable_A_large", 7], ["pot_large", 7], ["jar_A_large", 7], ["oven", 9], ["kitchencabinet", 8], ["extractorhood", 6], ["dishrack", 5], ["crate_tomatoes", 4], ["cuttingboard", 2]],
-    5: [["building_A", 38], ["building_C", 34], ["building_E", 30], ["building_G", 36], ["watertower", 18], ["building_tower_A_red", 20], ["streetlight", 10], ["trafficlight_B", 9], ["building_B", 40]],
-    6: [["tree_dead_large", 13], ["tree_dead_medium", 10], ["gravestone", 4.5], ["crypt", 10], ["coffin", 3.5], ["shrine", 7], ["pumpkin_orange_jackolantern", 3.5], ["lantern_standing", 7], ["arch", 9], ["fence", 3], ["tree_pine_orange_large", 13]],
-    8: [["tent", 6], ["barrel", 3], ["flag_red", 8], ["rock_single_E", 6], ["bush", 3], ["tree_single_A", 9]],
-    9: [["tree_pine_orange_large", 13], ["pumpkin_orange", 3], ["bush", 3], ["building_home_A_red", 8], ["resource_lumber", 3], ["tree_dead_medium", 10]],
-    10: [["tree_single_B", 10], ["rock_single_E", 6], ["building_home_A_red", 8], ["tent", 6], ["tree_pine_orange_large", 12]],
-    11: [["crate_A_big", 5], ["barrel", 4], ["building_tower_A_red", 16], ["building_windmill_red", 14], ["flag_blue", 8]],
-    12: [["rock_single_E", 7], ["building_tower_B_red", 15], ["flag_blue", 8], ["rock_single_C", 6]],
-    7: [["building_castle_red", 18], ["building_windmill_red", 14], ["tree_single_A", 9], ["building_tower_B_red", 15], ["cloud_small", 4], ["flag_blue", 8]],
+  // ---------- grandes silhouettes au loin : des objets géants de chaque univers, posés dans tous les sens ----------
+  const FAR = {
+    0: [["m_firetruck", 24], ["m_garbage-truck", 22], ["c_building-small-c", 40], ["c_building-small-b", 36], ["m_taxi", 18], ["m_house-6", 34], ["building_G", 46], ["watertower", 28], ["m_delivery-truck", 22]],
+    1: [["m_tree-big", 60], ["m_palm-long", 40], ["trees_B_large", 30], ["m_formation-large-rock", 46], ["tree_dead_large", 44], ["m_tree-small", 48], ["tree_pine_orange_large", 46]],
+    2: [["s_structure_tall", 38], ["building_scaffolding", 36], ["Primitive_Beam", 40], ["m_tractor", 22], ["s_cargo_A_stacked", 24], ["s_drill_structure", 40], ["Pallet_Large", 26]],
+    3: [["couch", 34], ["bed_double_A", 34], ["fridge_A", 36], ["lamp_standing", 44], ["chair_A", 36], ["shelf_A_big", 40], ["m_house-3", 40], ["table_round_A", 34]],
+    4: [["s_windturbine_tall", 60], ["s_cargodepot_A", 40], ["s_tunnel_straight_A", 46], ["s_containers_A", 34], ["s_basemodule_A", 40], ["s_tunnel_diagonal_long_A", 46]],
+    5: [["m_donut-sprinkles", 30], ["m_cupcake", 30], ["m_lollypop", 46], ["m_cake-birthday", 36], ["m_ice-cream-cone", 40], ["m_sundae", 44], ["m_soda-can", 34], ["m_popsicle", 40], ["m_burger", 30]],
+    6: [["m_formation-large-stone", 70], ["m_formation-stone", 60], ["m_formation-rock", 56], ["b_column", 40], ["b_statue", 40], ["m_formation-large-rock", 64]],
+    7: [["m_ship-dark", 44], ["m_ship-wreck", 44], ["f_platform-large-grass", 40], ["building_windmill_red", 30], ["building_castle_red", 44], ["m_boat-large", 30], ["cloud_big", 40]],
+    8: [["s_lander_A", 30], ["s_basemodule_garage", 34], ["s_rocks_A", 40], ["s_solarpanel", 30], ["s_spacetruck", 26], ["s_windturbine_tall", 40], ["s_landingpad_large", 34]],
   };
-  const FALLBACK = [3, 1, 0, 4, 2, 1, 7, 5, 3, 3, 3, 4, 7];
-  function buildIsles(g, zi, R, y0, y1, zid, P3, sh) {
-    const th = THEMES[zid]; const M = mats(zi, zid); const list = ISLE[zid]; const cloudy = zid === 7;
-    const topM = M.top.clone(); topM.map = M.top.map.clone(); topM.map.repeat.set(2, 2); topM.map.needsUpdate = true; const sideM = M.side.clone(); sideM.map = M.side.map.clone(); sideM.map.repeat.set(3, 1); sideM.map.needsUpdate = true;
-    g.userData.bob = []; const N = 11;
+  const FALLBACK = [1, 3, 0, 4, 2, 4, 7, 5, 7];
+  // poses voulues pour le décor lointain : debout, couché, renversé, penché, suspendu
+  const POSES = [[0, 0, 0], [0, 0, 0], [0, 0, 1.5708], [3.1416, 0, 0], [0.5, 0, 0.3], [-0.35, 0, 0], [1.5708, 0, 0], [0, 0, -0.6]];
+  function buildFar(g, zi, R, y0, y1, zid, P3, sh) {
+    const list = FAR[zid] || FAR[0]; g.userData.bob = []; const N = 12;
     for (let i = 0; i < N; i++) {
-      const isle = new T.Group(); const a = (i / N) * TAU + R() * 0.5, r = 112 + R() * 26; const k = 2 + Math.floor(R() * 2); let rad = 4;
-      const props = []; for (let j = 0; j < k; j++) { const e = list[Math.floor(R() * list.length)]; const m = P3.model(e[0], e[1] * (0.85 + R() * 0.3), sh); if (m) { props.push(m); rad = Math.max(rad, m.userData.r * 1.1 + 1.6); } }
-      if (cloudy) { for (let c = 0; c < 7; c++) { const sp = new T.Mesh(new T.SphereGeometry(1, 12, 8), lam(0xffffff, { emissive: 0x28364f })); const q = rad * 0.7; sp.position.set((R() - 0.5) * q * 1.6, -R() * 0.8, (R() - 0.5) * q * 1.6); sp.scale.set(rad * (0.45 + R() * 0.3), 1.3 + R(), rad * (0.45 + R() * 0.3)); isle.add(sp); } }
-      else {
-        const slab = new T.Mesh(new T.CylinderGeometry(rad, rad * 0.92, 1.4, 14), [sideM, topM, sideM]); slab.position.y = -0.7; isle.add(slab);
-        const under = new T.Mesh(new T.ConeGeometry(rad * 0.92, rad * 1.3, 10), sideM); under.rotation.x = Math.PI; under.position.y = -1.4 - rad * 0.65; isle.add(under);
-      }
-      props.forEach((m, j) => { const aa = (j / props.length) * TAU + R(); const rr = props.length === 1 ? 0 : rad * 0.45; m.position.set(Math.cos(aa) * rr, 0, Math.sin(aa) * rr); m.rotation.y = R() * TAU; isle.add(m); });
-      isle.position.set(Math.cos(a) * r, y0 - 6 + R() * (y1 - y0 + 6), Math.sin(a) * r); g.add(isle); g.userData.bob.push([isle, isle.position.y, R() * TAU]);
+      const e = list[i % list.length]; const m = P3.part(e[0], e[1] * (0.8 + R() * 0.5), sh); if (!m) continue;
+      const a = (i / N) * TAU + R() * 0.4, r = 85 + R() * 55; const holder = new T.Group(); const pz = POSES[Math.floor(R() * POSES.length)]; m.rotation.set(pz[0], R() * TAU, pz[2]); holder.add(m);
+      holder.position.set(Math.cos(a) * r, y0 - 10 + R() * (y1 - y0 + 10), Math.sin(a) * r); g.add(holder); g.userData.bob.push([holder, holder.position.y, R() * TAU]);
     }
   }
 
@@ -227,6 +215,8 @@
         const g = P3 ? P3.build(o, C, ctx) : null; if (!g) return;
         for (let k = 0; k < o.nb; k++) { const bb = C.boxes[o.b0 + k]; if (bb && bb.k === "spring" && !(this.dyn.osq.some((q) => q.i === o.b0 + k))) this.dyn.osq.push({ i: o.b0 + k, tgt: g, amp: 0.1, dip: false, t: 9, y0: g.position.y }); }
         this.root.add(g); this.objs.push({ g, o }); for (let k = 0; k < o.nb; k++) skip.add(o.b0 + k);
+        // objets du grand assemblage qui bougent, s'effritent ou tournent
+        if (o.t === "pc" && o.sb != null) { const sbx = C.boxes[o.sb]; if (o.mv) this.dyn.mov.push({ b: sbx, mesh: g, c: g.position.clone() }); else if (o.cru) this.dyn.cru.push({ b: sbx, mesh: g, c: g.position.clone() }); else if (o.spin != null) this.dyn.spin.push({ g, b: sbx }); }
       });
       // boîtes statiques regroupées par monde
       const byZone = {};
@@ -273,12 +263,16 @@
       C.zones.forEach((z, zi) => {
         const th = THEMES[z.id]; const y0 = z.y0 - 2, y1 = (zi + 1 < C.zones.length ? C.zones[zi + 1].y0 : z.y1) + 1;
         const g = new T.Group(); const rr = (() => { let a = (zi + 3) * 99991; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; })();
-        if (P3 && P3.ok()) { buildIsles(g, zi, rr, z.y0, y1, z.id, P3, false); if (z.id === 2) DECOR[0](g, zi, rr, z.y0, y1); } else DECOR[FALLBACK[z.id]](g, zi, rr, z.y0, y1);
+        if (P3 && P3.ok() && P3.part) { buildFar(g, zi, rr, z.y0, y1, z.id, P3, false); if (z.id === 2) DECOR[0](g, zi, rr, z.y0, y1); if (z.id === 8) DECOR[7](g, zi, rr, z.y0, y1); } else DECOR[FALLBACK[z.id] != null ? FALLBACK[z.id] : 5](g, zi, rr, z.y0, y1);
         clearCourse(g, courseR + 32);
         this.root.add(g); this.decor.push({ g, z, id: z.id, zi });
       });
       // étoiles pour les mondes de nuit
       const sp = new Float32Array(600 * 3); for (let i = 0; i < 600; i++) { const a = R() * TAU, b = R() * Math.PI - Math.PI / 2, r = 250; sp[i * 3] = Math.cos(a) * Math.cos(b) * r; sp[i * 3 + 1] = Math.sin(b) * r + 60; sp[i * 3 + 2] = Math.sin(a) * Math.cos(b) * r; } const sgm = new T.BufferGeometry(); sgm.setAttribute("position", new T.BufferAttribute(sp, 3)); this.stars = new T.Points(sgm, new T.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(this.stars);
+      // particules d'ambiance autour de la caméra : feuilles, poussière, étincelles, neige, vermicelles
+      { const n = 400; const pos = new Float32Array(n * 3), col = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) pos[i] = (R() - 0.5) * 44; const gm = new T.BufferGeometry(); gm.setAttribute("position", new T.BufferAttribute(pos, 3)); gm.setAttribute("color", new T.BufferAttribute(col, 3)); gm.setDrawRange(0, 0);
+        const sprite = (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const g2 = c.getContext("2d"); const gr = g2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.45, "rgba(255,255,255,0.85)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g2.fillStyle = gr; g2.fillRect(0, 0, 32, 32); return new T.CanvasTexture(c); })();
+        this.dust = new T.Points(gm, new T.PointsMaterial({ size: 0.2, map: sprite, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, sizeAttenuation: true })); this.dust.frustumCulled = false; this.dust.renderOrder = 5; this.dust.zid = -1; this.dust.ph = new Float32Array(n); for (let i = 0; i < n; i++) this.dust.ph[i] = R() * TAU; scene.add(this.dust); }
       // ciel et lumières
       this.sky = new T.Mesh(new T.SphereGeometry(300, 20, 12), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: C3(0x5aa7e6) }, bot: { value: C3(0xcfe6f5) } }, vertexShader: "varying float h; void main(){ vec4 p=modelViewMatrix*vec4(position,1.0); h=normalize(position).y; gl_Position=projectionMatrix*p; }", fragmentShader: "uniform vec3 top; uniform vec3 bot; varying float h; void main(){ float k=smoothstep(-0.15,0.7,h); gl_FragColor=vec4(mix(bot,top,k),1.0); }" })); this.sky.renderOrder = -10; scene.add(this.sky);
       this.hemi = new T.HemisphereLight(0xd8ecff, 0x9a8f80, 0.95); scene.add(this.hemi);
@@ -290,10 +284,18 @@
     // palette selon l'altitude, avec un fondu à l'entrée de chaque monde
     setAltitude(y, dt) {
       const C = this.C; let zi = 0; for (let i = 0; i < C.zones.length; i++) if (y >= C.zones[i].y0 - 3) zi = i; const z = C.zones[zi]; const th = THEMES[z.id];
-      let top = C3(th.sky[0]), bot = C3(th.sky[1]), hem = C3(th.hemi[0]), grd = C3(th.hemi[1]), sun = C3(th.sun), stars = z.id === 6 || z.id === 12 ? 1 : 0;
-      if (zi > 0) { const pz = THEMES[C.zones[zi - 1].id]; const k = Math.max(0, Math.min(1, (y - (z.y0 - 3)) / 12)); if (k < 1) { top = C3(pz.sky[0]).lerp(top, k); bot = C3(pz.sky[1]).lerp(bot, k); hem = C3(pz.hemi[0]).lerp(hem, k); grd = C3(pz.hemi[1]).lerp(grd, k); sun = C3(pz.sun).lerp(sun, k); if (C.zones[zi - 1].id === 6 || C.zones[zi - 1].id === 12) stars = 1 - k; else if (z.id === 6 || z.id === 12) stars = k; } }
+      let top = C3(th.sky[0]), bot = C3(th.sky[1]), hem = C3(th.hemi[0]), grd = C3(th.hemi[1]), sun = C3(th.sun), stars = th.stars ? 1 : 0;
+      if (zi > 0) { const pz = THEMES[C.zones[zi - 1].id]; const k = Math.max(0, Math.min(1, (y - (z.y0 - 3)) / 12)); if (k < 1) { top = C3(pz.sky[0]).lerp(top, k); bot = C3(pz.sky[1]).lerp(bot, k); hem = C3(pz.hemi[0]).lerp(hem, k); grd = C3(pz.hemi[1]).lerp(grd, k); sun = C3(pz.sun).lerp(sun, k); if (pz.stars) stars = 1 - k; else if (th.stars) stars = k; } }
       const f = Math.min(1, (dt || 0.016) * 3); const c = this.cur; c.top.lerp(top, f); c.bot.lerp(bot, f); c.hem.lerp(hem, f); c.grd.lerp(grd, f); c.sun.lerp(sun, f); c.stars += (stars - c.stars) * f;
       this.sky.material.uniforms.top.value.copy(c.top); this.sky.material.uniforms.bot.value.copy(c.bot); this.scene.fog.color.copy(c.bot); this.hemi.color.copy(c.hem); this.hemi.groundColor.copy(c.grd); this.sun.color.copy(c.sun); this.stars.material.opacity = c.stars; this.zone = zi;
+      // brume propre à chaque univers, et intensité du soleil
+      const fn = th.fogN || 40, ff = th.fogF || 190; this.scene.fog.near += (fn - this.scene.fog.near) * f; this.scene.fog.far += (ff - this.scene.fog.far) * f; this.sun.intensity += ((th.sunI || 0.9) - this.sun.intensity) * f;
+      if (this.dust && this.dust.zid !== z.id) this.setDust(z.id);
+    }
+    setDust(zid) {
+      const d = THEMES[zid].dust; const gm = this.dust.geometry; const col = gm.attributes.color.array; const n = Math.min(400, d.n); const c = new T.Color();
+      for (let i = 0; i < n; i++) { c.set(d.c[i % d.c.length]); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } gm.attributes.color.needsUpdate = true; gm.setDrawRange(0, n);
+      this.dust.material.size = d.sz; this.dust.material.blending = d.glow ? T.AdditiveBlending : T.NormalBlending; this.dust.material.opacity = d.soft ? 0.45 : 0.85; this.dust.material.needsUpdate = true; this.dust.zid = zid; this.dust.cfg = d;
     }
     // objets entre la caméra et le joueur, ils deviennent transparents pour ne jamais cacher le personnage
     fade(cam, head, dt) {
@@ -324,11 +326,11 @@
         const e = cr && cr[c.b.i]; let off = 0, vis = true, sh = 0;
         if (e) { const tt = t - e.t0; if (tt < c.b.cr.delay) { sh = (tt / c.b.cr.delay); } else if (tt < c.b.cr.delay + c.b.cr.back) { const f = tt - c.b.cr.delay; off = -f * f * 14; vis = f < 0.8; } }
         c.mesh.visible = vis; c.mesh.position.set(c.c.x + (sh ? Math.sin(t * 60) * 0.05 * sh : 0), c.c.y + off, c.c.z + (sh ? Math.cos(t * 55) * 0.05 * sh : 0)); c.mesh.rotation.z = off ? off * 0.02 : 0;
-        const mat = c.mesh.material[2]; if (mat && mat.color) mat.color.setRGB(1, 1 - sh * 0.35, 1 - sh * 0.5);
+        const mat = c.mesh.material && c.mesh.material[2]; if (mat && mat.color) mat.color.setRGB(1, 1 - sh * 0.35, 1 - sh * 0.5);
       }
       for (const q of D.osq) { q.t += dt; const k = Math.max(0, 1 - q.t / 0.45), w = k * Math.cos(q.t * 26); if (q.dip) q.tgt.position.y = q.y0 - q.amp * w; else q.tgt.scale.y = 1 - q.amp * w; }
       for (const b of D.belts) { b.map.offset.x -= 2.3 * dt / 1.9; }
-      if (focus && (this._lod = (this._lod || 0) + dt) > 0.3) { this._lod = 0; for (const e of this.objs) { const dx = e.o.px - focus.x, dy = e.o.py - focus.y, dz = e.o.pz - focus.z; e.g.visible = dx * dx + dy * dy + dz * dz < 170 * 170; } }
+      if (focus && (this._lod = (this._lod || 0) + dt) > 0.3) { this._lod = 0; for (const e of this.objs) { const dx = e.o.px - focus.x, dy = (e.o.py - focus.y) * 1.25, dz = e.o.pz - focus.z; e.g.visible = dx * dx + dy * dy + dz * dz < 140 * 140; } }
       for (const sp of D.spin) sp.g.rotation.y = -sp.b.spin * t;
       if (D.ramps) for (const r of D.ramps) if (r.b.rp.oa) r.tilt.rotation.z = VgSim.rampA(r.b.rp, t);
       if (D.gems) for (const gm of D.gems) { gm.rotation.y = t * 1.4; gm.material.emissiveIntensity = 0.6 + 0.4 * Math.sin(t * 5); }
@@ -337,9 +339,13 @@
       for (const g of D.spr) { const u = g.userData; u.t += dt; const k = Math.max(0, 1 - u.t / 0.35); const sq = 1 - 0.55 * k * Math.sin(u.t * 30 + 1); u.cap.scale.y = Math.max(0.3, sq); u.cap.position.y = 0.24 + (1 - sq) * -0.06 + (u.t < 0.35 ? 0.18 * Math.sin(u.t * 9) : 0); u.coil.scale.y = u.t < 0.35 ? 1 + 3 * Math.sin(u.t * 9) : 1; }
       for (const d of this.decor) { const g = d.g; g.visible = Math.abs(d.zi - (this.zone || 0)) <= 1; if (g.userData.bob) g.userData.bob.forEach(([o, y, ph]) => { o.position.y = y + Math.sin(t * 0.5 + ph) * 0.6; }); if (g.userData.spin) g.userData.spin.forEach(([o, w]) => { o.rotation.z += w * dt; }); if (g.userData.wheel) { g.userData.wheel.rotation.z += dt * 0.12; g.userData.wheel.children.forEach((c) => { if (c.userData.gond) c.rotation.z = -g.userData.wheel.rotation.z; }); } if (g.userData.floaters) g.userData.floaters.forEach((o, i) => { o.rotation.y += dt * 0.3; o.position.y += Math.sin(t * 0.7 + i) * dt * 0.4; }); if (g.userData.hands) { g.userData.hands.forEach((h, i) => { h.rotation.z = -(t * (i ? 0.02 : 0.2)); }); } }
       if (this.summitFlag) this.summitFlag.rotation.y = Math.sin(t * 2) * 0.4;
+      if (this.dust && this.dust.cfg && (camPos || focus)) { const d = this.dust.cfg; const cp = camPos || focus; const pa = this.dust.geometry.attributes.position; const a = pa.array; const n = this.dust.geometry.drawRange.count; const H = 22;
+        for (let i = 0; i < n; i++) { const ph = this.dust.ph[i]; let x = a[i * 3] + (d.v[0] + Math.sin(t * 0.9 + ph) * d.sway) * dt, y = a[i * 3 + 1] + (d.v[1] + Math.cos(t * 0.7 + ph * 1.3) * d.sway * 0.3) * dt, z = a[i * 3 + 2] + (d.v[2] + Math.cos(t * 0.8 + ph) * d.sway) * dt;
+          const rx = x - cp.x, ry = y - cp.y, rz = z - cp.z; if (rx > H) x -= 2 * H; else if (rx < -H) x += 2 * H; if (ry > H) y -= 2 * H; else if (ry < -H) y += 2 * H; if (rz > H) z -= 2 * H; else if (rz < -H) z += 2 * H; a[i * 3] = x; a[i * 3 + 1] = y; a[i * 3 + 2] = z; }
+        pa.needsUpdate = true; }
       if (focus) { this.sun.position.set(focus.x + 28, focus.y + 55, focus.z + 18); this.sun.target.position.set(focus.x, focus.y, focus.z); this.sun.target.updateMatrixWorld(); this.sky.position.copy(camPos || focus); this.stars.position.copy(camPos || focus); }
     }
-    dispose() { this.scene.remove(this.root); this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); [this.sky, this.hemi, this.sun, this.sun.target, this.stars].forEach((o) => this.scene.remove(o)); this.scene.fog = null; }
+    dispose() { if (this.dust) this.scene.remove(this.dust); this.scene.remove(this.root); this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); [this.sky, this.hemi, this.sun, this.sun.target, this.stars].forEach((o) => this.scene.remove(o)); this.scene.fog = null; }
   }
   api.CourseView = CourseView; api.label = label;
 })();
