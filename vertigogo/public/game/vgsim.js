@@ -67,14 +67,30 @@
   }
   function crumbleLive(W, b) { const c = W.cr[b.i]; if (!c) return true; const e = c.t0 + b.cr.delay; if (W.t < e) return true; if (W.t < e + b.cr.back) return false; delete W.cr[b.i]; return true; }
   // boîtes proches (rapide), mobiles toujours incluses
+  // une seule fois chaque boîte (marque de passage), et seulement celles qui touchent vraiment la zone
+  let STAMP = 1;
   function near(W, x0, x1, z0, z1, out) {
-    out.length = 0; const c = W.cell;
-    for (let gx = Math.floor(x0 / c); gx <= Math.floor(x1 / c); gx++) for (let gz = Math.floor(z0 / c); gz <= Math.floor(z1 / c); gz++) { const a = W.grid.get(gx * 4096 + gz); if (a) for (let i = 0; i < a.length; i++) if (out.indexOf(a[i]) < 0) out.push(a[i]); }
-    for (let i = 0; i < W.movers.length; i++) out.push(W.movers[i]);
+    out.length = 0; const c = W.cell; const st = ++STAMP;
+    for (let gx = Math.floor(x0 / c); gx <= Math.floor(x1 / c); gx++) for (let gz = Math.floor(z0 / c); gz <= Math.floor(z1 / c); gz++) { const a = W.grid.get(gx * 4096 + gz); if (a) for (let i = 0; i < a.length; i++) { const b = a[i]; if (b._st === st) continue; b._st = st; if (b.X1 < x0 || b.X0 > x1 || b.Z1 < z0 || b.Z0 > z1) continue; out.push(b); } }
+    for (let i = 0; i < W.movers.length; i++) { const b = W.movers[i]; if (b.X1 < x0 - 1 || b.X0 > x1 + 1 || b.Z1 < z0 - 1 || b.Z0 > z1 + 1) continue; out.push(b); }
     return out;
   }
   const solid = (W, b) => (b.k === "crumble" ? crumbleLive(W, b) : true);
 
+  // le corps ne doit jamais rester dans une boîte, on ressort par le chemin le plus court qui mène à une place libre
+  const tmpU = [];
+  function unstick(W, P, list) {
+    const R = K.R, H = K.H; if (!list) { near(W, P.x - R - 1.5, P.x + R + 1.5, P.z - R - 1.5, P.z + R + 1.5, tmpU); list = tmpU.slice(); }
+    for (let it = 0; it < 5; it++) {
+      let b = null; const e = 1e-3; for (let i = 0; i < list.length; i++) { const q = list[i]; if (!solid(W, q)) continue; if (P.x + R > q.X0 + e && P.x - R < q.X1 - e && P.z + R > q.Z0 + e && P.z - R < q.Z1 - e && P.y + H > q.Y0 + e && P.y < q.Y1 - e) { b = q; break; } }
+      if (!b) return; const up = b.Y1 - P.y, dn = b.Y0 - H - P.y - 1e-3;
+      const opts = [[0, up, 0, up <= 0.65 ? up : up * 3 + 2], [b.X0 - R - P.x - 1e-3, 0, 0, 0], [b.X1 + R - P.x + 1e-3, 0, 0, 0], [0, 0, b.Z0 - R - P.z - 1e-3, 0], [0, 0, b.Z1 + R - P.z + 1e-3, 0], [0, dn, 0, -dn * 2.5 + (P.vy > 0 ? 0 : 1)]];
+      opts.forEach((o) => { if (!o[3]) o[3] = Math.abs(o[0]) + Math.abs(o[2]); }); opts.sort((a, c) => a[3] - c[3]);
+      let pk = opts[0]; for (const o of opts) { if (!overlapAny(W, P.x + o[0], P.y + o[1] + 0.002, P.z + o[2], H - 0.004, R * 0.99)) { pk = o; break; } }
+      P.x += pk[0]; P.y += pk[1]; P.z += pk[2]; if (pk[0]) P.vx = 0; if (pk[2]) P.vz = 0; if (pk[1] > 0 && P.vy < 0) P.vy = 0; if (pk[1] < 0 && P.vy > 0) P.vy = 0;
+      if (pk[1] > 0 && P.st === "ground") P.on = b.i;
+    }
+  }
   function newPlayer(x, y, z, ry) {
     return { x, y, z, vx: 0, vz: 0, vy: 0, fx: Math.sin(ry || 0), fz: Math.cos(ry || 0), st: "ground", on: -1, coy: 0, buf: 0, jprev: false, jheld: false, grabLock: 0, hang: null, climbT: 0, climb: null, air: 0, slip: false, lastLand: 0, tAir: 0 };
   }
@@ -105,7 +121,7 @@
       const b = W.boxes[c.box]; const dx = b.mv ? b.ox : 0, dy = b.mv ? b.oy : 0, dz = b.mv ? b.oz : 0;
       const ky = clamp(k / 0.62, 0, 1), kx = clamp((k - 0.5) / 0.5, 0, 1); const e = (v) => v * v * (3 - 2 * v);
       P.y = c.y0 + (c.ty - c.y0) * e(ky) + dy; P.x = c.x0 + (c.tx - c.x0) * e(kx) + dx; P.z = c.z0 + (c.tz - c.z0) * e(kx) + dz; P.vx = P.vz = P.vy = 0;
-      if (k >= 1) { P.st = "ground"; P.on = c.box; P.climb = null; P.vx = c.nx * 1.2; P.vz = c.nz * 1.2; ev.push({ e: "mantle", x: P.x, y: P.y, z: P.z }); }
+      if (k >= 1) { P.st = "ground"; P.on = c.box; P.climb = null; P.vx = c.nx * 1.2; P.vz = c.nz * 1.2; unstick(W, P); ev.push({ e: "mantle", x: P.x, y: P.y, z: P.z }); }
       return ev;
     }
     // ---- suspendu ----
@@ -162,6 +178,7 @@
       else { // enfoncé de côté par une boîte mobile, on ressort par la plus courte distance
         const dxl = b.X0 - R - P.x, dxr = b.X1 + R - P.x, dzl = b.Z0 - R - P.z, dzr = b.Z1 + R - P.z; const m = Math.min(Math.abs(dxl), Math.abs(dxr), Math.abs(dzl), Math.abs(dzr));
         if (m === Math.abs(dxl)) P.x += dxl; else if (m === Math.abs(dxr)) P.x += dxr; else if (m === Math.abs(dzl)) P.z += dzl; else P.z += dzr; } } }
+    unstick(W, P, list);
     // appui au sol (sonde étroite)
     let stand = null;
     if (landed) { stand = landed; } else if (P.vy <= 0.01) {
@@ -174,7 +191,7 @@
       else if (stand.k === "crumble" && !W.cr[stand.i]) { W.cr[stand.i] = { t0: W.t }; ev.push({ e: "crumble", i: stand.i }); }
     } else if (P.st === "ground") { P.st = "air"; P.on = -1; }
     if (P.st === "air") P.on = -1;
-    stepRamps(W, P, ev);
+    { const px = P.x, pz = P.z, py = P.y; stepRamps(W, P, ev); if (P.x !== px || P.z !== pz || P.y < py - 1e-6) unstick(W, P); }
 
     // ---- barres tournantes ----
     for (let i = 0; i < W.sweeps.length; i++) {
@@ -200,7 +217,10 @@
         let nx = 0, nz = 0; if (dxo >= dzo) nx = P.x < b.X0 ? -1 : 1; else nz = P.z < b.Z0 ? -1 : 1;
         if (gx * nx + gz * nz > -0.2) continue; // il faut regarder vers la paroi
         // place libre au dessus du rebord
-        const ex = P.x - nx * (R + 0.3), ez = P.z - nz * (R + 0.3); if (overlapAny(W, ex, b.Y1 + 0.05, ez, H - 0.1, R * 0.9, b)) continue;
+        const hx0 = nx !== 0 ? (nx < 0 ? b.X0 - R - 0.03 : b.X1 + R + 0.03) : clamp(P.x, b.X0 + 0.12, b.X1 - 0.12), hz0 = nz !== 0 ? (nz < 0 ? b.Z0 - R - 0.03 : b.Z1 + R + 0.03) : clamp(P.z, b.Z0 + 0.12, b.Z1 - 0.12);
+        const ex = hx0 - nx * (R + 0.28), ez = hz0 - nz * (R + 0.28); if (overlapAny(W, ex, b.Y1 + 0.03, ez, H - 0.06, R, b)) continue;
+        // et le corps suspendu ne doit rien traverser
+        if (overlapAny(W, hx0, b.Y1 - K.HANG_DY + 0.02, hz0, H - 0.04, R * 0.95)) continue;
         const d = Math.abs(dy - 1.4); if (d < bd) { bd = d; best = { b, nx, nz }; } }
       if (best) {
         const b = best.b; const hx = best.nx !== 0 ? (best.nx < 0 ? b.X0 - R - 0.03 : b.X1 + R + 0.03) : clamp(P.x, b.X0 + 0.12, b.X1 - 0.12); const hz = best.nz !== 0 ? (best.nz < 0 ? b.Z0 - R - 0.03 : b.Z1 + R + 0.03) : clamp(P.z, b.Z0 + 0.12, b.Z1 - 0.12);

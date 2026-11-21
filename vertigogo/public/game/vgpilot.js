@@ -29,7 +29,14 @@
   }
 
   // essai de saut complet avec la vraie physique, renvoie vrai si l'on se réceptionne sur la boîte cible
+  // portée maximale d'un saut depuis ce point, calcul prudent (gravité la plus faible, vitesse maximale, accroche comprise)
+  function outOfReach(W, P, b) {
+    const am = b.mv ? b.mv.amp : 0; const gx = Math.max(0, b.X0 - am - P.x, P.x - b.X1 - am), gz = Math.max(0, b.Z0 - am - P.z, P.z - b.Z1 - am); const gap = Math.hypot(gx, gz);
+    const g = S.K.G * 0.6, vy = Math.max(P.vy, S.K.JV); const dh = b.Y1 + (b.mv && b.mv.ax === "y" ? am : 0) - P.y; if (dh > (vy * vy) / (2 * g) + S.K.REACH_HI + 0.2) return true;
+    const t = Math.min(1.7, (vy + Math.sqrt(Math.max(0, vy * vy - 2 * g * Math.min(dh, (vy * vy) / (2 * g))))) / g + 0.7); const v = Math.max(S.K.AIR_MAX, Math.hypot(P.vx, P.vz)) + 0.5; return gap > v * t + 1.2;
+  }
   function trialJump(st, P, target, jumpNow, lenient) {
+    if (outOfReach(st.W, P, st.W.boxes[target])) return false;
     const W = st.W; const t0 = W.t; const c = S.clonePlayer(P); const crSave = JSON.stringify(W.cr); let ok = false; let jumped = false;
     for (let i = 0; i < 100; i++) {
       W.t = t0 + (i + 1) * S.DT; S.prepare(W); const b = W.boxes[target]; const am = aimAt(b, c.x, c.z); const gx = am[0] - c.x, gz = am[1] - c.z; const gl = Math.hypot(gx, gz) || 1;
@@ -155,6 +162,7 @@
   }
   // memo : résultats déjà connus pour des liens identiques (même géométrie autour), maxT : temps maximum par lien
   // clé d'un lien, relative au point de départ : un lien identique ailleurs dans le parcours garde son résultat
+  let LAST_DYN = true;
   function linkKey(C, k) {
     const W = C._W; const a = C.boxes[C.nodes[k]], b = C.boxes[C.nodes[k + 1]]; const ox = a.x0, oy = a.y1, oz = a.z0; const r = (v, o) => Math.round((v - o) * 100);
     const enc = (q) => [r(q.x0, ox), r(q.x1, ox), r(q.y0, oy), r(q.y1, oy), r(q.z0, oz), r(q.z1, oz)].join(",") + q.k + (q.mv ? "m" + q.mv.ax + q.mv.amp.toFixed(2) + q.mv.per.toFixed(2) + q.mv.ph.toFixed(3) : "") + (q.spin ? "s" + q.spin.toFixed(3) : "") + (q.rp ? "r" + [q.rp.ux, q.rp.uz, q.rp.a0, q.rp.len, q.rp.wid].map((v) => v.toFixed(3)).join(",") : "") + (q.sv ? "v" + q.sv : "") + (q.cv ? "c" + q.cv.join(",") : "");
@@ -163,15 +171,19 @@
     near.forEach((q) => { if (q === a || q === b) return; const qy0 = q.y0 - (q.mv && q.mv.ax === "y" ? q.mv.amp : 0), qy1 = q.y1 + (q.mv && q.mv.ax === "y" ? q.mv.amp : 0); if (qy1 < y0 || qy0 > y1) return; if (q.mv) { const am = q.mv.amp; if (q.x1 + am < x0 || q.x0 - am > x1 || q.z1 + am < z0 || q.z0 - am > z1) return; dyn = true; } else if (q.x1 < x0 || q.x0 > x1 || q.z1 < z0 || q.z0 > z1) return; if (q.k === "crumble" || q.spin) dyn = true; parts.push(enc(q)); });
     (W ? W.ramps : []).forEach((q) => { if (q === a || q === b || q.x1 < x0 || q.x0 > x1 || q.z1 < z0 || q.z0 > z1 || q.y1 < y0 || q.y0 > y1) return; parts.push(enc(q)); });
     (C.sweeps || []).concat(C.drops || []).forEach((q) => { if (q.x < x0 || q.x > x1 || q.z < z0 || q.z > z1 || q.y < y0 || q.y > y1) return; dyn = true; parts.push("d" + [r(q.x, ox), r(q.y, oy), r(q.z, oz), q.per || q.w, q.ph].join(",")); });
-    parts.sort(); return (dyn ? "s" + a.step + "|" : "") + parts.join("|");
+    parts.sort(); LAST_DYN = dyn; return (dyn ? "s" + a.step + "|" : "") + parts.join("|");
   }
-  function validate(C, memo, maxT0) {
+  function validate(C, memo, maxT0, stopFirst) {
     const bad = []; const spans = [0, 2.3]; let maxT = 0; const lim = maxT0 || 26;
     if (memo && !C._W) checkLink(C, 0, 0, 0.05);
     for (let k = 0; k + 1 < C.nodes.length; k++) {
-      const key = memo ? linkKey(C, k) : null; if (memo && memo.has(key)) { const m = memo.get(key); if (!m.ok) bad.push(m.b); continue; }
-      let ok = false, last = null; for (const t0 of spans) { const r = checkLink(C, k, t0 + (C.boxes[C.nodes[k]].step != null ? (C.boxes[C.nodes[k]].step * 0.37) % 9 : k * 0.37), lim); last = r; if (r.ok) { ok = true; maxT = Math.max(maxT, r.t); break; } }
+      const key = memo ? linkKey(C, k) : null; if (memo && memo.has(key)) { const m = memo.get(key); if (!m.ok) { bad.push(m.b); if (stopFirst) break; } continue; }
+      // sans rien qui bouge autour, un second essai à un autre instant donnerait exactement le même résultat
+      const sp = memo && !LAST_DYN ? [0] : spans;
+      let ok = false, last = null; for (const t0 of sp) { const r = checkLink(C, k, t0 + (C.boxes[C.nodes[k]].step != null ? (C.boxes[C.nodes[k]].step * 0.37) % 9 : k * 0.37), lim); last = r; if (r.ok) { ok = true; maxT = Math.max(maxT, r.t); break; } }
       const b = { k, why: last.why, kind: C.boxes[C.nodes[k + 1]].k }; if (!ok) bad.push(b); if (memo) memo.set(key, { ok, b });
+      // le premier saut raté suffit, la suite du parcours changera de toute façon une fois l'étape remplacée
+      if (!ok && stopFirst) break;
     }
     return { ok: bad.length === 0, bad, maxT };
   }
@@ -185,23 +197,23 @@
   function build(Cr, opts, log) {
     let best = null; const t0 = Date.now();
     for (let salt = 0; salt < 6; salt++) {
-      let skip = [], C = null, r = null; const memo = new Map();
-      for (let it = 0; it < 12; it++) {
-        const ti = Date.now(); C = Cr.generate(Object.assign({}, opts, { salt, skip })); r = validate(C, memo, 11); if (log && opts.verbose) log("  essai " + it + " " + (Date.now() - ti) + " ms, " + r.bad.length + " douteux " + r.bad.map((x) => C.boxes[C.nodes[x.k]].mod + ">" + C.boxes[C.nodes[x.k + 1]].mod + "@" + C.boxes[C.nodes[x.k + 1]].step).join(" ")); if (r.ok) break;
-        const add = []; r.bad.forEach((x) => { const tb = C.boxes[C.nodes[x.k + 1]], sb = C.boxes[C.nodes[x.k]]; let st = tb.step; if (st == null || skip.indexOf(st) >= 0 || add.indexOf(st) >= 0) st = sb.step; if (st != null && skip.indexOf(st) < 0 && add.indexOf(st) < 0) add.push(st); });
-        if (!add.length) break; skip = skip.concat(add);
+      let skip = [], noAlt = [], noSc = [], C = null, r = null; const memo = new Map(); const altOk = new Set(), scOk = new Set(); let ok = false;
+      for (let it = 0; it < 40; it++) {
+        const ti = Date.now(); C = Cr.generate(Object.assign({}, opts, { salt, skip, noAlt, noSc })); r = validate(C, memo, 11, true);
+        if (log && opts.verbose) log("  essai " + it + " " + (Date.now() - ti) + " ms, " + r.bad.length + " douteux");
+        if (!r.ok) {
+          const add = []; r.bad.forEach((x) => { const tb = C.boxes[C.nodes[x.k + 1]], sb = C.boxes[C.nodes[x.k]]; let st = tb.step; if (st == null || skip.indexOf(st) >= 0 || add.indexOf(st) >= 0) st = sb.step; if (st != null && skip.indexOf(st) < 0 && add.indexOf(st) < 0) add.push(st); });
+          if (!add.length) break; skip = skip.concat(add); continue;
+        }
+        // la route passe, on vérifie les chemins de traverse et les raccourcis, ceux qui ne passent pas sont retirés et on revérifie
+        const key = (a) => JSON.stringify([a.from, a.to, a.pads.map((i) => [C.boxes[i].x0, C.boxes[i].z0, C.boxes[i].y1].map((v) => Math.round(v * 100)))]);
+        const badA = C.alts.filter((a) => { const k = key(a); if (altOk.has(k)) return false; const g = chainOk(C, [a.from].concat(a.pads, [a.to])); if (g) altOk.add(k); return !g; }).map((a) => a.id);
+        const badS = C.secrets.filter((sc) => { const k = key(sc); if (scOk.has(k)) return false; const g = chainOk(C, [sc.from].concat(sc.pads, [sc.to])); if (g) scOk.add(k); return !g; }).map((sc) => sc.id);
+        if (!badA.length && !badS.length) { ok = true; break; }
+        noAlt = noAlt.concat(badA); noSc = noSc.concat(badS);
       }
-      if (r.ok) {
-        // chemins de traverse et raccourcis secrets, on retire ceux qui ne passent pas
-        const noAlt = C.alts.filter((a) => !chainOk(C, [a.from].concat(a.pads, [a.to]))).map((a) => a.id);
-        let C2 = C; if (noAlt.length) { C2 = Cr.generate(Object.assign({}, opts, { salt, skip, noAlt })); }
-        const noSc = C2.secrets.filter((sc) => !chainOk(C2, [sc.from].concat(sc.pads, [sc.to]))).map((sc) => sc.id);
-        if (noSc.length) C2 = Cr.generate(Object.assign({}, opts, { salt, skip, noAlt, noSc }));
-        const r2 = noAlt.length || noSc.length ? validate(C2, memo, 11) : r;
-        if (r2.ok) { best = { C: C2, salt, skip, noAlt, noSc, ok: true, bad: 0, ms: Date.now() - t0 }; break; }
-        r = r2; C = C2;
-      }
-      if (!best || r.bad.length < best.bad) best = { C, salt, skip, noAlt: [], noSc: [], ok: false, bad: r.bad.length, ms: Date.now() - t0 };
+      if (ok) { best = { C, salt, skip, noAlt, noSc, ok: true, bad: 0, ms: Date.now() - t0 }; break; }
+      if (!best || r.bad.length < best.bad) best = { C, salt, skip, noAlt, noSc, ok: false, bad: r.bad.length, ms: Date.now() - t0 };
       if (log) log("vertigogo, graine " + opts.seed + " sel " + salt + " encore " + r.bad.length + " sauts douteux");
     }
     return best;

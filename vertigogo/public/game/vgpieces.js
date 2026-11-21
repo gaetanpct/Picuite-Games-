@@ -188,6 +188,7 @@
   // pose complète : boîtes de collision posées, origine au centre du dessous
   const cache = {};
   function pose(def, code, scale, q) {
+    scale = Math.round(scale * 50) / 50; q = ((q % 4) + 4) % 4; // échelles arrondies, les poses calculées servent d'une fois sur l'autre
     const key = def.id + code + scale.toFixed(3) + q; if (cache[key]) return cache[key];
     const sh = SH[def.m]; const d = [sh.b[3] - sh.b[0], sh.b[4] - sh.b[1], sh.b[5] - sh.b[2]]; const s = scale * def.L / Math.max(d[0], d[1], d[2]);
     const c = [(sh.b[0] + sh.b[3]) / 2, (sh.b[1] + sh.b[4]) / 2, (sh.b[2] + sh.b[5]) / 2]; const e = poseEuler(sh, code);

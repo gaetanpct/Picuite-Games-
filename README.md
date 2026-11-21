@@ -1640,3 +1640,25 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier vertigogo en entier, et le fichier README.md. Le dossier vertigogo contient deux nouveaux fichiers de modèles et de données, public/assets/parts.glb, public/game/vgpieces.js, public/game/vgshapes.js, et le nouveau fichier vg-build.js à la racine du dossier.
+
+## Cinquante-neuvième mise à jour, Vertigogo plus solide, plus rapide à lancer, sans limite de temps
+
+### Plus jamais à travers les objets
+- Les boîtes de collision des modèles ne gardaient que les dessus et les dessous des objets. Les murs verticaux étaient ignorés, si bien que l'intérieur des voitures, des maisons et de beaucoup d'objets restait creux, et qu'on pouvait entrer dedans par le côté. Elles sont maintenant pleines, du plus bas au plus haut de chaque colonne de l'objet, murs compris.
+- Une erreur d'arrondi plaçait parfois une boîte à côté de l'objet, ou l'étirait très loin. Elle est corrigée.
+- Le contrôleur vérifie à chaque image que le corps du personnage n'est dans aucune boîte, après les déplacements, les pentes et la fin d'une escalade, et le fait ressortir par le chemin le plus court vers une place libre.
+- On ne s'accroche plus à un rebord si le corps suspendu ou la place d'arrivée en haut traversent un autre morceau de l'objet.
+- Test sur plus de 8000 essais où l'on court et saute contre des centaines d'objets de tous les univers, aucun personnage ne finit dans un objet.
+
+### Vérification du parcours beaucoup plus rapide, sans rien changer à sa qualité
+- Le parcours se prépare pendant que les joueurs sont dans le salon, dès sa création puis à chaque changement de réglage. Après une dizaine de secondes dans le salon, la course part presque tout de suite après le clic.
+- La vérification elle-même est environ trois fois plus rapide. La recherche des boîtes proches est filtrée, un saut sans rien de mobile autour n'est essayé qu'une fois puisque le résultat serait identique, les poses déjà calculées sont gardées, et la vérification s'arrête au premier saut raté pour remplacer l'étape puis reprend là où elle en était.
+- Le fil de construction reste ouvert sur le serveur et sert pour toutes les parties.
+- Chaque saut de la route, chaque chemin de traverse et chaque raccourci reste essayé avec la vraie physique, exactement comme avant.
+
+### Limite de temps au choix
+- Nouveau réglage Limite de temps, Sans limite par défaut, ou 10, 15, 30, 45 minutes, 1 h, 1 h 30.
+- Sans limite, la partie dure jusqu'à ce que tout le monde soit au sommet. Avec une limite, quand le temps est écoulé, ceux qui ne sont pas arrivés sont classés selon la plus grande hauteur atteinte pendant la partie.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier vertigogo en entier, et le fichier README.md.

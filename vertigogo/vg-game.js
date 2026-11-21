@@ -24,19 +24,37 @@ function finishCourse(key, opts, b) {
   if (!best.ok) console.error("vertigogo, aucun parcours entièrement vérifié pour", key, "meilleur", best.bad, "liens douteux");
   cache.set(key, best); if (cache.size > 30) cache.delete(cache.keys().next().value); return best;
 }
-function getCourse(opts, cb) {
+// un seul fil de construction, ouvert une fois, avec une file d'attente. Les demandes de départ passent avant les préparations d'avance.
+let bw = null, bwJob = null; const bwQueue = []; let bwId = 0;
+function bwStart() {
+  if (bwJob || !bwQueue.length) return; const job = bwQueue.shift(); bwJob = job;
+  const fallback = () => { let b; try { b = Pilot.build(Cr, job.opts); } catch (e) { console.error("vertigogo construction", e); b = { salt: 0, skip: [] }; } bwJob = null; job.done(b); bwStart(); };
+  if (!Worker) return setImmediate(fallback);
+  try {
+    if (!bw) { bw = new Worker(require("path").join(__dirname, "vg-build.js")); if (bw.unref) bw.unref();
+      bw.on("message", (m) => { const j = bwJob; if (!j || m.id !== j.id) return; bwJob = null; if (m.err) { console.error("vertigogo construction", m.err); let b; try { b = Pilot.build(Cr, j.opts); } catch (e) { b = { salt: 0, skip: [] }; } j.done(b); } else j.done(m); bwStart(); });
+      bw.on("error", (e) => { console.error("vertigogo fil de construction", e); bw = null; const j = bwJob; bwJob = null; if (j) { bwQueue.unshift(j); } setImmediate(bwStart); });
+      bw.on("exit", () => { bw = null; }); }
+    job.id = ++bwId; bw.postMessage({ id: job.id, opts: job.opts });
+  } catch (e) { console.error("vertigogo, pas de fil", e); Worker = null; bwJob = null; bwQueue.unshift(job); bwStart(); }
+}
+function getCourse(opts, cb, low) {
   const key = keyOf(opts); const hit = cache.get(key); if (hit) return cb(hit);
-  if (pending.has(key)) { pending.get(key).push(cb); return; }
-  pending.set(key, [cb]); const done = (b) => { const list = pending.get(key) || []; pending.delete(key); let best; try { best = finishCourse(key, opts, b); } catch (e) { console.error("vertigogo parcours", e); best = finishCourse(key, opts, { salt: 0, skip: [] }); } list.forEach((f) => { try { f(best); } catch (e) { console.error("vertigogo", e); } }); };
-  if (Worker) {
-    try {
-      const w = new Worker(require("path").join(__dirname, "vg-build.js")); let fired = false; const end = (b) => { if (fired) return; fired = true; try { w.terminate(); } catch (e) { /* rien */ } done(b); };
-      w.on("message", (m) => { if (m && m.err) { console.error("vertigogo construction", m.err); end(Pilot.build(Cr, opts)); } else end(m); });
-      w.on("error", (e) => { console.error("vertigogo fil de construction", e); end(Pilot.build(Cr, opts)); });
-      w.postMessage(opts); return;
-    } catch (e) { console.error("vertigogo, pas de fil", e); }
-  }
-  setImmediate(() => done(Pilot.build(Cr, opts)));
+  if (pending.has(key)) { pending.get(key).push(cb); if (!low) { const i = bwQueue.findIndex((j) => j.key === key); if (i > 0) bwQueue.unshift(bwQueue.splice(i, 1)[0]); } return; }
+  pending.set(key, [cb]);
+  const job = { key, opts, low: !!low, done: (b) => { const list = pending.get(key) || []; pending.delete(key); let best; try { best = finishCourse(key, opts, b); } catch (e) { console.error("vertigogo parcours", e); best = finishCourse(key, opts, { salt: 0, skip: [] }); } list.forEach((f) => { try { f(best); } catch (e) { console.error("vertigogo", e); } }); } };
+  if (low) bwQueue.push(job); else { const i = bwQueue.findIndex((j) => j.low); if (i < 0) bwQueue.push(job); else bwQueue.splice(i, 0, job); }
+  bwStart();
+}
+// préparation d'avance pendant que les joueurs sont dans le salon, la partie peut ensuite partir presque tout de suite
+function warmRoom(room) {
+  if (!room || room.status !== "lobby" || !room.settings) return; clearTimeout(room._vgWarm);
+  room._vgWarm = setTimeout(() => { try {
+    if (room.status !== "lobby") return; const opts = Rules.courseOpts(room.settings, dayLabel()); if (!opts.seed) { if (!room.vgSeed) room.vgSeed = Math.random().toString(36).slice(2, 8); opts.seed = room.vgSeed; }
+    const key = keyOf(opts); if (room._vgKey && room._vgKey !== key) { const i = bwQueue.findIndex((j) => j.key === room._vgKey && j.low); if (i >= 0) { const j = bwQueue.splice(i, 1)[0]; pending.delete(j.key); } }
+    room._vgKey = key; getCourse(opts, () => {}, true);
+  } catch (e) { console.error("vertigogo préparation", e); } }, 700);
+  if (room._vgWarm.unref) room._vgWarm.unref();
 }
 const daily = new Map(); // date -> [{name, t}]
 function addDaily(day, name, t) { let a = daily.get(day); if (!a) { a = []; daily.set(day, a); if (daily.size > 5) daily.delete(daily.keys().next().value); } a.push({ name, t: r2(t) }); a.sort((x, y) => x.t - y.t); if (a.length > 10) a.length = 10; }
@@ -49,8 +67,8 @@ const humans = (room) => room.players.filter((p) => !p.isBot && !p.left);
 function start(room, api) {
   room.players.forEach((p, i) => { if (!p.cos) p.cos = p.isBot ? { char: (i * 2 + 1) % CHARS, hat: (i * 3) % HATS, trail: i % TRAILS } : { char: 0, hat: 0, trail: 0 }; });
   const s = room.settings; const day = dayLabel();
-  const opts = Rules.courseOpts(s, day); let seedLabel = opts.seed; if (!opts.seed) { opts.seed = Math.random().toString(36).slice(2, 8); seedLabel = opts.seed; }
-  room.g = { api, ready: false, phase: "load", C: null, order: room.players.map((p) => p.id), pl: {}, t: 0, tStart: 0, timer: null, tickN: 0, last: Date.now(), acc: 0, mode: s.mode, day, seedLabel, opts, finishedN: 0, closeAt: 0, over: false, tl: s.timeLimit * 60, board: null };
+  const opts = Rules.courseOpts(s, day); let seedLabel = opts.seed; if (!opts.seed) { opts.seed = room.vgSeed || Math.random().toString(36).slice(2, 8); seedLabel = opts.seed; } room.vgSeed = null; room._vgKey = null; clearTimeout(room._vgWarm);
+  room.g = { api, ready: false, phase: "load", C: null, order: room.players.map((p) => p.id), pl: {}, t: 0, tStart: 0, timer: null, tickN: 0, last: Date.now(), acc: 0, mode: s.mode, day, seedLabel, opts, finishedN: 0, closeAt: 0, over: false, tl: Number(s.timeLimit) > 0 ? Number(s.timeLimit) * 60 : Infinity, board: null };
   toAll(room, "v:phase", { p: "load" });
   setImmediate(() => { try { prepare(room); } catch (e) { console.error("vertigogo prepare", e); } });
 }
@@ -74,7 +92,7 @@ function prepared(room, r) {
   g.timer = setInterval(() => { try { loop(room); } catch (e) { console.error("vertigogo loop", e); } }, 8); if (g.timer.unref) g.timer.unref();
 }
 function courseMsg(room) {
-  const g = room.g; const C = g.C; return { opts: Object.assign({}, g.opts, { salt: g.salt, noSc: g.noSc, skip: g.skip, noAlt: g.noAlt }), mode: g.mode, seed: g.seedLabel, day: g.day, tl: g.tl, summit: C.summitTop, lava: g.lava || null, mate: g.mate || {}, players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, bot: !!p.isBot })), cos: cosMap(room), left: Math.max(0, (g.tCount - Date.now()) / 1000) };
+  const g = room.g; const C = g.C; return { opts: Object.assign({}, g.opts, { salt: g.salt, noSc: g.noSc, skip: g.skip, noAlt: g.noAlt }), mode: g.mode, seed: g.seedLabel, day: g.day, tl: isFinite(g.tl) ? g.tl : 0, summit: C.summitTop, lava: g.lava || null, mate: g.mate || {}, players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, bot: !!p.isBot })), cos: cosMap(room), left: Math.max(0, (g.tCount - Date.now()) / 1000) };
 }
 function onDestroy(room) { if (room.g && room.g.timer) { clearInterval(room.g.timer); room.g.timer = null; } }
 
@@ -131,7 +149,7 @@ function rows(room) {
   list.sort((a, b) => { if (a.fin && b.fin) return a.fin.t - b.fin.t; if (a.fin) return -1; if (b.fin) return 1; if (!!a.out !== !!b.out) return a.out ? 1 : -1; if (a.out && b.out) return (b.out.t - a.out.t) || (b.best - a.best); return (b.best - a.best) || (a.bestT - b.bestT); });
   return list.map((pl, i) => ({ id: pl.id, place: i + 1, h: r2(pl.best), y: r2(pl.y), fin: pl.fin ? pl.fin.t : null, out: pl.out ? pl.out.t : null, falls: pl.falls, pen: pl.pen, cp: pl.cpN, away: !!pl.away }));
 }
-function rankMsg(room) { const g = room.g; const e = g.phase === "play" ? elapsed(g) : 0; return { rows: rows(room), t: r2(e), left: g.phase === "play" ? Math.max(0, Math.round((g.closeAt && g.closeAt < g.tl ? g.closeAt : g.tl) - e)) : null, closing: !!(g.closeAt && g.closeAt < g.tl), summit: g.C ? g.C.summitTop : 0 }; }
+function rankMsg(room) { const g = room.g; const e = g.phase === "play" ? elapsed(g) : 0; return { rows: rows(room), t: r2(e), left: g.phase === "play" && (g.closeAt || isFinite(g.tl)) ? Math.max(0, Math.round((g.closeAt && g.closeAt < g.tl ? g.closeAt : g.tl) - e)) : null, closing: !!(g.closeAt && g.closeAt < g.tl), summit: g.C ? g.C.summitTop : 0 }; }
 
 // ---------- boucle ----------
 function loop(room) {
@@ -178,6 +196,8 @@ function endGame(room) {
 // ---------- sockets ----------
 function bind(socket, h, api) {
   const { ctx, me, safe } = h;
+  // chaque action dans le salon relance la préparation d'avance du parcours avec les réglages du moment
+  if (socket.onAny) socket.onAny((ev) => { if (typeof ev === "string" && ev.indexOf("room:") === 0) setTimeout(() => warmRoom(ctx.room), 30); });
   const inGame = () => ctx.room && ctx.room.g && ctx.room.status === "game" && ctx.room.g.ready;
   let nIn = 0, tIn = 0;
   socket.on("v:st", safe((d) => {
