@@ -54,15 +54,18 @@
     for (let i = 0; i < 300; i++) { W.t = i * S.DT; S.prepare(W); if (P.x > -0.02) j = true; S.stepPlayer(W, P, { mx: 1, mz: 0, jump: j }, []); if (P.st === "ground" && P.on === 1) return P.x > gap + 0.3; if (P.y < dy - 8) return false; }
     return false;
   }
-  function envelope() {
-    if (ENV) return ENV; const dys = [-4, -2, -1, 0, 0.5, 1, 1.4, 1.8]; ENV = { dys, gaps: [] };
-    dys.forEach((dy) => { let m = 0; for (let g = 0.5; g < 9; g += 0.1) { if (trial(g, dy, 2.5)) m = g; else if (g > m + 1.2) break; } ENV.gaps.push(m); }); return ENV;
-  }
+  // enveloppe mesurée une fois pour toutes sur le contrôleur, écrite en dur pour que chaque appareil génère exactement le même parcours
+  function envelope() { if (!ENV) ENV = { dys: [-4, -2, -1, 0, 0.5, 1, 1.4, 1.8], gaps: [6.5, 5.6, 5.1, 4.4, 4.0, 3.5, 2.9, 0] }; return ENV; }
+  function measureEnvelope() { const dys = [-4, -2, -1, 0, 0.5, 1, 1.4, 1.8]; const E = { dys, gaps: [] }; dys.forEach((dy) => { let m = 0; for (let g = 0.5; g < 9; g += 0.1) { if (trial(g, dy, 2.5)) m = g; else if (g > m + 1.2) break; } E.gaps.push(m); }); return E; }
   function maxGap(dy) { const E = envelope(); if (dy <= E.dys[0]) return E.gaps[0]; for (let i = 1; i < E.dys.length; i++) if (dy <= E.dys[i]) { const k = (dy - E.dys[i - 1]) / (E.dys[i] - E.dys[i - 1]); return E.gaps[i - 1] + (E.gaps[i] - E.gaps[i - 1]) * k; } return E.gaps[E.gaps.length - 1] * 0.5; }
 
+  // ---------- calculs identiques sur tous les navigateurs ----------
+  // les fonctions trigonométriques peuvent différer d'un moteur à l'autre au dernier chiffre, on arrondit leurs résultats
+  const R9 = (v) => Math.round(v * 1e9) / 1e9;
+  const dcos = (a) => R9(Math.cos(a)), dsin = (a) => R9(Math.sin(a)), dtan = (a) => R9(Math.tan(a)), datan2 = (y, x) => R9(Math.atan2(y, x)), dhyp = (x, y) => Math.sqrt(x * x + y * y);
   // ---------- outils de géométrie ----------
   const DIR36 = [[1,0],[0.984807753012208,0.17364817766693],[0.939692620785908,0.342020143325669],[0.866025403784439,0.5],[0.766044443118978,0.642787609686539],[0.642787609686539,0.766044443118978],[0.5,0.866025403784439],[0.342020143325669,0.939692620785908],[0.17364817766693,0.984807753012208],[0,1],[-0.17364817766693,0.984807753012208],[-0.342020143325668,0.939692620785908],[-0.5,0.866025403784439],[-0.642787609686539,0.766044443118978],[-0.766044443118978,0.642787609686539],[-0.866025403784438,0.5],[-0.939692620785908,0.342020143325669],[-0.984807753012208,0.17364817766693],[-1,0],[-0.984807753012208,-0.17364817766693],[-0.939692620785908,-0.342020143325669],[-0.866025403784439,-0.5],[-0.766044443118978,-0.642787609686539],[-0.642787609686539,-0.766044443118978],[-0.5,-0.866025403784438],[-0.342020143325669,-0.939692620785908],[-0.17364817766693,-0.984807753012208],[0,-1],[0.17364817766693,-0.984807753012208],[0.342020143325669,-0.939692620785908],[0.499999999999999,-0.866025403784439],[0.642787609686539,-0.766044443118978],[0.766044443118978,-0.64278760968654],[0.866025403784439,-0.5],[0.939692620785908,-0.342020143325669],[0.984807753012208,-0.17364817766693]];
-  const rectGap = (a, b) => Math.hypot(Math.max(0, Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1)), Math.max(0, Math.max(a.z0, b.z0) - Math.min(a.z1, b.z1)));
+  const rectGap = (a, b) => dhyp(Math.max(0, Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1)), Math.max(0, Math.max(a.z0, b.z0) - Math.min(a.z1, b.z1)));
   const ctr = (r) => [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
   // longueur d'élan disponible sur un rectangle dans une direction
   const runLen = (r, hx, hz) => 2 * Math.min(Math.abs(hx) > 1e-3 ? (r.x1 - r.x0) / 2 / Math.abs(hx) : 99, Math.abs(hz) > 1e-3 ? (r.z1 - r.z0) / 2 / Math.abs(hz) : 99);
@@ -120,7 +123,7 @@
       const pa = [Math.max(A.x0, Math.min(A.x1, (B.x0 + B.x1) / 2)), Math.max(A.z0, Math.min(A.z1, (B.z0 + B.z1) / 2))];
       const pb = [Math.max(B.x0, Math.min(B.x1, pa[0])), Math.max(B.z0, Math.min(B.z1, pa[1]))];
       const pa2 = [Math.max(A.x0, Math.min(A.x1, pb[0])), Math.max(A.z0, Math.min(A.z1, pb[1]))];
-      const dx = pb[0] - pa2[0], dz = pb[1] - pa2[1], dl = Math.hypot(dx, dz) || 1; const ux = dx / dl, uz = dz / dl; const top = Math.max(ya, yb);
+      const dx = pb[0] - pa2[0], dz = pb[1] - pa2[1], dl = dhyp(dx, dz) || 1; const ux = dx / dl, uz = dz / dl; const top = Math.max(ya, yb);
       const pts = []; const n = Math.max(3, Math.ceil(dl / 0.35)); for (let i = -2; i <= n + 2; i++) { const f = i / n; const x = pa2[0] + dx * f, z = pa2[1] + dz * f; const fc = Math.max(0, Math.min(1, f)); let y;
         if (yb >= ya) y = fc < 0.35 ? ya + (top - ya) * (fc / 0.35) : top; else y = fc > 0.75 ? ya + (yb - ya) * ((fc - 0.75) / 0.25) : ya; if (i < 0) y = ya; if (i > n) y = yb;
         pts.push([x + (i < 0 ? -ux * 0.15 : i > n ? ux * 0.15 : 0), z + (i < 0 ? -uz * 0.15 : i > n ? uz * 0.15 : 0), y, fc > 0.15 && fc < 0.85 ? 2.4 : 1.9]); }
@@ -188,7 +191,7 @@
     // ---------- rampes : objets penchés, ou posés à plat avec un angle quelconque ----------
     function rampPiece(d, base, a, len0, opt) {
       opt = opt || {}; const sc = pick(0.92, 1.1); let P = PC.pose(d, base, sc, 0); if (P.size[0] < P.size[2]) P = PC.pose(d, base, sc, 1);
-      const L = P.size[0], wid = P.size[2], th = Math.min(P.size[1], 2.6); const len = L * Math.cos(a);
+      const L = P.size[0], wid = P.size[2], th = Math.min(P.size[1], 2.6); const len = L * dcos(a);
       return { P, L, len, wid, th, hh: P.size[1] };
     }
     // place une rampe dont le bas (ou le haut si descente) touche presque le rectangle courant
@@ -196,35 +199,35 @@
       o = o || {}; const RP = rampPiece(d, base, a); const ux = hx * rise, uz = hz * rise; // sens de la montée
       const c0 = ctr(cur); const g0 = o.g0 != null ? o.g0 : pick(0.2, 0.55); const edge = runLen(cur, hx, hz) / 2; const along = edge + g0 + RP.len / 2; const lat = o.lat || 0;
       const cx = c0[0] + hx * along - hz * lat, cz = c0[1] + hz * along + hx * lat;
-      const startH = cur.y + (o.dy0 != null ? o.dy0 : pick(-0.1, 0.25)); const hc = startH + (RP.len / 2) * Math.tan(a) * rise; // le bout proche est à startH
+      const startH = cur.y + (o.dy0 != null ? o.dy0 : pick(-0.1, 0.25)); const hc = startH + (RP.len / 2) * dtan(a) * rise; // le bout proche est à startH
       const ca = Math.abs(hx), sa = Math.abs(hz); const ex = RP.len / 2 * ca + RP.wid / 2 * sa + 0.05, ez = RP.len / 2 * sa + RP.wid / 2 * ca + 0.05;
-      const yLo = hc - (RP.len / 2) * Math.tan(a), yHi = hc + (RP.len / 2) * Math.tan(a);
+      const yLo = hc - (RP.len / 2) * dtan(a), yHi = hc + (RP.len / 2) * dtan(a);
       const b = { x0: cx - ex, x1: cx + ex, z0: cz - ez, z1: cz + ez, y0: yLo - RP.th, y1: yHi, k: "ramp", w: RP.wid, d: RP.len, rp: { cx, cz, ux, uz, len: RP.len, wid: RP.wid, hc, a0: a, oa: 0, per: 5, ph: 0, th: RP.th, steep: a > S.STEEP } };
       if (conflict([b], o.ignore || notLast) || !prevOk([b], null, null, true)) return null;
       const id = C.objs.length; b.obj = id; commitBox(b, true);
-      C.objs.push({ t: "pc", id: d.id, m: d.m, src: PC.srcOf(d.m), s: RP.P.s, e: RP.P.e, q: RP.P.q, c: RP.P.c, off: RP.P.off, hh: RP.hh, ramp: { cx, cz, hc, ry: Math.atan2(-uz, ux), a }, px: cx, py: hc, pz: cz, zone: zoneIdx, b0: b.i, nb: 1, sb: b.i }); lastObj = id;
+      C.objs.push({ t: "pc", id: d.id, m: d.m, src: PC.srcOf(d.m), s: RP.P.s, e: RP.P.e, q: RP.P.q, c: RP.P.c, off: RP.P.off, hh: RP.hh, ramp: { cx, cz, hc, ry: datan2(-uz, ux), a }, px: cx, py: hc, pz: cz, zone: zoneIdx, b0: b.i, nb: 1, sb: b.i }); lastObj = id;
       // départ du saut suivant, au bout de la rampe
-      const exX = cx + hx * (RP.len / 2 - 0.7), exZ = cz + hz * (RP.len / 2 - 0.7); const hEnd = hc + (RP.len / 2 - 0.7) * Math.tan(a) * rise; const q = Math.min(RP.wid, 1.4) / 2;
+      const exX = cx + hx * (RP.len / 2 - 0.7), exZ = cz + hz * (RP.len / 2 - 0.7); const hEnd = hc + (RP.len / 2 - 0.7) * dtan(a) * rise; const q = Math.min(RP.wid, 1.4) / 2;
       cur = { x0: exX - q, x1: exX + q, z0: exZ - q, z1: exZ + q, y: hEnd }; lastBox = b; keepDir = true; return b;
     }
     // objet plat posé avec un angle quelconque, une dalle orientée
     function placeSlab(d, gap, dy, lat) {
-      const yaw = Math.atan2(hz, hx) + pick(-0.7, 0.7); const ux = Math.cos(yaw), uz = Math.sin(yaw); const RP = rampPiece(d, "u", 0);
+      const yaw = datan2(hz, hx) + pick(-0.7, 0.7); const ux = dcos(yaw), uz = dsin(yaw); const RP = rampPiece(d, "u", 0);
       const ca = Math.abs(ux), sa = Math.abs(uz); const ex = RP.len / 2 * ca + RP.wid / 2 * sa, ez = RP.len / 2 * sa + RP.wid / 2 * ca;
       const inner = Math.min(RP.len, RP.wid) / (ca + sa) / 2; const fake = { t: { x0: -ex, x1: ex, z0: -ez, z1: ez, y: 0 } };
       const [ox, , oz] = solve(fake, gap * runF(), dy, lat); const top = cur.y + dy; const hc = top;
       const b = { x0: ox - ex, x1: ox + ex, z0: oz - ez, z1: oz + ez, y0: top - RP.th, y1: top, k: "ramp", w: RP.wid, d: RP.len, rp: { cx: ox, cz: oz, ux, uz, len: RP.len, wid: RP.wid, hc, a0: 0, oa: 0, per: 5, ph: 0, th: RP.th, steep: false } };
       if (conflict([b], notLast) || !prevOk([b], b, null, true)) return null; const id = C.objs.length; b.obj = id; commitBox(b, true);
-      C.objs.push({ t: "pc", id: d.id, m: d.m, src: PC.srcOf(d.m), s: RP.P.s, e: RP.P.e, q: RP.P.q, c: RP.P.c, off: RP.P.off, hh: RP.hh, ramp: { cx: ox, cz: oz, hc, ry: Math.atan2(-uz, ux), a: 0 }, px: ox, py: hc, pz: oz, zone: zoneIdx, b0: b.i, nb: 1, sb: b.i }); lastObj = id;
+      C.objs.push({ t: "pc", id: d.id, m: d.m, src: PC.srcOf(d.m), s: RP.P.s, e: RP.P.e, q: RP.P.q, c: RP.P.c, off: RP.P.off, hh: RP.hh, ramp: { cx: ox, cz: oz, hc, ry: datan2(-uz, ux), a: 0 }, px: ox, py: hc, pz: oz, zone: zoneIdx, b0: b.i, nb: 1, sb: b.i }); lastObj = id;
       cur = { x0: ox - inner, x1: ox + inner, z0: oz - inner, z1: oz + inner, y: top }; lastBox = b; return b;
     }
 
     // ---------- direction de marche, une spirale libre autour de l'axe de la tour ----------
     function steer(sharp) {
-      const c = ctr(cur); const r = Math.hypot(c[0], c[1]) || 1; const tx = -c[1] / r, tz = c[0] / r; const k = (r - RAD) / 7;
-      let dx = tx - (c[0] / r) * k, dz = tz - (c[1] / r) * k; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      let a = Math.atan2(dz, dx) + pick(-0.55, 0.55); if (sharp) a = Math.atan2(hz, hx) + sgn() * pick(1.2, 1.9);
-      const cur0 = Math.atan2(hz, hx); let da = a - cur0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; if (!sharp) da = Math.max(-0.9, Math.min(0.9, da));
+      const c = ctr(cur); const r = dhyp(c[0], c[1]) || 1; const tx = -c[1] / r, tz = c[0] / r; const k = (r - RAD) / 7;
+      let dx = tx - (c[0] / r) * k, dz = tz - (c[1] / r) * k; const l = dhyp(dx, dz) || 1; dx /= l; dz /= l;
+      let a = datan2(dz, dx) + pick(-0.55, 0.55); if (sharp) a = datan2(hz, hx) + sgn() * pick(1.2, 1.9);
+      const cur0 = datan2(hz, hx); let da = a - cur0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; if (!sharp) da = Math.max(-0.9, Math.min(0.9, da));
       // direction arrondie à dix degrés, une petite différence de position ne change pas la suite
       // table écrite en dur, identique sur tous les navigateurs
       const qi = ((Math.round((cur0 + da) / (Math.PI / 18)) % 36) + 36) % 36; hx = DIR36[qi][0]; hz = DIR36[qi][1];
@@ -392,7 +395,7 @@
       });
       if (conflict(wb, notLast) || !prevOk(wb, null, null, true)) return false;
       const id = C.objs.length; const base = boxes.length; wb.forEach((w) => { w.obj = id; commitBox(w, false); }); Lr.route.forEach((k) => C.nodes.push(base + k));
-      const ang = Math.atan2(-fv[1], fv[0]); C.objs.push({ t: T.id, proc: T.proc || null, style: T.style || null, b0: base, nb: wb.length, px: fv[0] * pf + nv[0] * pn, py, pz: fv[1] * pf + nv[1] * pn, ang, f, zone: zoneIdx, parts: Lr.parts }); lastObj = id;
+      const ang = datan2(-fv[1], fv[0]); C.objs.push({ t: T.id, proc: T.proc || null, style: T.style || null, b0: base, nb: wb.length, px: fv[0] * pf + nv[0] * pn, py, pz: fv[1] * pf + nv[1] * pn, ang, f, zone: zoneIdx, parts: Lr.parts }); lastObj = id;
       adopt(boxes[base + Lr.route[Lr.route.length - 1]]); keepDir = true; return true;
     }
     // grand repos de début et de fin de zone
@@ -421,7 +424,7 @@
     }
     // ---------- départ ----------
     zoneIdx = 0; hx = 0; hz = -1;
-    const startB = restPiece(0, true); C.start = { x: (startB.x0 + startB.x1) / 2, y: startB.y1, z: (startB.z0 + startB.z1) / 2, ry: Math.atan2(hx, hz) }; C.startBox = startB.i;
+    const startB = restPiece(0, true); C.start = { x: (startB.x0 + startB.x1) / 2, y: startB.y1, z: (startB.z0 + startB.z1) / 2, ry: datan2(hx, hz) }; C.startBox = startB.i;
     C.zones.push({ i: 0, id: ids[0], theme: THEMES[ids[0]], name: NAMES[ids[0]], blurb: BLURBS[ids[0]], y0: 0, y1: 0, rest: startB.i, cps: [] });
     let lastMod = ""; const fails = {}; let keepDir = false;
     function weightedPick(z) {
@@ -475,15 +478,15 @@
       const zn = []; for (let k = 1; k < nN - 4; k++) if (boxes[C.nodes[k]].zone === z) zn.push(k);
       for (let tries = 0; tries < 60 && !made && zn.length; tries++) {
         const ka = zn[ri(0, zn.length - 1)]; const A = boxes[C.nodes[ka]]; if (A.zone !== z || A.k !== "solid" || (A.w || 0) < 1.8 || A.mv) continue;
-        let kb = -1; for (let k = ka + 8; k < nN - 1; k++) { const B = boxes[C.nodes[k]]; const dyB = B.y1 - A.y1; if (dyB < 9) continue; if (dyB > 19) break; if (B.k !== "solid" || B.mv) continue; const dh = Math.hypot((B.x0 + B.x1) / 2 - (A.x0 + A.x1) / 2, (B.z0 + B.z1) / 2 - (A.z0 + A.z1) / 2); if (dh < 15 && dh > 3) { kb = k; break; } }
+        let kb = -1; for (let k = ka + 8; k < nN - 1; k++) { const B = boxes[C.nodes[k]]; const dyB = B.y1 - A.y1; if (dyB < 9) continue; if (dyB > 19) break; if (B.k !== "solid" || B.mv) continue; const dh = dhyp((B.x0 + B.x1) / 2 - (A.x0 + A.x1) / 2, (B.z0 + B.z1) / 2 - (A.z0 + A.z1) / 2); if (dh < 15 && dh > 3) { kb = k; break; } }
         if (kb < 0) continue; const B = boxes[C.nodes[kb]];
         const ax = (A.x0 + A.x1) / 2, az = (A.z0 + A.z1) / 2, bx = (B.x0 + B.x1) / 2, bz = (B.z0 + B.z1) / 2; const dyB = B.y1 - A.y1;
-        const dx = bx - ax, dz = bz - az, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
+        const dx = bx - ax, dz = bz - az, dl = dhyp(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
         const tEdge = Math.min(Math.abs(ux) > 1e-3 ? (A.x1 - A.x0) / 2 / Math.abs(ux) : 99, Math.abs(uz) > 1e-3 ? (A.z1 - A.z0) / 2 / Math.abs(uz) : 99);
         const p0x = ax + ux * (tEdge + 0.82), p0z = az + uz * (tEdge + 0.82);
         const nh = Math.max(2, Math.ceil((dyB - 0.2) / 4.6)); const step = (dyB - 0.2) / nh; const tB = Math.min(Math.abs(ux) > 1e-3 ? (B.x1 - B.x0) / 2 / Math.abs(ux) : 99, Math.abs(uz) > 1e-3 ? (B.z1 - B.z0) / 2 / Math.abs(uz) : 99); const endX = bx - ux * (tB + 1.3), endZ = bz - uz * (tB + 1.3); const pads = [];
         for (let k = 0; k < nh; k++) { const fr = nh > 1 ? k / (nh - 1) : 0; const px = p0x + (endX - p0x) * fr, pz = p0z + (endZ - p0z) * fr; const tp = A.y1 + 0.2 + step * k; pads.push({ x0: px - 0.8, x1: px + 0.8, z0: pz - 0.8, z1: pz + 0.8, y0: tp - 0.35, y1: tp, k: "spring", sv: 17.5, zone: A.zone, w: 1.6, d: 1.6, look: "secret", sc: scId, nonode: 1 }); }
-        if (Math.hypot(endX - p0x, endZ - p0z) / Math.max(1, nh - 1) > 3.4) continue;
+        if (dhyp(endX - p0x, endZ - p0z) / Math.max(1, nh - 1) > 3.4) continue;
         const colFree = (p, k) => { const tp = (k + 1 < pads.length ? pads[k + 1].y1 : B.y1) + 1.95; const big = { x0: p.x0 - 0.22, x1: p.x1 + 0.22, z0: p.z0 - 0.22, z1: p.z1 + 0.22 }; for (const c of cells(big, 0)) { const a = grid.get(c); if (!a) continue; for (const q of a) { const e = boxes[q]; if (e === A) continue; const r = reach(e); if (big.x1 > r.x0 && big.x0 < r.x1 && big.z1 > r.z0 && big.z0 < r.z1 && tp > r.y0 && p.y0 - 0.6 < r.y1) return false; } } return true; };
         if (!pads.every(colFree)) continue; if (noSc.indexOf(scId) < 0) { curMod = "secret"; pads.forEach((p) => commitBox(p, false)); C.secrets.push({ id: scId, from: A.i, to: B.i, pads: pads.map((p) => p.i), x: ax + (dx / dl) * 1.0, y: A.y1, z: az + (dz / dl) * 1.0, zone: A.zone }); }
         made = true; scId++;
@@ -497,5 +500,7 @@
   function zoneAt(C, y) { let z = 0; for (let i = 0; i < C.zones.length; i++) if (y >= C.zones[i].y0 - 1.5) z = i; return z; }
   function netFor(C, bestY) { let r = C.startBox; for (let i = 0; i < C.zones.length; i++) { if (bestY >= C.boxes[C.zones[i].rest].y1 - 0.5) r = C.zones[i].rest; } return r; }
 
-  return { ORDER, THEMES, NAMES, BLURBS, DIFF, generate, maxGap, envelope, rng, hash, zoneAt, netFor, trial };
+  // empreinte du parcours, pour vérifier que chaque joueur a bien le même
+  function fingerprint(C) { let h = 2166136261 >>> 0; const add = (v) => { const q = Math.round(v * 1000) | 0; h = Math.imul(h ^ (q & 0xffff), 16777619) >>> 0; h = Math.imul(h ^ (q >>> 16 & 0xffff), 16777619) >>> 0; }; C.boxes.forEach((b) => { add(b.x0); add(b.x1); add(b.y0); add(b.y1); add(b.z0); add(b.z1); }); add(C.nodes.length); add(C.objs.length); return h.toString(36) + "-" + C.boxes.length; }
+  return { ORDER, THEMES, NAMES, BLURBS, DIFF, generate, maxGap, envelope, measureEnvelope, rng, hash, zoneAt, netFor, trial, fingerprint };
 });

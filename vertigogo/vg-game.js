@@ -76,7 +76,7 @@ function prepare(room) {
   const g = room.g; if (!g || g.timer) return; getCourse(g.opts, (r) => { if (room.g !== g || g.timer) return; try { prepared(room, r); } catch (e) { console.error("vertigogo prepare", e); } });
 }
 function prepared(room, r) {
-  const g = room.g; const C = r.C; g.C = C; g.salt = r.salt; g.noSc = r.noSc || []; g.skip = r.skip || []; g.noAlt = r.noAlt || []; g.cpOrder = {}; C.cps.forEach((bi, i) => { g.cpOrder[bi] = i + 1; });
+  const g = room.g; const C = r.C; g.C = C; g.fp = Cr.fingerprint(C); g.salt = r.salt; g.noSc = r.noSc || []; g.skip = r.skip || []; g.noAlt = r.noAlt || []; g.cpOrder = {}; C.cps.forEach((bi, i) => { g.cpOrder[bi] = i + 1; });
   const sb = C.boxes[C.startBox]; const cx = (sb.x0 + sb.x1) / 2, cz = (sb.z0 + sb.z1) / 2;
   const n = room.players.length; room.players.forEach((p, i) => {
     const col = i % 4, row = Math.floor(i / 4); const x = cx + (col - 1.5) * 1.9, z = cz + (row - 0.5) * 2.2 + 0.0;
@@ -92,7 +92,7 @@ function prepared(room, r) {
   g.timer = setInterval(() => { try { loop(room); } catch (e) { console.error("vertigogo loop", e); } }, 8); if (g.timer.unref) g.timer.unref();
 }
 function courseMsg(room) {
-  const g = room.g; const C = g.C; return { opts: Object.assign({}, g.opts, { salt: g.salt, noSc: g.noSc, skip: g.skip, noAlt: g.noAlt }), mode: g.mode, seed: g.seedLabel, day: g.day, tl: isFinite(g.tl) ? g.tl : 0, summit: C.summitTop, lava: g.lava || null, mate: g.mate || {}, players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, bot: !!p.isBot })), cos: cosMap(room), left: Math.max(0, (g.tCount - Date.now()) / 1000) };
+  const g = room.g; const C = g.C; return { opts: Object.assign({}, g.opts, { salt: g.salt, noSc: g.noSc, skip: g.skip, noAlt: g.noAlt }), fp: g.fp, mode: g.mode, seed: g.seedLabel, day: g.day, tl: isFinite(g.tl) ? g.tl : 0, summit: C.summitTop, lava: g.lava || null, mate: g.mate || {}, players: room.players.map((p) => ({ id: p.id, name: p.name, color: p.color, bot: !!p.isBot })), cos: cosMap(room), left: Math.max(0, (g.tCount - Date.now()) / 1000) };
 }
 function onDestroy(room) { if (room.g && room.g.timer) { clearInterval(room.g.timer); room.g.timer = null; } }
 
@@ -197,6 +197,10 @@ function endGame(room) {
 function bind(socket, h, api) {
   const { ctx, me, safe } = h;
   // chaque action dans le salon relance la préparation d'avance du parcours avec les réglages du moment
+  // un joueur dont le parcours ne correspond pas reçoit directement celui du serveur
+  let sentFp = null; socket.on("v:need", safe(() => { const g = ctx.room && ctx.room.g; if (!g || !g.C || sentFp === g.fp) return; sentFp = g.fp;
+    // envoyé en morceaux, un seul message serait trop gros
+    if (!g.cJson) g.cJson = JSON.stringify(g.C); const N = 60000, n = Math.ceil(g.cJson.length / N); for (let i = 0; i < n; i++) socket.emit("v:data", { fp: g.fp, i, n, part: g.cJson.slice(i * N, (i + 1) * N) }); }));
   if (socket.onAny) socket.onAny((ev) => { if (typeof ev === "string" && ev.indexOf("room:") === 0) setTimeout(() => warmRoom(ctx.room), 30); });
   const inGame = () => ctx.room && ctx.room.g && ctx.room.status === "game" && ctx.room.g.ready;
   let nIn = 0, tIn = 0;

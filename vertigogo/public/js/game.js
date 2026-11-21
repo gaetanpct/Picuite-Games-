@@ -69,7 +69,9 @@
   function startCourse(msg, keepPhase) {
     if (window.VgProps3D && VgProps3D.state < 2) { VgProps3D.load(() => startCourse(msg, keepPhase)); return; }
     if (!initRender()) return toast("Ton navigateur ne peut pas afficher la 3D.", "error");
-    disposeCourse(); G.msg = msg; G.cos = msg.cos || G.cos; G.C = Cr.generate(msg.opts); G.W = S.makeWorld(G.C); G.ids = msg.players.map((p) => p.id); G.idx = {}; G.ids.forEach((id, i) => { G.idx[id] = i; }); G.mine = myPid(); G.snaps = []; G.cpSeen = {}; G.fin = null; G.over = null; G.falls = 0; G.pen = 0;
+    disposeCourse(); G.msg = msg; G.cos = msg.cos || G.cos; G.C = G.dataC && msg.fp && G.dataFp === msg.fp ? G.dataC : Cr.generate(msg.opts);
+    // le parcours doit être exactement celui du serveur, sinon on demande ses données
+    if (msg.fp && (!Cr.fingerprint || Cr.fingerprint(G.C) !== msg.fp) && G.askedFp !== msg.fp) { G.askedFp = msg.fp; try { Kit.socket.emit("v:need", { fp: msg.fp }); } catch (e) { /* rien */ } } G.W = S.makeWorld(G.C); G.ids = msg.players.map((p) => p.id); G.idx = {}; G.ids.forEach((id, i) => { G.idx[id] = i; }); G.mine = myPid(); G.snaps = []; G.cpSeen = {}; G.fin = null; G.over = null; G.falls = 0; G.pen = 0;
     const me = G.idx[G.mine] || 0; const s0 = slot(G.C, me); G.P = S.newPlayer(s0.x, 0, s0.z, G.C.start.ry); G.P.on = G.C.startBox; G.good = { x: s0.x, y: 0, z: s0.z };
     G.view = new SC.CourseView(R.scene, G.C, G.quality); resize();
     msg.players.forEach((p, i) => { const co = G.cos[p.id] || { char: 0, hat: 0, trail: 0 }; const a = new CH.Actor(R.scene, { name: p.name, color: colorOf(p.id), char: co.char, hat: co.hat, me: p.id === G.mine }); const s = slot(G.C, i); a.group.position.set(s.x, 0, s.z); a.fy = G.C.start.ry; G.actors[p.id] = a; });
@@ -104,7 +106,9 @@
   // ---------- réseau ----------
   function attach() {
     const s = Kit.socket; if (!s || s.__vg) return; s.__vg = true;
-    s.on("v:course", (m) => { G.cos = m.cos || G.cos; const same = G.msg && G.C && JSON.stringify(G.msg.opts) === JSON.stringify(m.opts) && G.view; if (same) { G.msg = m; G.cos = m.cos || G.cos; } else startCourse(m); if (m.left > 0 && G.phase === "load") onPhase({ p: "count", n: m.left }); });
+    s.on("v:data", (d) => { if (!d || !G.msg || d.fp !== G.msg.fp) return; if (!G.dataParts || G.dataParts.fp !== d.fp) G.dataParts = { fp: d.fp, got: 0, p: [] }; const D = G.dataParts; if (D.p[d.i] == null) { D.p[d.i] = d.part; D.got++; }
+      if (D.got === d.n) { try { G.dataC = JSON.parse(D.p.join("")); G.dataFp = d.fp; G.dataParts = null; startCourse(G.msg, true); } catch (e) { /* rien */ } } });
+    s.on("v:course", (m) => { G.cos = m.cos || G.cos; const same = G.msg && G.C && JSON.stringify(G.msg.opts) === JSON.stringify(m.opts) && G.msg.fp === m.fp && G.view; if (same) { G.msg = m; G.cos = m.cos || G.cos; } else startCourse(m); if (m.left > 0 && G.phase === "load") onPhase({ p: "count", n: m.left }); });
     s.on("v:phase", (d) => onPhase(d));
     s.on("v:snap", onSnap);
     s.on("v:rank", (r) => { G.rank = r; });

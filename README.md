@@ -1662,3 +1662,15 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier vertigogo en entier, et le fichier README.md.
+
+## Soixantième mise à jour, même parcours pour tous dans Vertigogo
+
+### Le problème
+- Chaque joueur reconstruit le parcours sur son propre appareil à partir de la graine. Les fonctions de trigonométrie des navigateurs, et le petit calcul de saut fait au chargement, pouvaient différer d'un moteur à l'autre au tout dernier chiffre. Sur un parcours fait de milliers d'objets, cette poussière suffisait à faire bifurquer la construction, et deux joueurs du même salon pouvaient avoir des parcours différents.
+
+### La correction
+- La portée des sauts est écrite en dur, et les résultats de trigonométrie sont arrondis, la construction donne exactement le même parcours sur tous les navigateurs.
+- Le serveur envoie l'empreinte de son parcours. Chaque joueur compare avec la sienne, et si elles diffèrent pour une raison quelconque, par exemple un vieux fichier resté dans le cache du navigateur, il reçoit directement le parcours du serveur, en plusieurs morceaux. Tout le monde joue donc toujours sur le même parcours.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier vertigogo en entier, et le fichier README.md.
