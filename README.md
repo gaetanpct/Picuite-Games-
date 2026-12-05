@@ -1708,3 +1708,31 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 
 ### Ce qu'il faut déposer sur GitHub
 - Les dossiers richissime, zoomalou et vertigogo en entier, et le fichier README.md.
+
+## Soixante-deuxième mise à jour, nouveau jeu Grand Largue
+
+### Le jeu
+- Grand Largue est une course de voiliers en 3D pour un à huit marins, avec des skippers automatiques de quatre niveaux, Moussaillon, Matelot, Skipper et Amiral.
+- Le vent décide de tout. Face au vent un voilier s'arrête, il faut donc remonter vers la porte au vent en louvoyant, en zigzag à environ quarante-cinq degrés du vent, et virer de bord au bon moment. Au portant, on hisse un grand spi aux couleurs du joueur, qui fait gagner presque un tiers de vitesse, mais qui part au lof si on remonte trop près du vent.
+- Les risées assombrissent l'eau et poussent plus fort, les molles la rendent lisse et ralentissent. Le vent tourne doucement pendant la manche. Derrière une île ou un autre bateau, sous le vent, l'air est déventé, on peut donc voler le vent des autres.
+- Départ lancé derrière une vraie ligne entre une bouée et un bateau comité, avec une procédure de départ et un rappel individuel pour qui coupe trop tôt.
+- Deux parcours, la régate classique avec une porte au vent et une porte sous le vent, et le tour des îles, une boucle de portes autour d'un archipel. Un mode en alternance enchaîne les deux.
+- Plusieurs manches, avec les points des vraies régates. Le premier marque un point, le deuxième deux points, et le plus petit total gagne.
+- Quatre ambiances tirées au sort, lagon, côte sauvage avec son phare, couchant et nuit de lune avec un sillage qui brille.
+
+### Commandes
+- Flèches gauche et droite pour barrer, Espace pour virer de bord ou empanner tout seul, flèche haut pour hisser ou affaler le spi, flèche bas pour choquer les voiles et ralentir.
+- C change de caméra, F H T G servent à regarder autour, la souris aussi.
+- Sur téléphone, de gros boutons en bas de l'écran.
+
+### Aides à l'écran
+- Une rose des vents montre le secteur interdit face au vent, les meilleurs angles et la direction de la prochaine porte. Une carte montre le plan d'eau orienté vent du haut, les risées et les autres bateaux.
+- La prochaine porte est marquée par des colonnes de lumière et une flèche, et des lignes pointillées montrent jusqu'où aller avant de virer.
+
+### Vérifications
+- Chaque plan d'eau est d'abord parcouru par un skipper automatique sur le serveur, et il est changé si la manche ne peut pas se terminer.
+- Le serveur arbitre les passages de lignes et de portes pour tout le monde. Chaque joueur barre son propre bateau dans son navigateur.
+- Tout le décor, les bateaux, la mer, les îles et les sons sont fabriqués par le code, sans fichier de modèle ni de son.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier grand-largue en entier, le fichier public/logos/grand-largue.svg dans le dossier public/logos du site, et le fichier README.md.

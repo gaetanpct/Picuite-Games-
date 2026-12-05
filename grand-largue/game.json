@@ -1,0 +1,16 @@
+{
+ "name": "Grand Largue",
+ "order": 8,
+ "tagline": "Régates entre amis, au gré du vent.",
+ "pitch": "Une course de voiliers en 3D pour un à huit marins. Le vent décide de tout. Face à lui on ne peut pas avancer, il faut louvoyer en virant de bord au bon moment, puis on redescend sous un grand spi coloré qui peut partir au lof si on le force. Les risées assombrissent l'eau et poussent plus fort, le vent tourne doucement, les îles et les autres bateaux volent le vent à ceux qui passent derrière eux. Départ lancé derrière une vraie ligne, portes à franchir, tour des îles, et un classement aux points sur plusieurs manches. Quatre ambiances, lagon, côte sauvage, couchant et nuit de lune, et des skippers automatiques de quatre niveaux.",
+ "tags": ["1 à 8 joueurs", "10 à 25 minutes", "Course et tactique"],
+ "steps": [
+  "Flèches gauche et droite pour barrer. Espace pour virer de bord ou empanner tout seul. Flèche haut pour hisser ou affaler le spi, flèche bas pour choquer les voiles et ralentir.",
+  "Face au vent le bateau s'arrête. Pour remonter vers la porte au vent, avance en zigzag à environ quarante-cinq degrés du vent.",
+  "Coupe la ligne juste après le coup de canon, passe chaque porte entre ses deux bouées et termine devant les autres."
+ ],
+ "for": "Pour celles et ceux qui aiment la vitesse, la mer et les petites ruses tactiques.",
+ "colors": ["#1fb5c9", "#0b3b66"],
+ "cta": "Jouer à Grand Largue",
+ "logo": "logos/grand-largue.svg"
+}
