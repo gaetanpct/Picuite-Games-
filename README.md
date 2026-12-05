@@ -1674,3 +1674,37 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier vertigogo en entier, et le fichier README.md.
+
+## Soixante et unième mise à jour, Richissime Destiny, Zoomalou et Vertigogo
+
+### Richissime Destiny, miser sur quelqu'un
+- Nouvelle façon de placer son argent dans le menu Mon argent, Miser sur quelqu'un. Au lieu des marchés, on mise sur une personne, un autre joueur ou un de ses proches. La personne reçoit l'argent tout de suite, et pendant douze ans on touche une part de ce que sa vie rapporte.
+- Sur un joueur, sa vie vaut dix ans de ses revenus, au moins trente mille euros. Miser une année de ses revenus donne donc dix pour cent de ce qu'il gagnera chaque année. Personne ne peut céder plus de la moitié de ses revenus. Le joueur visé est prévenu, il voit dans son menu qui possède une part de lui, et il peut racheter ces parts à cent vingt pour cent de leur valeur.
+- Sur un proche, il lance un projet avec ton argent, une boulangerie, un groupe de musique, une appli, un garage, un food truck et d'autres. Rien ne rentre les deux premières années, puis une part des bénéfices revient chaque année, plus généreuse quand le lien reste fort. Un projet peut faire faillite, surtout au début, ou exploser et multiplier la mise.
+- Ces parts ne suivent pas les krachs. Elles suivent la vie des gens. Un joueur en prison ne rapporte rien, un joueur qui meurt éteint les parts mais verse une part de sa succession, un proche qui coupe les ponts ne paie plus, un proche qu'on sort de sa vie rend la moitié de la valeur.
+- Tout le reste en tient compte. Les parts comptent dans la fortune, le classement et l'héritage, elles peuvent être saisies par la justice, les robots et le pilote automatique misent aussi, et un nouvel objectif de vie, Faire fortune en misant sur les autres, récompense ceux qui jouent ce jeu.
+- On peut revendre ses parts avant la fin, à soixante-quinze pour cent de leur valeur.
+
+### Richissime Destiny, des choix bien plus forts avec les proches
+- Sortir de ta vie, pour la famille, les parents compris, les amis, les ex et les rivaux. La personne disparaît de tes proches et des événements, jusqu'au jour où elle revient peut-être frapper à ta porte.
+- Rompre du jour au lendemain avec ta moitié. Si vous êtes mariés, le divorce coûte trente pour cent de l'argent disponible.
+- Tout tenter pour l'amour avec un ami ou un coup de cœur, un grand geste romantique qui a bien plus de chances qu'un simple aveu, mais un refus peut tout briser.
+- Entamer une liaison secrète quand on est déjà en couple, avec ses suites, avouer et partir, rompre, ou continuer en risquant que tout explose.
+- Tout quitter pour reconquérir son ex, transformer une rivalité en passion, tenter de séduire une star, ou écraser un rival pour de bon.
+
+### Richissime Destiny, les choix à tiroirs
+- Quand une suite arrive des années après un choix, la scène s'ouvre maintenant sur un rappel, par exemple « Parce que tu as choisi de sortir Apolline de ta vie, il y a 7 ans, voici la suite. » Ce rappel apparaît aussi sur toutes les suites qui existaient déjà.
+- Nouvelles histoires à plusieurs étages qui reviennent d'année en année. Le retour de ceux qu'on a sortis de sa vie et leur dernier appel, la liaison secrète et son bilan, l'après conquête avec la demande en mariage, la revanche du rival écrasé, le projet du proche sur lequel on a misé, la lettre à soi-même ouverte dix ans puis quinze ans plus tard, l'inconnu de la gare, la maison du grand-père, le témoin d'un accident, et le pari de jeunesse qui se règle à cinquante ans.
+
+### Zoomalou
+- Quand les voitures sont tirées au sort, un nouveau réglage Voitures possibles au tirage permet de décocher celles qu'on ne veut pas voir. Avec trois voitures cochées, le tirage se fait seulement entre ces trois-là.
+- Un circuit dessiné sert maintenant pour la première course seulement. Les courses suivantes reprennent des circuits générés selon les réglages.
+
+### Vertigogo
+- Même parcours pour tous, cette fois de façon certaine. Le serveur construit le parcours et l'envoie toujours à chaque joueur, compressé et en petits morceaux, avec une empreinte vérifiée à l'arrivée. Plus aucun joueur ne construit sa propre version.
+- Plus de passage à travers les objets. Les poses qui inclinaient les voitures, les maisons et les arbres et laissaient des morceaux comme le coffre sans collision sont retirées, et les bords des pentes repoussent correctement le personnage.
+- Nouveau réglage Objets du parcours, avec Grand bazar. Plus de quatre cents objets différents mélangés dans tous les univers, presque jamais deux fois le même, et de nouvelles mécaniques partout, les objets qui clignotent et disparaissent par moments, et les nacelles de grande roue qui tournent.
+- Nouveau mode Sans filet. Aucun filet et aucun drapeau, si rien ne te rattrape tu reprends depuis le départ. En échange la chute est ralentie et on se dirige beaucoup mieux en l'air pour tenter de se poser sur un objet plus bas.
+
+### Ce qu'il faut déposer sur GitHub
+- Les dossiers richissime, zoomalou et vertigogo en entier, et le fichier README.md.

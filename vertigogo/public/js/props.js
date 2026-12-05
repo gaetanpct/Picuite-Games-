@@ -6,7 +6,7 @@
 // ============================================================
 (function () {
   const T = THREE; const TAU = Math.PI * 2;
-  const P3 = { state: 0, P: {}, Q: {}, waiters: [] }; window.VgProps3D = P3;
+  const P3 = { state: 0, P: {}, Q: {}, Z: {}, zState: 0, zWait: [], waiters: [] }; window.VgProps3D = P3;
   const compat = () => !!(window.PicuiteGL && PicuiteGL.compat && PicuiteGL.compat());
   P3.ok = () => P3.state === 2 && !compat();
   P3.pending = () => P3.state === 1;
@@ -23,6 +23,12 @@
       a.scene.children.forEach((n) => { P3.P[n.name] = lambert(n); }); if (b) b.scene.children.forEach((n) => { P3.Q[n.name] = lambert(n); });
       done(Object.keys(P3.P).length > 20);
     }).catch(() => done(false));
+  };
+  // la bibliothèque du grand bazar, chargée seulement quand une partie en a besoin
+  P3.loadBazar = function (cb) {
+    if (P3.zState === 2) return cb(true); P3.zWait.push(cb); if (P3.zState === 1) return; P3.zState = 1;
+    fetch("assets/bazar.glb").then((r) => { if (!r.ok) throw new Error("bazar"); return r.arrayBuffer(); }).then((b) => new Promise((res, rej) => new T.GLTFLoader().parse(b, "", res, rej))).then((g) => { g.scene.children.forEach((n) => { P3.Z[n.name] = lambert(n); }); P3.zState = 2; const w = P3.zWait; P3.zWait = []; w.forEach((f) => f(true)); })
+      .catch(() => { P3.zState = 0; const w = P3.zWait; P3.zWait = []; w.forEach((f) => f(false)); });
   };
   // matériaux mats et légers, sans reflets métalliques qui noircissent sans carte d'environnement
   const LCACHE = new Map();
@@ -268,7 +274,7 @@
   // cela divise le nombre d'appels de dessin, la tour compte des centaines d'objets
   const BAKE = {};
   function baked(lib, name) {
-    const key = lib + "|" + name; if (BAKE[key] !== undefined) return BAKE[key]; const src = (lib === "parts" ? P3.Q : P3.P)[name]; if (!src) return (BAKE[key] = null);
+    const key = lib + "|" + name; if (BAKE[key] !== undefined) return BAKE[key]; const src = (lib === "parts" ? P3.Q : lib === "bazar" ? P3.Z : P3.P)[name]; if (!src) return (BAKE[key] = null);
     src.updateWorldMatrix(true, true); const inv = new T.Matrix4().copy(src.matrixWorld).invert(); const plain = { pos: [], nor: [], col: [], uv: null, idx: [], mat: null }; const tex = new Map(); const v = new T.Vector3(); const nv = new T.Vector3();
     src.traverse((o) => {
       if (!o.isMesh) return; const m = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld); const nm = new T.Matrix3().getNormalMatrix(m); const g = o.geometry; const P = g.attributes.position, N = g.attributes.normal, UV = g.attributes.uv, CO = g.attributes.color; if (!P) return;

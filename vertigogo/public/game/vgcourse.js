@@ -72,14 +72,15 @@
 
   function generate(opts) {
     opts = opts || {}; const seed = opts.seed == null ? 1 : opts.seed; const salt = opts.salt | 0; const diffName = DIFF[opts.diff] ? opts.diff : "normal"; const D = DIFF[diffName];
-    const nzReq = [4, 6, 8].includes(opts.zones | 0) ? opts.zones | 0 : 6; const base = String(seed) + "|" + nzReq + "|" + diffName + "|" + salt + "|" + (opts.pool ? opts.pool.join("") : "") + "|v2"; let R = rng(hash(base));
+    const nzReq = [4, 6, 8].includes(opts.zones | 0) ? opts.zones | 0 : 6; const base = String(seed) + "|" + nzReq + "|" + diffName + "|" + salt + "|" + (opts.pool ? opts.pool.join("") : "") + "|v2" + (opts.bazar ? "|bazar" : ""); let R = rng(hash(base));
     // chaque étape a son propre tirage, une étape remplacée ne change pas les choix des suivantes
     const reseed = (tag) => { R = rng(hash(base + "#" + tag)); };
     const pick = (lo, hi) => lo + (hi - lo) * R(); const ri = (lo, hi) => Math.floor(pick(lo, hi + 1)); const sgn = () => (R() < 0.5 ? -1 : 1); const one = (a) => a[Math.floor(R() * a.length)];
     let pool = Array.from(new Set((opts.pool && opts.pool.length ? opts.pool : ORDER).map(Number).filter((v) => v >= 0 && v < THEMES.length))).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)); if (!pool.length) pool = ORDER.slice();
     let ids; if (pool.length <= nzReq) ids = pool.slice(); else { const keep = new Set([pool[0], pool[pool.length - 1]]); while (keep.size < nzReq) keep.add(pool[ri(1, pool.length - 2)]); ids = pool.filter((v) => keep.has(v)); }
     const nz = ids.length;
-    const C = { v: 2, boxes: [], sweeps: [], drops: [], nodes: [], zones: [], objs: [], alts: [], cables: [], seed, opts: { seed, salt, diff: diffName, zones: nzReq, pool: opts.pool || null, skip: opts.skip || [] } };
+    const C = { v: 2, boxes: [], sweeps: [], drops: [], nodes: [], zones: [], objs: [], alts: [], cables: [], seed, opts: { seed, salt, diff: diffName, zones: nzReq, pool: opts.pool || null, skip: opts.skip || [], bazar: !!opts.bazar } };
+    const BAZ = !!opts.bazar;
     const skipSet = new Set(opts.skip || []); let stepNo = 0; const boxes = C.boxes;
     const HZ = nz <= 3 ? 42 : nz === 4 ? 38 : nz <= 6 ? 31 : 26; const RAD = 14 + ri(0, 4);
     const gapF = (z) => Math.min(0.86, D.gap + D.zoneBonus * (z / Math.max(1, nz - 1)));
@@ -91,7 +92,7 @@
     const cells = (b, m) => { const out = []; for (let gx = Math.floor((b.x0 - m) / GC); gx <= Math.floor((b.x1 + m) / GC); gx++) for (let gz = Math.floor((b.z0 - m) / GC); gz <= Math.floor((b.z1 + m) / GC); gz++) out.push(gx * 4096 + gz); return out; };
     function gridAdd(b) { cells(reach(b), 0).forEach((k) => { let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(b.i); }); }
     function gridTrim(n) { grid.forEach((a) => { while (a.length && a[a.length - 1] >= n) a.pop(); }); }
-    function reach(b) { const o = { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1 }; if (b.mv) { const a = b.mv.amp; if (b.mv.ax === "x") { o.x0 -= a; o.x1 += a; } else if (b.mv.ax === "y") { o.y0 -= a; o.y1 += a; } else { o.z0 -= a; o.z1 += a; } } return o; }
+    function reach(b) { const o = { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1 }; if (b.mv) { const a = b.mv.amp; const ax = b.mv.ax; if (ax === "x" || ax === "cx") { o.x0 -= a; o.x1 += a; } if (ax === "y" || ax === "cx" || ax === "cz") { o.y0 -= a; o.y1 += a; } if (ax === "z" || ax === "cz") { o.z0 -= a; o.z1 += a; } } return o; }
     // une boîte nouvelle ne doit pas gêner l'existant, de la place pour la tête au-dessus et en dessous
     function conflict(list, ignore) {
       for (const b of list) {
@@ -118,7 +119,7 @@
       return true;
     }
     // trajectoire libre entre deux dessus : rien ne dépasse sur le trajet du saut ni juste au-dessus de la tête
-    function pathClear(A, ya, B, yb, extra) {
+    function pathClear(A, ya, B, yb, extra, skip) {
       const cx = (r) => [Math.max(r.x0, Math.min(r.x1, 0)), 0]; void cx;
       const pa = [Math.max(A.x0, Math.min(A.x1, (B.x0 + B.x1) / 2)), Math.max(A.z0, Math.min(A.z1, (B.z0 + B.z1) / 2))];
       const pb = [Math.max(B.x0, Math.min(B.x1, pa[0])), Math.max(B.z0, Math.min(B.z1, pa[1]))];
@@ -127,7 +128,7 @@
       const pts = []; const n = Math.max(3, Math.ceil(dl / 0.35)); for (let i = -2; i <= n + 2; i++) { const f = i / n; const x = pa2[0] + dx * f, z = pa2[1] + dz * f; const fc = Math.max(0, Math.min(1, f)); let y;
         if (yb >= ya) y = fc < 0.35 ? ya + (top - ya) * (fc / 0.35) : top; else y = fc > 0.75 ? ya + (yb - ya) * ((fc - 0.75) / 0.25) : ya; if (i < 0) y = ya; if (i > n) y = yb;
         pts.push([x + (i < 0 ? -ux * 0.15 : i > n ? ux * 0.15 : 0), z + (i < 0 ? -uz * 0.15 : i > n ? uz * 0.15 : 0), y, fc > 0.15 && fc < 0.85 ? 2.4 : 1.9]); }
-      const test = (b) => { if (b.surf && (b.y1 <= Math.max(ya, yb) + 0.03) && ((b.x0 === A.x0 && b.z0 === A.z0) || (b.x0 === B.x0 && b.z0 === B.z0))) return false; const r = reach(b); for (const p of pts) { if (p[0] > r.x0 - 0.34 && p[0] < r.x1 + 0.34 && p[1] > r.z0 - 0.34 && p[1] < r.z1 + 0.34 && r.y1 > p[2] + 0.06 && r.y0 < p[2] + p[3]) return true; } return false; };
+      const test = (b) => { if (skip && skip(b)) return false; if (b.surf && (b.y1 <= Math.max(ya, yb) + 0.03) && ((b.x0 === A.x0 && b.z0 === A.z0) || (b.x0 === B.x0 && b.z0 === B.z0))) return false; const r = reach(b); for (const p of pts) { if (p[0] > r.x0 - 0.34 && p[0] < r.x1 + 0.34 && p[1] > r.z0 - 0.34 && p[1] < r.z1 + 0.34 && r.y1 > p[2] + 0.06 && r.y0 < p[2] + p[3]) return true; } return false; };
       const bb = { x0: Math.min(pa2[0], pb[0]) - 1, x1: Math.max(pa2[0], pb[0]) + 1, z0: Math.min(pa2[1], pb[1]) - 1, z1: Math.max(pa2[1], pb[1]) + 1 }; const seen = new Set();
       for (const k of cells(bb, 0.6)) { const a = grid.get(k); if (!a) continue; for (const i of a) { if (seen.has(i)) continue; seen.add(i); if (test(boxes[i])) return false; } }
       if (extra) for (const b of extra) if (test(b)) return false;
@@ -144,9 +145,10 @@
     const U = () => ids[zoneIdx];
     const recent = [];
     function choose(tag, filt) {
-      let c = PC.inU(U()).filter((d) => (!tag || d.tags.indexOf(tag) >= 0) && (!filt || filt(d))); if (!c.length) return null;
-      const ws = c.map((d) => (recent.indexOf(d.id) >= 0 ? 0.15 : 1)); let tot = ws.reduce((a, b) => a + b, 0), r = R() * tot;
-      for (let i = 0; i < c.length; i++) { r -= ws[i]; if (r <= 0) { recent.push(c[i].id); if (recent.length > 6) recent.shift(); return c[i]; } } return c[c.length - 1];
+      // grand bazar : souvent n'importe quel objet de la bibliothèque entière, et on évite de répéter les derniers
+      const all = BAZ && R() < 0.45; let c = (all ? PC.L.concat(PC.BZL) : PC.inU(U(), BAZ)).filter((d) => (!tag || d.tags.indexOf(tag) >= 0) && (!filt || filt(d))); if (!c.length) c = PC.inU(U(), BAZ).filter((d) => (!tag || d.tags.indexOf(tag) >= 0) && (!filt || filt(d))); if (!c.length) return null;
+      const ws = c.map((d) => (recent.indexOf(d.id) >= 0 ? (BAZ ? 0.02 : 0.15) : 1)); let tot = ws.reduce((a, b) => a + b, 0), r = R() * tot;
+      for (let i = 0; i < c.length; i++) { r -= ws[i]; if (r <= 0) { recent.push(c[i].id); if (recent.length > (BAZ ? 40 : 6)) recent.shift(); return c[i]; } } return c[c.length - 1];
     }
     const posesOf = (d, set) => d.p.split("").filter((c) => set.indexOf(c) >= 0);
     // une instance posée avec son dessus pour la route
@@ -159,8 +161,9 @@
     function worldOf(I, ox, oy, oz, o) {
       o = o || {}; const d = I.P.def; const t = I.t; const k = o.k || d.k || "solid"; const out = [];
       const surf = { x0: ox + t.x0, x1: ox + t.x1, z0: oz + t.z0, z1: oz + t.z1, y0: oy + t.y - 0.3, y1: oy + t.y + 0.02, k: "solid", surf: 1, w: Math.min(t.x1 - t.x0, t.z1 - t.z0), d: Math.max(t.x1 - t.x0, t.z1 - t.z0) };
-      if (k === "crumble" || o.mv || k === "spin") { // un seul bloc, l'objet entier tombe, bouge ou tourne avec son dessus
+      if (k === "crumble" || o.mv || k === "spin" || o.bl) { // un seul bloc, l'objet entier tombe, bouge ou tourne avec son dessus
         surf.y0 = oy + Math.max(0, t.y - Math.min(t.y, 1.4)); surf.k = k === "crumble" ? "crumble" : k === "spin" ? "spin" : "solid";
+        if (o.bl) { surf.k = "blink"; surf.bl = o.bl; }
         if (k === "crumble") surf.cr = { delay: D.crumble + 0.25, back: 4.2 }; if (k === "spin") surf.spin = sgn() * pick(0.55, 0.9) * (diffName === "facile" ? 0.75 : diffName === "difficile" ? 1.2 : 1); if (o.mv) surf.mv = o.mv; if (k === "spring") { surf.k = "spring"; surf.sv = o.sv || 17.5; }
         out.push(surf); return { boxes: out, surf };
       }
@@ -171,7 +174,7 @@
     function commitPiece(I, ox, oy, oz, W, extra) {
       const id = C.objs.length; const b0 = boxes.length; W.boxes.forEach((b) => { b.obj = id; commitBox(b, b === W.surf && !(extra && extra.noNode)); });
       const P = I.P; const o = Object.assign({ t: "pc", id: P.def.id, m: P.def.m, src: PC.srcOf(P.def.m), s: P.s, e: P.e, q: P.q, c: P.c, off: P.off, px: ox, py: oy, pz: oz, zone: zoneIdx, b0, nb: W.boxes.length, sb: W.surf.i }, extra || {});
-      if (W.surf.mv) o.mv = W.surf.mv; if (W.surf.k === "crumble") o.cru = 1; if (W.surf.k === "spin") o.spin = W.surf.spin;
+      if (W.surf.mv) o.mv = W.surf.mv; if (W.surf.bl) o.bl = W.surf.bl; if (W.surf.k === "crumble") o.cru = 1; if (W.surf.k === "spin") o.spin = W.surf.spin;
       C.objs.push(o); lastObj = id; return o;
     }
     // position de l'objet pour un écart bord à bord donné, dans la direction de marche, avec un décalage latéral
@@ -185,7 +188,7 @@
     // pose un objet devant, renvoie l'objet ou null
     function hopWith(I, gap, dy, lat, o) {
       o = o || {}; const [ox, oy, oz] = solve(I, gap * (o.noRun ? 1 : runF()), dy, lat, o.dir); const W = worldOf(I, ox, oy, oz, o);
-      if (conflict(W.boxes, o.ignore || notLast) || !prevOk(W.boxes, W.surf, null, true) || (!o.noPath && !pathClear(cur, cur.y, W.surf, W.surf.y1, W.boxes))) return null; const ob = commitPiece(I, ox, oy, oz, W, o.extra); adopt(W.surf); return ob;
+      if (conflict(W.boxes, o.ignore || notLast) || !prevOk(W.boxes, W.surf, null, true) || (!o.noPath && !pathClear(cur, cur.y, W.surf, W.surf.y1, W.boxes, o.ignore))) return null; const ob = commitPiece(I, ox, oy, oz, W, o.extra); adopt(W.surf); return ob;
     }
 
     // ---------- rampes : objets penchés, ou posés à plat avec un angle quelconque ----------
@@ -377,6 +380,21 @@
       commitPiece(IC, pc[0], pc[1], pc[2], WC); adopt(WC.surf);
       if (keep) C.alts.push({ id, from: Ab.i, to: WC.surf.i, pads: [W2.surf.i], zone: zoneIdx }); return true;
     };
+    // objets qui apparaissent et disparaissent en rythme, il faut sauter au bon moment
+    MODS.blink = function (z) {
+      const n = ri(2, 3); const per = pick(3.0, 3.6) * (diffName === "facile" ? 1.15 : diffName === "difficile" ? 0.9 : 1); const ph0 = R();
+      for (let i = 0; i < n; i++) { const d = choose("plat", (q) => !q.k && q.tags.indexOf("big") < 0); const I = d && inst(d, "ub", "big", 1.6); if (!I) return false; const dy = pick(0, 0.45);
+        if (!hopWith(I, sg(dy, gapF(z)) * pick(0.42, 0.62), dy, pick(-0.4, 0.4), { bl: { per, on: 0.62, ph: (ph0 + i * 0.3) % 1 } })) return false; }
+      return MODS.hop(z);
+    };
+    // un objet qui tourne sur un grand cercle vertical, comme une nacelle de grande roue
+    MODS.wheel = function (z) {
+      snapDir(); const d = choose("plat", (q) => !q.k && q.tags.indexOf("big") < 0); const I = d && inst(d, "ub", "big", 1.8); if (!I) return false;
+      const amp = pick(1.8, 2.5); const g1 = sg(0, gapF(z) * 0.6); const mv = { ax: Math.abs(hx) > 0.5 ? "cx" : "cz", amp, per: pick(6.5, 8) * (diffName === "facile" ? 1.15 : diffName === "difficile" ? 0.9 : 1), ph: R() };
+      if (!hopWith(I, g1 + amp, pick(0, 0.4), 0, { mv, noRun: true, extra: { wheel: 1 } })) return false;
+      const e = choose("plat"); const J = e && inst(e, "ubs", "big", 1.6); if (!J) return false; cur = Object.assign({}, cur); if (Math.abs(hx) > 0.5) { cur.x0 += hx * amp; cur.x1 += hx * amp; } else { cur.z0 += hz * amp; cur.z1 += hz * amp; }
+      return !!hopWith(J, g1, pick(-0.2, 0.3), pick(-0.3, 0.3), { noRun: true, ignore: (q) => q.obj === lastObj });
+    };
     // un virage sec, l'objet suivant n'est pas devant, il faut regarder autour
     MODS.turn = function (z) { steer(true); const ok = MODS.hop(z); return ok; };
     // les grandes structures construites par le code
@@ -427,8 +445,9 @@
     const startB = restPiece(0, true); C.start = { x: (startB.x0 + startB.x1) / 2, y: startB.y1, z: (startB.z0 + startB.z1) / 2, ry: datan2(hx, hz) }; C.startBox = startB.i;
     C.zones.push({ i: 0, id: ids[0], theme: THEMES[ids[0]], name: NAMES[ids[0]], blurb: BLURBS[ids[0]], y0: 0, y1: 0, rest: startB.i, cps: [] });
     let lastMod = ""; const fails = {}; let keepDir = false;
+    const BAZW = { hop: 4, stack: 2, tower: 2, climb: 2, beam: 2, tilt: 2, slide: 1, pegs: 2, bounce: 2, swing: 2, lift: 1, drift: 1, crumble: 2, spin: 1, sweep: 1, drops: 1, turn: 1, fork: 2, tpl: 1, blink: 2, wheel: 2 };
     function weightedPick(z) {
-      const w = WEIGHTS[ids[z]]; let tot = 0; const eff = {};
+      const w = BAZ ? Object.assign({}, BAZW, WEIGHTS[ids[z]]) : WEIGHTS[ids[z]]; let tot = 0; const eff = {};
       for (const k in w) { eff[k] = w[k] * (k === lastMod && k !== "hop" ? 0.3 : 1) * ((k === "bounce" || k === "lift") && (lastMod === "bounce" || lastMod === "lift" || lastMod === "swing") ? 0 : 1) * (fails[k] > 6 ? 0.2 : 1); tot += eff[k]; }
       let r = R() * tot; for (const k in eff) { r -= eff[k]; if (r <= 0) return k; } return "hop";
     }

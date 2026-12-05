@@ -66,13 +66,23 @@
 
   // ---------- parcours ----------
   function disposeCourse() { Object.values(G.actors).forEach((a) => a.dispose()); G.actors = {}; if (G.view) { G.view.dispose(); G.view = null; } if (G.marker) { R.scene.remove(G.marker); G.marker = null; } FX.clear(); SND.stopAmb(); }
+  // demande des données du parcours, relancée si rien n'arrive, et en tout dernier recours construction locale
+  function askData(msg) {
+    const fp = msg.fp; if (G.askFp !== fp) { G.askFp = fp; G.askN = 0; } if (G.askTimer) clearTimeout(G.askTimer);
+    const go = () => { if (G.dataFp === fp || !G.waitMsg || G.waitMsg.fp !== fp) return; G.askN++;
+      if (G.askN > 4) { G.dataC = Cr.generate(msg.opts); G.dataFp = fp; startCourse(G.waitMsg); return; }
+      try { Kit.socket.emit("v:need", { fp, raw: !window.DecompressionStream }); } catch (e) { /* rien */ } G.askTimer = setTimeout(go, 9000); };
+    go();
+  }
+  function gotData(fp, C) { if (!C || !C.boxes) return; G.dataC = C; G.dataFp = fp; G.dataParts = null; if (G.waitMsg && G.waitMsg.fp === fp) startCourse(G.waitMsg); }
   function startCourse(msg, keepPhase) {
     if (window.VgProps3D && VgProps3D.state < 2) { VgProps3D.load(() => startCourse(msg, keepPhase)); return; }
+    if (msg.opts && msg.opts.bazar && window.VgProps3D && VgProps3D.loadBazar && VgProps3D.zState !== 2 && !G.bazarTried) { G.bazarTried = true; VgProps3D.loadBazar(() => { G.bazarTried = false; startCourse(msg, keepPhase); }); return; }
     if (!initRender()) return toast("Ton navigateur ne peut pas afficher la 3D.", "error");
-    disposeCourse(); G.msg = msg; G.cos = msg.cos || G.cos; G.C = G.dataC && msg.fp && G.dataFp === msg.fp ? G.dataC : Cr.generate(msg.opts);
-    // le parcours doit être exactement celui du serveur, sinon on demande ses données
-    if (msg.fp && (!Cr.fingerprint || Cr.fingerprint(G.C) !== msg.fp) && G.askedFp !== msg.fp) { G.askedFp = msg.fp; try { Kit.socket.emit("v:need", { fp: msg.fp }); } catch (e) { /* rien */ } } G.W = S.makeWorld(G.C); G.ids = msg.players.map((p) => p.id); G.idx = {}; G.ids.forEach((id, i) => { G.idx[id] = i; }); G.mine = myPid(); G.snaps = []; G.cpSeen = {}; G.fin = null; G.over = null; G.falls = 0; G.pen = 0;
-    const me = G.idx[G.mine] || 0; const s0 = slot(G.C, me); G.P = S.newPlayer(s0.x, 0, s0.z, G.C.start.ry); G.P.on = G.C.startBox; G.good = { x: s0.x, y: 0, z: s0.z };
+    // le parcours vient toujours du serveur, tout le salon joue exactement sur le même
+    if (msg.fp && !(G.dataC && G.dataFp === msg.fp)) { G.waitMsg = msg; askData(msg); return; }
+    disposeCourse(); G.msg = msg; G.waitMsg = null; G.cos = msg.cos || G.cos; G.C = G.dataC && G.dataFp === msg.fp ? G.dataC : Cr.generate(msg.opts); G.W = S.makeWorld(G.C); G.ids = msg.players.map((p) => p.id); G.idx = {}; G.ids.forEach((id, i) => { G.idx[id] = i; }); G.mine = myPid(); G.snaps = []; G.cpSeen = {}; G.fin = null; G.over = null; G.falls = 0; G.pen = 0;
+    const me = G.idx[G.mine] || 0; const s0 = slot(G.C, me); G.P = S.newPlayer(s0.x, 0, s0.z, G.C.start.ry); G.P.on = G.C.startBox; G.P.glide = msg.mode === "sansfilet"; G.good = { x: s0.x, y: 0, z: s0.z };
     G.view = new SC.CourseView(R.scene, G.C, G.quality); resize();
     msg.players.forEach((p, i) => { const co = G.cos[p.id] || { char: 0, hat: 0, trail: 0 }; const a = new CH.Actor(R.scene, { name: p.name, color: colorOf(p.id), char: co.char, hat: co.hat, me: p.id === G.mine }); const s = slot(G.C, i); a.group.position.set(s.x, 0, s.z); a.fy = G.C.start.ry; G.actors[p.id] = a; });
     // marqueur d'atterrissage
@@ -106,9 +116,16 @@
   // ---------- réseau ----------
   function attach() {
     const s = Kit.socket; if (!s || s.__vg) return; s.__vg = true;
-    s.on("v:data", (d) => { if (!d || !G.msg || d.fp !== G.msg.fp) return; if (!G.dataParts || G.dataParts.fp !== d.fp) G.dataParts = { fp: d.fp, got: 0, p: [] }; const D = G.dataParts; if (D.p[d.i] == null) { D.p[d.i] = d.part; D.got++; }
-      if (D.got === d.n) { try { G.dataC = JSON.parse(D.p.join("")); G.dataFp = d.fp; G.dataParts = null; startCourse(G.msg, true); } catch (e) { /* rien */ } } });
-    s.on("v:course", (m) => { G.cos = m.cos || G.cos; const same = G.msg && G.C && JSON.stringify(G.msg.opts) === JSON.stringify(m.opts) && G.msg.fp === m.fp && G.view; if (same) { G.msg = m; G.cos = m.cos || G.cos; } else startCourse(m); if (m.left > 0 && G.phase === "load") onPhase({ p: "count", n: m.left }); });
+    s.on("v:data", (d) => {
+      if (!d || d.fp == null || G.dataFp === d.fp) return; if (!G.dataParts || G.dataParts.fp !== d.fp || G.dataParts.n !== d.n || !!G.dataParts.raw !== !!d.raw) G.dataParts = { fp: d.fp, n: d.n, raw: !!d.raw, got: 0, p: [] }; const D = G.dataParts;
+      if (D.p[d.i] == null) { D.p[d.i] = d.raw ? d.part : new Uint8Array(d.bin); D.got++; } if (D.got !== D.n) return; const fp = d.fp;
+      try {
+        if (D.raw) return gotData(fp, JSON.parse(D.p.join("")));
+        let len = 0; D.p.forEach((u) => { len += u.length; }); const all = new Uint8Array(len); let o = 0; D.p.forEach((u) => { all.set(u, o); o += u.length; });
+        new Response(new Blob([all]).stream().pipeThrough(new DecompressionStream("gzip"))).text().then((t) => gotData(fp, JSON.parse(t))).catch(() => { G.dataParts = null; try { Kit.socket.emit("v:need", { fp, raw: true }); } catch (e) { /* rien */ } });
+      } catch (e) { G.dataParts = null; }
+    });
+    s.on("v:course", (m) => { G.cos = m.cos || G.cos; const same = G.msg && G.C && G.msg.fp === m.fp && G.dataFp === m.fp && G.view; if (same) { G.msg = m; G.cos = m.cos || G.cos; } else startCourse(m); if (m.left > 0 && G.phase === "load") onPhase({ p: "count", n: m.left }); });
     s.on("v:phase", (d) => onPhase(d));
     s.on("v:snap", onSnap);
     s.on("v:rank", (r) => { G.rank = r; });
@@ -134,7 +151,7 @@
   function onFix(d) {
     const P = G.P; if (!P) return; G.ropeOn = false; P.x = d.x; P.y = d.y; P.z = d.z; P.vx = P.vy = P.vz = 0; P.st = "ground"; P.on = -1; P.hang = null; P.climb = null; P.coy = 0; P.buf = 0; if (G.W) G.W.cr = {}; G.good = { x: d.x, y: d.y, z: d.z }; G.lock = 0.3; G.pen = d.pen || 0; G.falls = d.falls || 0; G.fixAt = performance.now();
     if (d.quiet) return; SND.respawn(); const f = $("#vg-fade"); f.classList.add("on"); setTimeout(() => f.classList.remove("on"), 120);
-    if (d.why === "fall") { const m = G.msg && G.msg.mode; showFall(m === "classique" ? "Le filet te rattrape" : m === "chrono" ? "Retour au drapeau, plus 5 secondes" : "Retour au dernier drapeau"); }
+    if (d.why === "fall") { const m = G.msg && G.msg.mode; showFall(m === "sansfilet" ? "Rien ne t'a rattrapé, retour au départ" : m === "classique" ? "Le filet te rattrape" : m === "chrono" ? "Retour au drapeau, plus 5 secondes" : "Retour au dernier drapeau"); }
     else if (d.why === "reset") showFall("Retour au dernier drapeau"); else if (d.why === "sync") showFall("Position corrigée");
     FX.poof(d.x, d.y + 0.8, d.z, 0xffffff); G.cam.init = false;
   }
@@ -167,7 +184,7 @@
   }
   function rot(dx, dy) { G.camManual = performance.now(); const k = 0.0024 * G.sens; G.cam.yaw -= dx * k; G.cam.pitch = clamp(G.cam.pitch + dy * k * (G.inv ? -1 : 1), -0.15, 1.25); }
   const k_any = (keys, list) => list.some((x) => keys[x]);
-  function resetToFlag() { if (!G.msg || G.phase !== "play" || G.msg.mode === "classique" || G.fin) return; Kit.socket.emit("v:reset"); }
+  function resetToFlag() { if (!G.msg || G.phase !== "play" || G.msg.mode === "classique" || G.msg.mode === "sansfilet" || G.fin) return; Kit.socket.emit("v:reset"); }
   function readInput() {
     const k = G.keys; let a = 0, b = 0; if (k["q"] || k["a"]) a -= 1; if (k["d"]) a += 1; if (k["arrowup"] || k["z"] || k["w"]) b += 1; if (k["arrowdown"] || k["s"]) b -= 1;
     if (G.joy.on) { a = G.joy.x; b = -G.joy.z; } const l = Math.hypot(a, b); if (l > 1) { a /= l; b /= l; }

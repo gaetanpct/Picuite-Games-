@@ -3,7 +3,7 @@
 // Chaque objet est un vrai modèle 3D. Ses boîtes de collision viennent de sa géométrie (voxels calculés hors ligne,
 // fichier vgshapes.js) et suivent exactement sa pose, debout, couché, retourné, dressé ou penché.
 // ============================================================
-(function (root, factory) { if (typeof module === "object" && module.exports) module.exports = factory(require("./vgshapes.js")); else root.VgPieces = factory(root.VgShapes); })(typeof self !== "undefined" ? self : this, function (SH) {
+(function (root, factory) { if (typeof module === "object" && module.exports) module.exports = factory(require("./vgshapes.js"), require("./vgbazar.js")); else root.VgPieces = factory(root.VgShapes, root.VgBazar); })(typeof self !== "undefined" ? self : this, function (SH, BZ) {
   // univers, de bas en haut
   // 0 rue, 1 forêt, 2 chantier, 3 maison, 4 usine, 5 bonbons, 6 montagne, 7 ciel, 8 espace
   // poses possibles
@@ -15,15 +15,15 @@
     { id: "sedan", m: "m_sedan", L: 4.4, u: [0], p: "ubsn", tag: "plat" },
     { id: "sport", m: "m_sports-sedan", L: 4.4, u: [0], p: "ubs", tag: "plat" },
     { id: "hatch", m: "m_hatchback", L: 4.2, u: [0], p: "ubsn", tag: "plat" },
-    { id: "police", m: "m_police-car", L: 4.6, u: [0], p: "ubsT", tag: "plat" },
+    { id: "police", m: "m_police-car", L: 4.6, u: [0], p: "ubs", tag: "plat" },
     { id: "taxi", m: "m_taxi", L: 4.6, u: [0], p: "ubsn", tag: "plat" },
-    { id: "suv", m: "m_suv", L: 4.7, u: [0], p: "ubsnT", tag: "plat" },
-    { id: "pickup", m: "m_truck", L: 5, u: [0, 2], p: "ubsT", tag: "plat" },
-    { id: "van", m: "m_van", L: 5.2, u: [0], p: "ubsnT", tag: "plat tall" },
-    { id: "ambu", m: "m_ambulance", L: 6, u: [0], p: "ubsT", tag: "plat tall big" },
-    { id: "delivery", m: "m_delivery-truck", L: 6.6, u: [0, 2], p: "ubsT", tag: "plat tall big" },
-    { id: "fire", m: "m_firetruck", L: 7.2, u: [0], p: "ubsT", tag: "plat tall big" },
-    { id: "garbage", m: "m_garbage-truck", L: 7, u: [0, 2], p: "ubT", tag: "plat tall big" },
+    { id: "suv", m: "m_suv", L: 4.7, u: [0], p: "ubsn", tag: "plat" },
+    { id: "pickup", m: "m_truck", L: 5, u: [0, 2], p: "ubs", tag: "plat" },
+    { id: "van", m: "m_van", L: 5.2, u: [0], p: "ubsn", tag: "plat tall" },
+    { id: "ambu", m: "m_ambulance", L: 6, u: [0], p: "ubs", tag: "plat tall big" },
+    { id: "delivery", m: "m_delivery-truck", L: 6.6, u: [0, 2], p: "ubs", tag: "plat tall big" },
+    { id: "fire", m: "m_firetruck", L: 7.2, u: [0], p: "ubs", tag: "plat tall big" },
+    { id: "garbage", m: "m_garbage-truck", L: 7, u: [0, 2], p: "ub", tag: "plat tall big" },
     { id: "jeep_r", m: "r_vehicle-truck-red", L: 4.8, u: [0], p: "ubs", tag: "plat" },
     { id: "jeep_y", m: "r_vehicle-truck-yellow", L: 4.8, u: [0, 1], p: "ubs", tag: "plat" },
     { id: "jeep_g", m: "r_vehicle-truck-green", L: 4.8, u: [0, 1], p: "ubs", tag: "plat" },
@@ -32,20 +32,20 @@
     { id: "bld_d", m: "c_building-small-d", L: 6.4, u: [0], p: "ubs", tag: "rest big" },
     { id: "garage", m: "c_building-garage", L: 6, u: [0], p: "ub", tag: "plat rest" },
     { id: "dumpster", m: "dumpster", L: 2.8, u: [0], p: "ubs", tag: "plat" },
-    { id: "house3", m: "m_house-3", L: 9, u: [0, 3], p: "bsT", tag: "big rest" },
+    { id: "house3", m: "m_house-3", L: 9, u: [0, 3], p: "bs", tag: "big rest" },
     { id: "house5", m: "m_house-5", L: 9, u: [0, 3], p: "bs", tag: "big rest" },
     { id: "house7", m: "m_house-7", L: 7, u: [0, 3], p: "ubs", tag: "big plat" },
     { id: "house18", m: "m_house-18", L: 7, u: [0, 3], p: "bs", tag: "big" },
     // ---- la forêt ----
-    { id: "pine", m: "m_tree-big", L: 9, u: [1, 6], p: "sT", tag: "beam" },
-    { id: "pine2", m: "m_tree-small", L: 7, u: [1, 6], p: "sT", tag: "beam" },
-    { id: "palm", m: "m_palm-long", L: 8, u: [1, 7], p: "usT", tag: "beam tall" },
+    { id: "pine", m: "m_tree-big", L: 9, u: [1, 6], p: "s", tag: "beam" },
+    { id: "pine2", m: "m_tree-small", L: 7, u: [1, 6], p: "s", tag: "beam" },
+    { id: "palm", m: "m_palm-long", L: 8, u: [1, 7], p: "us", tag: "beam tall" },
     { id: "palm2", m: "m_palm-detailed-long", L: 8, u: [1], p: "us", tag: "beam tall" },
     { id: "bushy", m: "trees_A_large", L: 6, u: [1], p: "u", tag: "plat rest" },
     { id: "bushy2", m: "trees_B_large", L: 6, u: [1], p: "u", tag: "plat" },
-    { id: "deadtree", m: "tree_dead_large", L: 8, u: [1, 6], p: "sT", tag: "beam" },
+    { id: "deadtree", m: "tree_dead_large", L: 8, u: [1, 6], p: "s", tag: "beam" },
     { id: "deadtree2", m: "tree_dead_medium", L: 7, u: [1], p: "s", tag: "beam" },
-    { id: "btree", m: "b_tree", L: 7, u: [1], p: "sT", tag: "beam" },
+    { id: "btree", m: "b_tree", L: 7, u: [1], p: "s", tag: "beam" },
     { id: "lumber", m: "resource_lumber", L: 4, u: [1, 2], p: "uo", tag: "plat flat" },
     { id: "rockf", m: "m_formation-rock", L: 6, u: [1, 6], p: "u", tag: "tall plat" },
     { id: "rockfl", m: "m_formation-large-rock", L: 7.5, u: [1, 6], p: "u", tag: "tall big" },
@@ -115,7 +115,7 @@
     { id: "rover", m: "s_spacetruck", L: 4.2, u: [4, 8], p: "ubs", tag: "plat" },
     { id: "trailer", m: "s_spacetruck_trailer", L: 4.4, u: [4], p: "ub", tag: "plat flat" },
     // ---- le pays des bonbons ----
-    { id: "donut", m: "m_donut-sprinkles", L: 5.2, u: [5], p: "uo", tag: "plat" },
+    { id: "donut", m: "m_donut-sprinkles", L: 5.2, u: [5], p: "u", tag: "plat" },
     { id: "burger", m: "m_burger", L: 4.2, u: [5], p: "u", tag: "plat tall" },
     { id: "cake", m: "m_cake-birthday", L: 5.4, u: [5], p: "u", tag: "plat rest", k: "ice" },
     { id: "pizza", m: "m_pizza", L: 6, u: [5], p: "uto", tag: "plat flat rest" },
@@ -161,7 +161,9 @@
   ];
   const BY = {}; L.forEach((d) => { BY[d.id] = d; d.tags = d.tag.split(" "); });
   const PARTS = /^[msrcfb]_/;
-  const srcOf = (m) => (PARTS.test(m) ? "parts" : "props");
+  const srcOf = (m) => (m.indexOf("z_") === 0 ? "bazar" : PARTS.test(m) ? "parts" : "props");
+  // le grand bazar : des centaines d'objets en plus, utilisés seulement dans ce mode
+  const BZL = BZ ? BZ.L : []; if (BZ) { Object.assign(SH, BZ.SH); BZL.forEach((d) => { d.tags = d.tag.split(" "); BY[d.id] = d; }); }
 
   // ---------- rotations par quarts de tour, identiques côté collisions et côté rendu ----------
   // ordre XYZ de three.js, v' = Rx * Ry * Rz * v
@@ -234,6 +236,6 @@
     if (mode === "big") { const H = P.size[1]; const hi = t.filter((q) => q.y >= H * 0.45); const c = hi.length ? hi : t; c.sort((a, b) => b.a - a.a); return c[0]; }
     t.sort((a, b) => b.y - a.y); return t[0];
   }
-  function inU(u) { return L.filter((d) => d.u.indexOf(u) >= 0); }
-  return { L, BY, srcOf, rotV, yawV, poseEuler, pose, tops, bestTop, inU, SH };
+  function inU(u, bazar) { return (bazar ? L.concat(BZL) : L).filter((d) => d.u.indexOf(u) >= 0); }
+  return { L, BZL, BY, srcOf, rotV, yawV, poseEuler, pose, tops, bestTop, inU, SH };
 });

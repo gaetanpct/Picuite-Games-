@@ -46,6 +46,7 @@
         { value: "retard", label: "Le dernier d'abord", icon: "🐢", desc: "Le dernier du classement général pose son temps en premier." },
       ], showIf: { mode: "essence" } },
       { id: "carMode", label: "Choix des voitures", type: "chips", default: "winner", options: [{ value: "winner", label: "Le dernier vainqueur choisit" }, { value: "own", label: "Chacun la sienne" }, { value: "random", label: "Tirée au sort à chaque course" }], info: "Le dernier vainqueur choisit, celui qui a gagné la course précédente choisit la voiture de tout le monde (l'hôte pour la première course). Chacun la sienne, chaque pilote choisit sa voiture au garage. Tirée au sort, une voiture au hasard pour tous à chaque course." },
+      { id: "carPool", label: "Voitures possibles au tirage", type: "multi", default: Car.CAR_ORDER.slice(), options: Car.CAR_ORDER.map((id) => ({ value: id, label: Car.CARS[id].icon + " " + Car.CARS[id].name })), showIf: { carMode: "random" }, info: "Décoche les voitures que tu ne veux pas voir sortir. Le tirage se fait seulement parmi celles qui restent cochées. Si tu décoches tout, toutes les voitures reviennent." },
     ] },
     { category: "🛣️ Le circuit", rules: [
       { id: "biomes", label: "Biomes possibles", type: "multi", default: Track.BIOME_IDS.slice(), options: BIOME_OPTIONS, info: "Coche les décors que tu veux croiser. Chaque biome change la façon de piloter. Côte est la référence, Neige glisse, Néon a une gravité faible et des anneaux, Mégapole retourne la voiture dans des tubes, Jungle multiplie la terre et les embranchements, Usine fait bouger la route, Fête foraine croise ses routes et plonge, Dunes n'a presque pas de murs, Volcan borde la route de lave qui freine, Fonds marins allège la gravité et pousse sur le côté avec ses courants, Chambre d'enfant colle à la piste en plastique et enchaîne les loopings, Orage fait glisser la route mouillée dans les virages." },
@@ -132,8 +133,8 @@
     if (st) { pp.hills = st.hills; pp.elements = st.elements; pp.difficulty = Math.max(1, Math.min(5, pp.difficulty + st.diff)); pp.size = Math.max(1, Math.min(5, pp.size + st.size)); }
     if (s.survie) pp.size = Math.max(3, pp.size);
     const spec = { seed: baseSeed + "#" + index, biome, size: pp.size, difficulty: pp.difficulty, hills: pp.hills, elements: pp.elements, features: FEATURE_OPTIONS.reduce((o, f) => { o[f.value] = s.features.includes(f.value); return o; }, {}) };
-    // un circuit dessiné reste le même à chaque course, seul le biome peut changer
-    if (s.trace) { spec.trace = s.trace; spec.seed = "trace" + (s.seed || "") + s.trace.p.length; }
+    // un circuit dessiné sert pour la première course seulement, les suivantes reprennent des circuits générés
+    if (s.trace && index === 0) { spec.trace = s.trace; spec.seed = "trace" + (s.seed || "") + s.trace.p.length; }
     const tr = Track.generate(spec);
     tr.drawn = pp.drawn.slice(); if (s.crashRnd) tr.drawn.push(RND_LABEL.crash[crashKey(s, baseSeed, index)]);
     if (st) tr.stage = st;

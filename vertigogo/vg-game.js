@@ -20,9 +20,9 @@ function dayLabel() { try { return new Intl.DateTimeFormat("fr-CA", { timeZone: 
 const keyOf = (opts) => JSON.stringify([opts.seed, opts.zones, opts.diff, opts.pool]);
 function finishCourse(key, opts, b) {
   const C = Cr.generate(Object.assign({}, opts, { salt: b.salt, skip: b.skip, noAlt: b.noAlt, noSc: b.noSc }));
-  const best = { C, salt: b.salt, skip: b.skip || [], noAlt: b.noAlt || [], noSc: b.noSc || [], ok: !!b.ok, bad: b.bad || 0 };
+  const json = JSON.stringify(C); const best = { C, fp: Cr.fingerprint(C), gz: require("zlib").gzipSync(json), salt: b.salt, skip: b.skip || [], noAlt: b.noAlt || [], noSc: b.noSc || [], ok: !!b.ok, bad: b.bad || 0 };
   if (!best.ok) console.error("vertigogo, aucun parcours entièrement vérifié pour", key, "meilleur", best.bad, "liens douteux");
-  cache.set(key, best); if (cache.size > 30) cache.delete(cache.keys().next().value); return best;
+  cache.set(key, best); if (cache.size > 14) cache.delete(cache.keys().next().value); return best;
 }
 // un seul fil de construction, ouvert une fois, avec une file d'attente. Les demandes de départ passent avant les préparations d'avance.
 let bw = null, bwJob = null; const bwQueue = []; let bwId = 0;
@@ -76,12 +76,12 @@ function prepare(room) {
   const g = room.g; if (!g || g.timer) return; getCourse(g.opts, (r) => { if (room.g !== g || g.timer) return; try { prepared(room, r); } catch (e) { console.error("vertigogo prepare", e); } });
 }
 function prepared(room, r) {
-  const g = room.g; const C = r.C; g.C = C; g.fp = Cr.fingerprint(C); g.salt = r.salt; g.noSc = r.noSc || []; g.skip = r.skip || []; g.noAlt = r.noAlt || []; g.cpOrder = {}; C.cps.forEach((bi, i) => { g.cpOrder[bi] = i + 1; });
+  const g = room.g; const C = r.C; g.C = C; g.fp = r.fp || Cr.fingerprint(C); g.gz = r.gz; g.cJson = null; g.salt = r.salt; g.noSc = r.noSc || []; g.skip = r.skip || []; g.noAlt = r.noAlt || []; g.cpOrder = {}; C.cps.forEach((bi, i) => { g.cpOrder[bi] = i + 1; });
   const sb = C.boxes[C.startBox]; const cx = (sb.x0 + sb.x1) / 2, cz = (sb.z0 + sb.z1) / 2;
   const n = room.players.length; room.players.forEach((p, i) => {
     const col = i % 4, row = Math.floor(i / 4); const x = cx + (col - 1.5) * 1.9, z = cz + (row - 0.5) * 2.2 + 0.0;
     const pl = { id: p.id, idx: i, name: p.name, bot: !!p.isBot, x, y: 0, z, ry: C.start.ry, a: 0, s: 0, on: C.startBox, best: 0, bestT: 0, cp: 0, cpN: 0, fin: null, falls: 0, pen: 0, lastT: Date.now(), good: { x, y: 0, z }, viol: 0, away: !p.isBot && !p.connected, vy: 0 };
-    if (p.isBot) { const W = S.makeWorld(C); const P = S.newPlayer(x, 0, z, 0); P.on = C.startBox; pl.sim = { W, P, pilot: Object.assign(Pilot.create(W, C, p.level || "moyen", Math.random), { giveUp: true }), delay: 0.6 + Math.random() * 1.6 }; }
+    if (p.isBot) { const W = S.makeWorld(C); const P = S.newPlayer(x, 0, z, 0); P.on = C.startBox; P.glide = g.mode === "sansfilet"; pl.sim = { W, P, pilot: Object.assign(Pilot.create(W, C, p.level || "moyen", Math.random), { giveUp: true }), delay: 0.6 + Math.random() * 1.6 }; }
     g.pl[p.id] = pl;
   });
   // cordées, dans l'ordre du salon
@@ -97,7 +97,7 @@ function courseMsg(room) {
 function onDestroy(room) { if (room.g && room.g.timer) { clearInterval(room.g.timer); room.g.timer = null; } }
 
 // ---------- progression, chute, arrivée ----------
-function floorBox(g, pl) { const C = g.C; if (Rules.checkpoints(g.mode) && pl.cp) return C.boxes[pl.cp]; return C.boxes[Cr.netFor(C, pl.best)]; }
+function floorBox(g, pl) { const C = g.C; if (g.mode === "sansfilet") return C.boxes[C.startBox]; if (Rules.checkpoints(g.mode) && pl.cp) return C.boxes[pl.cp]; return C.boxes[Cr.netFor(C, pl.best)]; }
 // mode lave, le joueur touche la lave ou n'a plus de point de reprise au-dessus d'elle
 function eliminate(room, pl) {
   const g = room.g; if (pl.out || pl.fin) return; pl.out = { t: r2(elapsed(g)), h: r2(pl.best) }; g.outN = (g.outN || 0) + 1;
@@ -198,9 +198,11 @@ function bind(socket, h, api) {
   const { ctx, me, safe } = h;
   // chaque action dans le salon relance la préparation d'avance du parcours avec les réglages du moment
   // un joueur dont le parcours ne correspond pas reçoit directement celui du serveur
-  let sentFp = null; socket.on("v:need", safe(() => { const g = ctx.room && ctx.room.g; if (!g || !g.C || sentFp === g.fp) return; sentFp = g.fp;
-    // envoyé en morceaux, un seul message serait trop gros
-    if (!g.cJson) g.cJson = JSON.stringify(g.C); const N = 60000, n = Math.ceil(g.cJson.length / N); for (let i = 0; i < n; i++) socket.emit("v:data", { fp: g.fp, i, n, part: g.cJson.slice(i * N, (i + 1) * N) }); }));
+  // le parcours est toujours celui du serveur : chaque joueur reçoit ses données, compressées et en petits morceaux
+  let lastNeed = 0; socket.on("v:need", safe((d) => { const g = ctx.room && ctx.room.g; if (!g || !g.C) return; const now = Date.now(); if (now - lastNeed < 2500) return; lastNeed = now;
+    const raw = !!(d && d.raw) || !g.gz; const N = 48000;
+    if (raw) { if (!g.cJson) g.cJson = JSON.stringify(g.C); const n = Math.ceil(g.cJson.length / N); for (let i = 0; i < n; i++) socket.emit("v:data", { fp: g.fp, i, n, raw: 1, part: g.cJson.slice(i * N, (i + 1) * N) }); }
+    else { const n = Math.ceil(g.gz.length / N); for (let i = 0; i < n; i++) socket.emit("v:data", { fp: g.fp, i, n, bin: g.gz.subarray(i * N, (i + 1) * N) }); } }));
   if (socket.onAny) socket.onAny((ev) => { if (typeof ev === "string" && ev.indexOf("room:") === 0) setTimeout(() => warmRoom(ctx.room), 30); });
   const inGame = () => ctx.room && ctx.room.g && ctx.room.status === "game" && ctx.room.g.ready;
   let nIn = 0, tIn = 0;

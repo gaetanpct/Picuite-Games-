@@ -30,11 +30,18 @@
     const c = W.cell; for (let gx = Math.floor(b.x0 / c); gx <= Math.floor(b.x1 / c); gx++) for (let gz = Math.floor(b.z0 / c); gz <= Math.floor(b.z1 / c); gz++) { const k = gx * 4096 + gz; let a = W.grid.get(k); if (!a) { a = []; W.grid.set(k, a); } a.push(b); }
   }
   function off(mv, t) { return mv.amp * Math.sin(((t / mv.per) + mv.ph) * Math.PI * 2); }
+  // décalage d'un objet mobile : va-et-vient sur un axe, ou tour complet comme une grande roue (cx dans le plan x y, cz dans le plan z y)
+  const MO = [0, 0, 0];
+  function movOff(mv, t) { const a = ((t / mv.per) + mv.ph) * Math.PI * 2; MO[0] = 0; MO[1] = 0; MO[2] = 0;
+    if (mv.ax === "cx" || mv.ax === "cz") { const h = mv.amp * Math.sin(a), v = -mv.amp * Math.cos(a); MO[1] = v; if (mv.ax === "cx") MO[0] = h; else MO[2] = h; }
+    else { const o = mv.amp * Math.sin(a); if (mv.ax === "x") MO[0] = o; else if (mv.ax === "y") MO[1] = o; else MO[2] = o; } return MO; }
+  // clignotant : l'objet n'existe qu'une partie du temps
+  function blinkOn(b, t) { const q = ((t / b.bl.per) + b.bl.ph) % 1; return (q < 0 ? q + 1 : q) < b.bl.on; }
   // met à jour les boîtes mobiles et l'état d'effondrement à l'instant W.t
   function prepare(W) {
     const t = W.t;
     for (let i = 0; i < W.movers.length; i++) {
-      const b = W.movers[i]; b.px = b.ox; b.py = b.oy; b.pz = b.oz; const o = off(b.mv, t); b.ox = b.mv.ax === "x" ? o : 0; b.oy = b.mv.ax === "y" ? o : 0; b.oz = b.mv.ax === "z" ? o : 0;
+      const b = W.movers[i]; b.px = b.ox; b.py = b.oy; b.pz = b.oz; const m = movOff(b.mv, t); b.ox = m[0]; b.oy = m[1]; b.oz = m[2];
       b.X0 = b.x0 + b.ox; b.X1 = b.x1 + b.ox; b.Y0 = b.y0 + b.oy; b.Y1 = b.y1 + b.oy; b.Z0 = b.z0 + b.oz; b.Z1 = b.z1 + b.oz;
     }
   }
@@ -59,9 +66,10 @@
         return;
       }
       // corps dans l'épaisseur de la planche, on ressort par le côté le plus proche ou on se cogne la tête
-      if (feet < q.h - 0.3 && feet + H > q.h - rp.th && inside) {
+      const nearIt = Math.abs(q.u) <= hl + R * 0.95 && Math.abs(q.v) <= hw + R * 0.95;
+      if (feet < q.h - 0.3 && feet + H > q.h - rp.th && nearIt) {
         if (P.vy > 0 && feet + H < q.h - rp.th + 0.35) { P.vy = 0; P.y = q.h - rp.th - H - 1e-3; continue; }
-        const du = hl - Math.abs(q.u), dv = hw - Math.abs(q.v); if (du < dv) { const s = q.u >= 0 ? 1 : -1; P.x += rp.ux * s * (du + R * 0.4); P.z += rp.uz * s * (du + R * 0.4); } else { const s = q.v >= 0 ? 1 : -1; P.x += -rp.uz * s * (dv + R * 0.4); P.z += rp.ux * s * (dv + R * 0.4); }
+        const du = hl - Math.abs(q.u), dv = hw - Math.abs(q.v); if (du < dv) { const s = q.u >= 0 ? 1 : -1; P.x += rp.ux * s * (du + R * 1.02); P.z += rp.uz * s * (du + R * 1.02); } else { const s = q.v >= 0 ? 1 : -1; P.x += -rp.uz * s * (dv + R * 1.02); P.z += rp.ux * s * (dv + R * 1.02); }
       }
     }
   }
@@ -75,7 +83,7 @@
     for (let i = 0; i < W.movers.length; i++) { const b = W.movers[i]; if (b.X1 < x0 - 1 || b.X0 > x1 + 1 || b.Z1 < z0 - 1 || b.Z0 > z1 + 1) continue; out.push(b); }
     return out;
   }
-  const solid = (W, b) => (b.k === "crumble" ? crumbleLive(W, b) : true);
+  const solid = (W, b) => (b.bl ? blinkOn(b, W.t) : b.k === "crumble" ? crumbleLive(W, b) : true);
 
   // le corps ne doit jamais rester dans une boîte, on ressort par le chemin le plus court qui mène à une place libre
   const tmpU = [];
@@ -149,8 +157,9 @@
       const dx = tvx - P.vx, dz = tvz - P.vz, dl = Math.hypot(dx, dz), s = Math.min(dl, a * dt); if (dl > 1e-6) { P.vx += dx / dl * s; P.vz += dz / dl * s; }
     } else {
       // contrôle aérien, on ne brake pas, on infléchit
-      const sp0 = Math.hypot(P.vx, P.vz), cap = Math.max(K.AIR_MAX, sp0);
-      P.vx += mx * K.AIR_ACC * dt; P.vz += mz * K.AIR_ACC * dt; const sp1 = Math.hypot(P.vx, P.vz); if (sp1 > cap) { P.vx *= cap / sp1; P.vz *= cap / sp1; }
+      // mode sans filet : en chute, on se dirige bien mieux pour se rattraper sur un objet plus bas
+      const fall = P.glide && P.vy < -3; const sp0 = Math.hypot(P.vx, P.vz), cap = Math.max(fall ? K.AIR_MAX * 1.25 : K.AIR_MAX, sp0);
+      P.vx += mx * K.AIR_ACC * (fall ? 1.7 : 1) * dt; P.vz += mz * K.AIR_ACC * (fall ? 1.7 : 1) * dt; const sp1 = Math.hypot(P.vx, P.vz); if (sp1 > cap) { P.vx *= cap / sp1; P.vz *= cap / sp1; }
       if (wantL < 0.05) { const f = Math.max(0, 1 - 1.2 * dt); P.vx *= f; P.vz *= f; }
     }
     if (wantL > 0.1) { const k = Math.min(1, K.TURN * dt); P.fx += (mx / wantL - P.fx) * k; P.fz += (mz / wantL - P.fz) * k; const fl = Math.hypot(P.fx, P.fz) || 1; P.fx /= fl; P.fz /= fl; }
@@ -160,6 +169,8 @@
     if (!P.jheld && P.vy > 0 && P.jumped) { P.vy *= Math.pow(K.CUT, dt * 12); }
     let gk = 1; for (let i = 0; i < W.grav.length; i++) { const q = W.grav[i]; if (P.y >= q.y0 && P.y <= q.y1) { gk = q.g; break; } }
     P.vy -= K.G * gk * dt; if (P.vy < K.VMAX * (gk < 1 ? 0.75 : 1)) P.vy = K.VMAX * (gk < 1 ? 0.75 : 1);
+    // chute ralentie en mode sans filet, une fois la chute bien engagée
+    if (P.glide && P.vy < -9) P.vy += (-9 - P.vy) * Math.min(1, 6 * dt);
 
     // déplacement par axes
     const box = tmp; let hit = null;
@@ -254,5 +265,5 @@
     if (meFirm && share < 1 && ex > 1.2 && ny > 0.6) { P.st = "air"; P.on = -1; }
     return ex;
   }
-  return { ropePull, rampA, rampTop, STEEP, dropY, dropState, DT, K, clamp, makeWorld, prepare, tick, newPlayer, stepPlayer, clonePlayer, cloneWorldState, near, solid, overlapAny };
+  return { movOff, blinkOn, ropePull, rampA, rampTop, STEEP, dropY, dropState, DT, K, clamp, makeWorld, prepare, tick, newPlayer, stepPlayer, clonePlayer, cloneWorldState, near, solid, overlapAny };
 });

@@ -216,6 +216,9 @@
         for (let k = 0; k < o.nb; k++) { const bb = C.boxes[o.b0 + k]; if (bb && bb.k === "spring" && !(this.dyn.osq.some((q) => q.i === o.b0 + k))) this.dyn.osq.push({ i: o.b0 + k, tgt: g, amp: 0.1, dip: false, t: 9, y0: g.position.y }); }
         this.root.add(g); this.objs.push({ g, o }); for (let k = 0; k < o.nb; k++) skip.add(o.b0 + k);
         // objets du grand assemblage qui bougent, s'effritent ou tournent
+        if (o.t === "pc" && o.bl) { (this.dyn.blink || (this.dyn.blink = [])).push({ g, bl: o.bl }); }
+        if (o.t === "pc" && o.wheel && o.mv) { const sbx = C.boxes[o.sb]; const ring = new T.Mesh(new T.TorusGeometry(o.mv.amp, 0.06, 6, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })); ring.position.set((sbx.x0 + sbx.x1) / 2, sbx.y1 - 0.4, (sbx.z0 + sbx.z1) / 2); if (o.mv.ax === "cz") ring.rotation.y = Math.PI / 2; this.root.add(ring);
+          const hub = new T.Mesh(new T.SphereGeometry(0.35, 12, 10), lam({ color: 0xffc21a })); hub.position.copy(ring.position); this.root.add(hub); }
         if (o.t === "pc" && o.sb != null) { const sbx = C.boxes[o.sb]; if (o.mv) this.dyn.mov.push({ b: sbx, mesh: g, c: g.position.clone() }); else if (o.cru) this.dyn.cru.push({ b: sbx, mesh: g, c: g.position.clone() }); else if (o.spin != null) this.dyn.spin.push({ g, b: sbx }); }
       });
       // boîtes statiques regroupées par monde
@@ -321,7 +324,9 @@
     // follow : position du joueur pour la lumière et le ciel
     update(t, cr, dt, focus, camPos) {
       this.t = t; const D = this.dyn;
-      for (const m of D.mov) { const mv = m.b.mv; const o = mv.amp * Math.sin(((t / mv.per) + mv.ph) * TAU); m.mesh.position.set(m.c.x + (mv.ax === "x" ? o : 0), m.c.y + (mv.ax === "y" ? o : 0), m.c.z + (mv.ax === "z" ? o : 0)); }
+      // objets clignotants : ils vacillent juste avant de disparaître
+      if (D.blink) for (const k of D.blink) { const q = (((t / k.bl.per) + k.bl.ph) % 1 + 1) % 1; const on = q < k.bl.on; const warn = on && q > k.bl.on - 0.14; k.g.visible = on ? (!warn || Math.floor(t * 14) % 2 === 0) : false; }
+      for (const m of D.mov) { const o = window.VgSim.movOff(m.b.mv, t); m.mesh.position.set(m.c.x + o[0], m.c.y + o[1], m.c.z + o[2]); }
       for (const c of D.cru) {
         const e = cr && cr[c.b.i]; let off = 0, vis = true, sh = 0;
         if (e) { const tt = t - e.t0; if (tt < c.b.cr.delay) { sh = (tt / c.b.cr.delay); } else if (tt < c.b.cr.delay + c.b.cr.back) { const f = tt - c.b.cr.delay; off = -f * f * 14; vis = f < 0.8; } }
@@ -330,7 +335,7 @@
       }
       for (const q of D.osq) { q.t += dt; const k = Math.max(0, 1 - q.t / 0.45), w = k * Math.cos(q.t * 26); if (q.dip) q.tgt.position.y = q.y0 - q.amp * w; else q.tgt.scale.y = 1 - q.amp * w; }
       for (const b of D.belts) { b.map.offset.x -= 2.3 * dt / 1.9; }
-      if (focus && (this._lod = (this._lod || 0) + dt) > 0.3) { this._lod = 0; for (const e of this.objs) { const dx = e.o.px - focus.x, dy = (e.o.py - focus.y) * 1.25, dz = e.o.pz - focus.z; e.g.visible = dx * dx + dy * dy + dz * dz < 140 * 140; } }
+      if (focus && (this._lod = (this._lod || 0) + dt) > 0.3) { this._lod = 0; for (const e of this.objs) { if (e.o.bl) continue; const dx = e.o.px - focus.x, dy = (e.o.py - focus.y) * 1.25, dz = e.o.pz - focus.z; e.g.visible = dx * dx + dy * dy + dz * dz < 140 * 140; } }
       for (const sp of D.spin) sp.g.rotation.y = -sp.b.spin * t;
       if (D.ramps) for (const r of D.ramps) if (r.b.rp.oa) r.tilt.rotation.z = VgSim.rampA(r.b.rp, t);
       if (D.gems) for (const gm of D.gems) { gm.rotation.y = t * 1.4; gm.material.emissiveIntensity = 0.6 + 0.4 * Math.sin(t * 5); }

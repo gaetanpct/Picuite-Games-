@@ -14,6 +14,11 @@ KayKit Space Base Bits par Kay Lousberg, licence CC0 (cuves, conteneurs, tuyaux,
 Kenney Starter Kit Racing, City Builder, FPS et Basic Scene par Kenney, licence CC0 pour les modeles.
 kaylousberg.com/game-assets et kenney.nl/assets
 
+Objets du grand bazar, fichier bazar.glb
+KayKit Dungeon Remastered, Medieval Hexagon, Halloween Bits, Restaurant Bits, Furniture Bits, City Builder Bits et Space Base Bits par Kay Lousberg, licence CC0.
+Nourriture, ustensiles, vehicules, bateaux, maisons et plantes par Kenney, licence CC0, recuperes depuis la bibliotheque libre pmndrs market-assets ou seuls les modeles signes Kenney ont ete gardes.
+Leurs formes de collision sont dans vgbazar.js.
+
 Les modeles ont ete regroupes, allegees et quantifies avec glTF Transform. Leurs boites de collision ont ete calculees hors ligne a partir de leur geometrie, fichier vgshapes.js.
 Les champignons, trampolines, tapis roulants, grues, echafaudages, avion, pont, textures, effets et sons sont crees par le code, dans le navigateur.
 

@@ -779,7 +779,7 @@
       box.innerHTML = ""; const t = G.prev.track; if (!t) return;
       const cv2 = el("canvas", { width: 340, height: 340, style: { width: "170px", height: "170px", borderRadius: "12px", background: "#14172b", flex: "none" } });
       box.appendChild(el("div", { class: "lobby-prev" }, [el("h3", { text: "Circuit dessiné" }), el("div", { style: { display: "flex", gap: "0.8rem", flexWrap: "wrap", marginTop: "0.4rem" } }, [cv2, el("div", { style: { flex: 1, minWidth: "140px" } }, [
-        el("div", { class: "meta", text: "✏️ " + t.name }), el("p", { class: "small", text: Math.round(t.length) + " m · environ " + Math.round(t.length / 27) + " s de conduite · le même tracé à chaque course, le biome peut changer" }),
+        el("div", { class: "meta", text: "✏️ " + t.name }), el("p", { class: "small", text: Math.round(t.length) + " m · environ " + Math.round(t.length / 27) + " s de conduite · ce tracé pour la première course, puis des circuits au hasard" }),
         el("p", { class: "small muted", text: elementsText(t) }),
         host ? el("div", { class: "row" }, [el("button", { class: "btn btn--small btn--accent", text: "Modifier le tracé", onclick: openEditor }), el("button", { class: "btn btn--small btn--ghost", text: "Revenir aux circuits au hasard", onclick: () => Kit.socket.emit("room:settings", { settings: { trace: null } }) })]) : el("p", { class: "small muted", text: "L'hôte a dessiné ce circuit." }),
       ])])]));

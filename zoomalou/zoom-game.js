@@ -76,7 +76,7 @@ const isAuto = (room, def) => def.isBot || (!def.connected && def.absentAuto);
 // voiture d'un pilote au début d'une course selon le mode de choix
 function carFor(room, id) {
   const g = room.g, s = room.settings; const rr = Track.mulberry32(Track.hashSeed(g.baseSeed + "car" + g.roundIdx)); const cm = Rules.carModeFor(s, g.roundIdx);
-  if (cm === "random") { return Car.CAR_ORDER[Math.floor(rr() * Car.CAR_ORDER.length)]; }
+  if (cm === "random") { const pool = Car.CAR_ORDER.filter((id) => !Array.isArray(s.carPool) || !s.carPool.length || s.carPool.includes(id)); const L = pool.length ? pool : Car.CAR_ORDER; return L[Math.floor(rr() * L.length)]; }
   const def = room.players.find((p) => p.id === id);
   if (cm === "own" && def && isAuto(room, def) && g.roundIdx > 0) return chooseCar(room, def).id;
   if (cm === "own" && def && isAuto(room, def)) { const r2 = Track.mulberry32(Track.hashSeed(g.baseSeed + "bc" + g.roundIdx + id)); return Car.CAR_ORDER[Math.floor(r2() * Car.CAR_ORDER.length)]; }
