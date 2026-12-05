@@ -340,3 +340,415 @@ ev("saga_tarte_finale", {
 });
 
 flash("Tu repenses à cette étrange aventure. Les souvenirs les plus fous sont aussi les plus précieux.", { bonheur: 1 }, { ages: [18, 90], tag: "loufoque" });
+
+// ======================================================
+// Choix à tiroirs. Des décisions dont les suites reviennent des années plus tard, avec le rappel
+// « Parce que tu as choisi de ... » affiché en haut de la scène.
+{
+const Cc = require("../core");
+
+const PR = (x) => x.slots.proche;
+const alive = (x) => !!(PR(x) && PR(x).alive);
+const FAM = ["mere", "pere", "sibling", "child", "grandparent"];
+const G = (n, m, f) => (n && n.gender === "f" ? f : m);
+const stakeOf = (p, x) => { const n = PR(x); return n ? require("../destin").stakes(p).find((a) => a.destin.type === "npc" && a.destin.npc === n.id) : null; };
+const leavePartner = (p) => {
+  // la moitié actuelle devient un ex, avec le partage si l'on était mariés
+  if (!p.partner || !p.partner.npc) return 0;
+  const cur = p.npcs.find((n) => n.id === p.partner.npc);
+  let cost = 0;
+  if (cur && cur.kind === "spouse") { cost = Math.round(Math.max(0, p.cash) * 0.3); p.cash -= cost; p.mem.divorces = (p.mem.divorces || 0) + 1; }
+  if (cur) { cur.kind = "ex"; cur.close = Math.min(cur.close, 15); cur.liaison = false; }
+  p.partner = null;
+  return cost;
+};
+
+// ======================================================
+// LE RETOUR DE CEUX QU'ON A SORTIS DE SA VIE
+// ======================================================
+ev("proche_retour", {
+  chainOnly: true, tags: ["famille"], ic: "🚪",
+  t: (p, x) => {
+    const n = PR(x);
+    if (!n) return "Les années ont passé, et le passé frappe parfois à la porte.";
+    if (!n.alive) return "Tu apprends que $proche est mort" + G(n, "", "e") + " il y a quelques semaines. Personne n'a pensé à te prévenir.";
+    if (!n.out) return "$proche et toi vous croisez de nouveau. Les années ont adouci les angles, et vous parlez longtemps du passé.";
+    if (FAM.includes(n.kind)) return "$proche se tient sur ton palier, après des années de silence. {$proche:Il|Elle} a vieilli et serre contre {$proche:lui|elle} un vieux carton de photos. « Je voulais juste te revoir une fois. »";
+    if (n.kind === "ex") return "$proche réapparaît au détour d'une rue de $ville. Même sourire, quelques rides en plus. « On prend un café, pour le bon vieux temps ? »";
+    if (n.kind === "rival" || n.kind === "enemy") return "$proche te recontacte, l'air presque gêné. « On s'est fait la guerre trop longtemps. Et si on enterrait tout ça ? »";
+    return "Un message de $proche, des années après. « Je repense souvent à nous. Tu me manques, tu sais. »";
+  },
+  c: (p, x) => {
+    const n = PR(x);
+    if (!n || !n.alive) return [
+      D("Aller te recueillir", "🕯️", "Tu restes un long moment, seul{|e}, avec tout ce qui n'a pas été dit.", { bonheur: -3, bonte: 2 }),
+      D("Tourner la page", "📕", "Tu fermes ce chapitre pour de bon.", { bonheur: -1, prudent: 1 }),
+    ];
+    if (!n.out) return [D("Profiter de ces retrouvailles", "☕", "Ça fait du bien de se retrouver.", { rel: { proche: 10 }, bonheur: 3 })];
+    return [
+      D("Lui rouvrir ta porte", "🤗", "Vous vous serrez longtemps dans les bras. Le temps perdu ne se rattrape pas, mais celui qui reste vous appartient.", { back: "proche", rel: { proche: 22 }, bonheur: 7, bonte: 3 }),
+      D("Lui laisser une seconde chance en amour", "💞", "Vous recommencez, plus sages qu'avant. Cette fois, vous savez ce que vous risquez.", { back: "proche", becomes: { proche: "partner" }, bonheur: 9, later: { id: "proche_conquete_suite", in: [3, 6], keep: true, because: "de laisser une seconde chance à $proche" } }, { need: { single: true, fn: (pp, g, xx) => PR(xx) && PR(xx).kind === "ex" && pp.age >= 18 }, hid: true }),
+      D("Lui claquer la porte au nez", "🚪", "La porte se referme. Tu entends ses pas s'éloigner dans l'escalier.", { courage: 2, bonheur: -2, later: { id: "proche_dernier_mot", in: [6, 14], keep: true, because: "de claquer la porte au nez de $proche" } }),
+      D("L'écouter sans rien promettre", "👂", "Vous parlez une heure. Tu ne promets rien, {$proche:il|elle} repart avec un peu d'espoir.", { rel: { proche: 8 }, sociable: 1, later: { id: "proche_retour", in: [3, 6], keep: true, because: "d'écouter $proche sans rien promettre" } }),
+    ];
+  },
+});
+
+ev("proche_dernier_mot", {
+  chainOnly: true, tags: ["famille"], ic: "🏥🕯️",
+  t: (p, x) => (alive(x) ? "Un appel d'un hôpital de $ville. $proche est au plus mal et a demandé à te voir, une dernière fois peut-être." : "Une lettre arrive, écrite par $proche peu avant sa mort. Elle commence par ton prénom, et finit par « je ne t'en veux plus »."),
+  c: (p, x) => (alive(x) ? [
+    C("Y aller tout de suite", "🚗", [
+      O(0.6, "Vous vous êtes tout dit. {$proche:Il|Elle} s'éteint le lendemain, apaisé{$proche:|e}. Toi aussi, un peu.", { back: "proche", kill: "proche", bonheur: 2, bonte: 4 }),
+      O(0.4, "Contre toute attente, {$proche:il|elle} se rétablit. Vous rattrapez le temps perdu, comme si de rien n'était.", { back: "proche", rel: { proche: 30 }, bonheur: 9, bonte: 3 }),
+    ]),
+    D("Rester loin", "🧱", "Tu n'y vas pas. {$proche:Il|Elle} part sans te revoir. Tu y repenses plus souvent que tu ne l'aurais cru.", { kill: "proche", bonheur: -7, flag: "remords" }),
+  ] : [
+    D("Garder la lettre précieusement", "💌", "Tu la relis parfois, les soirs de pluie.", { bonheur: 3, bonte: 2 }),
+    D("La brûler", "🔥", "Les cendres s'envolent. Il fallait que ça s'arrête.", { courage: 1, bonheur: -1 }),
+  ]),
+});
+
+// ======================================================
+// LA LIAISON SECRÈTE
+// ======================================================
+ev("proche_liaison", {
+  chainOnly: true, tags: ["amour"], ic: "🤫💌",
+  t: (p, x) => {
+    const n = PR(x);
+    if (!n || !n.alive || !n.liaison) return "Ta liaison avec $proche s'est éteinte d'elle-même. Il ne reste qu'un numéro que tu n'oses pas effacer.";
+    if (!p.partner) return "Te voilà seul{|e}. Plus besoin de te cacher avec $proche, mais est-ce que ça change tout ?";
+    return "Ta liaison avec $proche dure depuis un moment. Les mensonges s'empilent, les messages s'effacent, et ta moitié commence à poser des questions.";
+  },
+  c: (p, x) => {
+    const n = PR(x);
+    if (!n || !n.alive || !n.liaison) return [D("Effacer le numéro", "🗑️", "C'est mieux comme ça.", { honnete: 1 })];
+    if (!p.partner) return [
+      D("En faire une vraie histoire", "💞", "Vous sortez enfin au grand jour, main dans la main.", { becomes: { proche: "partner" }, run: (pp, xx) => { PR(xx).liaison = false; }, bonheur: 8, later: { id: "proche_conquete_suite", in: [3, 6], keep: true, because: "d'officialiser ta liaison avec $proche" } }),
+      D("Y mettre fin", "✂️", "Sans le frisson du secret, il ne restait pas grand-chose.", { run: (pp, xx) => { PR(xx).liaison = false; }, rel: { proche: -15 } }),
+    ];
+    return [
+      D("Tout avouer et partir avec $proche", "🧳", "Tu fais ta valise, tu dis la vérité, et tu pars. C'est violent, mais c'est honnête.", {
+        run: (pp, xx) => { xx.vals.cout = leavePartner(pp); PR(xx).liaison = false; }, becomes: { proche: "partner" }, honnete: 3, bonheur: 4, repute: -3,
+        later: { id: "proche_liaison_bilan", in: [3, 6], keep: true, because: "de tout quitter pour $proche" } }),
+      D("Rompre la liaison", "✂️", "Tu mets fin à l'histoire. $proche ne répond plus à tes messages, et ta moitié ne saura jamais rien.", { run: (pp, xx) => { PR(xx).liaison = false; }, rel: { proche: -18 }, honnete: 2, bonheur: -3 }),
+      C("Continuer en secret", "🤫", [
+        O(0.45, "Ta moitié tombe sur un message. Tout explose en une soirée. Te voilà quitté{|e}.", { run: (pp, xx) => { const cur = pp.partner && pp.partner.npc ? pp.npcs.find((m) => m.id === pp.partner.npc) : null; leavePartner(pp); if (cur) { cur.close = 0; require("../proche").pushOut(null, pp, cur); } }, bonheur: -10, repute: -4 }),
+        O(0.55, "Personne ne se doute de rien. Pour l'instant.", { bonheur: 2, honnete: -2, later: { id: "proche_liaison", in: [1, 3], keep: true, because: "de continuer ta liaison avec $proche en secret" } }),
+      ], { risk: 2 }),
+    ];
+  },
+});
+
+ev("proche_liaison_bilan", {
+  chainOnly: true, tags: ["amour"], ic: "🧳💭",
+  t: (p, x) => {
+    const n = PR(x);
+    if (n && n.alive && p.partner && p.partner.npc === n.id) return "Des années ont passé depuis que tu as tout quitté pour $proche. Vous avez construit quelque chose, mais le passé revient parfois, au détour d'un anniversaire ou d'une photo.";
+    return "Tu as tout quitté pour $proche, et pourtant vous n'êtes plus ensemble. Tu te demandes parfois si ça valait le coup.";
+  },
+  c: (p, x) => {
+    const n = PR(x);
+    if (n && n.alive && p.partner && p.partner.npc === n.id) return [
+      D("Te dire que tu as eu raison", "🌅", "Tu regardes $proche et tu ne regrettes rien.", { bonheur: 8, rel: { proche: 8 } }),
+      D("Demander pardon à ton ancienne moitié", "🙏", "Un message, des années après. La réponse arrive, courte, mais apaisée.", { bonte: 4, bonheur: 3, honnete: 2 }),
+    ];
+    return [
+      D("Accepter et avancer", "🚶", "Tu as fait un choix, tu en assumes les suites.", { courage: 2, bonheur: 1 }),
+      D("Te jurer de ne plus jamais refaire ça", "🤞", "Tu as appris quelque chose sur toi.", { honnete: 3, prudent: 2 }),
+    ];
+  },
+});
+
+// ======================================================
+// APRÈS UNE CONQUÊTE
+// ======================================================
+ev("proche_conquete_suite", {
+  chainOnly: true, tags: ["amour"], ic: "💘⏳",
+  t: (p, x) => {
+    const n = PR(x);
+    if (n && n.alive && p.partner && p.partner.npc === n.id) return "Les années ont passé depuis que $proche et toi êtes ensemble. La passion des débuts s'est transformée. Reste à savoir en quoi.";
+    return "Ton histoire avec $proche n'aura pas duré. Tu tombes sur une vieille photo de vous deux, et ton cœur se serre.";
+  },
+  c: (p, x) => {
+    const n = PR(x);
+    if (n && n.alive && p.partner && p.partner.npc === n.id) return [
+      C("Demander $proche en mariage", "💍", [
+        O((pp, xx) => 0.45 + PR(xx).close / 200, "{$proche:Il|Elle} dit oui, les larmes aux yeux. Vous vous mariez au printemps.", { becomes: { proche: "spouse" }, bonheur: 12, argent: -3000 }),
+        O(0.25, "{$proche:Il|Elle} hésite, demande du temps. Le silence qui suit est long.", { rel: { proche: -10 }, bonheur: -5 }),
+      ], { need: { fn: (pp, g, xx) => PR(xx) && PR(xx).kind !== "spouse" }, hid: true }),
+      D("Partir vivre une aventure à deux", "🌍", "Six mois à l'autre bout du monde. Vous revenez plus proches que jamais.", { argent: -4000, rel: { proche: 15 }, bonheur: 10, sante: 2 }),
+      D("Avouer que la flamme s'est éteinte", "🥀", "Vous vous quittez sans cris, avec une tendresse fatiguée.", { run: (pp) => { leavePartner(pp); }, bonheur: -4, honnete: 3, later: { id: "proche_retour", in: [5, 10], keep: true, because: "de quitter $proche quand la flamme s'est éteinte" } }),
+    ];
+    return [
+      D("Garder un bon souvenir", "📷", "Ce qui a été vécu reste vécu.", { bonheur: 2 }),
+      C("Tenter de recoller les morceaux", "🧩", [
+        O(0.35, "$proche accepte un dîner, puis un deuxième. Vous voilà de nouveau ensemble.", { back: "proche", becomes: { proche: "partner" }, bonheur: 8 }),
+        O(0.65, "$proche a refait sa vie. Vous vous souhaitez bonne chance.", { bonheur: -3 }),
+      ], { need: { single: true, fn: (pp, g, xx) => alive(xx) && pp.age >= 18 }, hid: true }),
+    ];
+  },
+});
+
+// ======================================================
+// LA REVANCHE DU RIVAL ÉCRASÉ
+// ======================================================
+ev("proche_revanche", {
+  chainOnly: true, tags: ["social"], ic: "🦂",
+  t: (p, x) => (alive(x) ? "$proche est revenu{$proche:|e}. Des années après que tu l'as fait tomber, {$proche:il|elle} a tout reconstruit, pierre par pierre, et {$proche:il|elle} n'a rien oublié." : "Tu apprends que $proche, que tu avais fait tomber, est mort{$proche:|e} dans la misère. Personne ne fait le lien avec toi. Sauf toi."),
+  c: (p, x) => (alive(x) ? [
+    D("Lui présenter des excuses sincères", "🙏", "{$proche:Il|Elle} te regarde longtemps, puis te tend la main. La hache est enterrée.", { back: "proche", becomes: { proche: "friend" }, rel: { proche: 25 }, bonte: 4, repute: -2 }),
+    C("L'affronter une nouvelle fois", "⚔️", [
+      O((pp) => 0.35 + (pp.stats.intel - 50) / 200, "Tu gagnes encore. Cette fois, {$proche:il|elle} quitte la ville pour de bon.", { repute: 6, courage: 3, argent: 5000 }),
+      O(0.5, "{$proche:Il|Elle} a préparé sa revanche pendant des années. Ta réputation et ton compte en banque y passent.", { argent: (pp) => -Math.round(Math.max(0, pp.cash) * 0.2), repute: -9, bonheur: -6 }),
+    ], { risk: 2 }),
+    D("Acheter sa paix", "💼", "Un chèque, une poignée de main froide. Tu ne le reverras plus.", { argent: (pp) => -Math.max(2000, Math.round(Math.max(0, pp.cash) * 0.12)), prudent: 2 }),
+  ] : [
+    D("Vivre avec", "🌑", "Tu continues ta route, un peu plus lourd{|e}.", { bonheur: -4, bonte: 1 }),
+    D("Faire un don en son nom", "🕊️", "Ça ne répare rien, mais c'est quelque chose.", { argent: -2000, bonte: 4, bonheur: 1 }),
+  ]),
+});
+
+// ======================================================
+// LE PROJET D'UN PROCHE SUR LEQUEL ON A MISÉ
+// ======================================================
+ev("destin_proche_nouvelles", {
+  chainOnly: true, tags: ["argent"], ic: "📬🎯",
+  t: (p, x) => {
+    const a = stakeOf(p, x);
+    if (!a) return "$proche repense souvent à l'argent que tu lui avais confié. Le projet n'existe plus, mais {$proche:il|elle} te remercie quand même d'y avoir cru.";
+    const D_ = a.destin; const up = a.value >= D_.put;
+    return "$proche t'envoie des nouvelles de " + D_.pl + ". " + (up ? "Ça avance bien, les clients reviennent et l'équipe grandit." : "C'est plus dur que prévu, les fins de mois sont serrées.") + " Ta part vaut aujourd'hui " + Cc.fmt(a.value) + ".";
+  },
+  c: (p, x) => {
+    const a = stakeOf(p, x);
+    if (!a) return [D("Lui souhaiter le meilleur", "🍀", "Vous gardez un bon lien, malgré tout.", { rel: { proche: 6 }, bonte: 1 })];
+    const extra = Math.max(1000, Math.round(a.destin.put * 0.5));
+    return [
+      D("Remettre de l'argent", "💶", "Tu doubles la mise. $proche te serre dans ses bras.", { run: (pp) => { a.destin.put += extra; a.value += extra; a.cost += extra; a.dv = a.value; }, rel: { proche: 10 },
+        later: { id: "destin_proche_tournant", in: [3, 6], keep: true, because: "de remettre de l'argent dans le projet de $proche" } }, { cost: extra }),
+      D("Exiger d'être payé{|e} plus tôt", "🧾", "$proche te verse une avance, la mâchoire serrée.", { run: (pp, xx, g) => { const v = Math.round(a.value * 0.15); a.value -= v; a.dv = a.value; pp.cash += v; xx.vals.avance = v; }, rel: { proche: -14 },
+        later: { id: "destin_proche_tournant", in: [3, 6], keep: true, because: "d'exiger d'être payé{|e} plus tôt par $proche" } }),
+      D("Lui laisser carte blanche", "🕊️", "Tu fais confiance. $proche se sent pousser des ailes.", { run: () => { a.destin.q += 0.08; }, rel: { proche: 8 }, bonte: 2,
+        later: { id: "destin_proche_tournant", in: [3, 6], keep: true, because: "de laisser carte blanche à $proche" } }),
+    ];
+  },
+});
+
+ev("destin_proche_tournant", {
+  chainOnly: true, tags: ["argent"], ic: "🧭🎯",
+  t: (p, x) => {
+    const a = stakeOf(p, x);
+    if (!a) return "Le projet de $proche s'est arrêté. {$proche:Il|Elle} te propose quand même un verre, pour fêter ce qui a été tenté.";
+    return "Le projet de $proche arrive à un tournant. Un grand groupe propose de racheter " + a.destin.pl + ", et $proche te demande ton avis, puisque tu en possèdes une part.";
+  },
+  c: (p, x) => {
+    const a = stakeOf(p, x);
+    if (!a) return [D("Trinquer à ce qui a été tenté", "🥂", "Vous riez des galères. C'était une belle aventure.", { rel: { proche: 6 }, bonheur: 2 })];
+    return [
+      D("Pousser $proche à vendre", "🤝", "La vente est signée. Ta part t'est payée rubis sur l'ongle.", { run: (pp, xx) => { const v = Math.round(a.value * 1.3); pp.cash += v; xx.vals.vente = v; a.destin.end = "vente"; a.value = 0; pp.assets = pp.assets.filter((z) => z !== a); }, bonheur: 4, prudent: 2 }),
+      C("Garder le cap", "⛵", [
+        O(0.65, "$proche refuse l'offre et continue. Le projet reste à vous deux, et il grandit.", { run: () => { a.destin.q += 0.06; a.value = Math.round(a.value * 1.15); a.dv = a.value; }, rel: { proche: 6 }, ambition: 2 }),
+        O(0.35, "Le grand groupe ouvre un concurrent juste en face. L'année est rude.", { run: () => { a.value = Math.round(a.value * 0.6); a.dv = a.value; }, bonheur: -3 }),
+      ]),
+      C("Proposer de prendre les commandes avec $proche", "🧑‍✈️", [
+        O((pp) => 0.4 + (pp.stats.intel - 50) / 250, "À deux aux manettes, vous faites des merveilles. La valeur de ta part double.", { run: () => { a.value = Math.round(a.value * 2); a.dv = a.value; a.destin.q += 0.05; }, rel: { proche: 10 }, ambition: 3 }),
+        O(0.5, "Vous vous marchez dessus. Le projet souffre, et votre lien aussi.", { run: () => { a.value = Math.round(a.value * 0.7); a.dv = a.value; }, rel: { proche: -15 } }),
+      ], { risk: 1 }),
+    ];
+  },
+});
+
+// ======================================================
+// LA LETTRE À SOI-MÊME
+// ======================================================
+const snap = (p) => ({ net: Cc.netWorth(p), job: p.job ? p.job.title : null, age: p.age, partner: !!p.partner, bonheur: Math.round(p.stats.bonheur) });
+ev("lettre_futur", {
+  ages: [17, 40], tags: ["saga"], ic: "✉️⏳", w: 3,
+  t: "Un atelier d'écriture propose un exercice étrange. Écrire une lettre à la personne que tu seras dans dix ans, qu'on t'enverra par la poste le moment venu.",
+  c: [
+    D("Écrire tes rêves les plus fous", "🌠", "Tu écris vite, sans te censurer. Fortune, amour, voyages, tout y passe.", { creatif: 2, run: (p) => { p.lettre = Object.assign(snap(p), { kind: "reves" }); }, later: { id: "lettre_ouverture", in: 10, because: "d'écrire une lettre à ton futur toi" } }),
+    D("Écrire des conseils sérieux", "📝", "Tu te donnes des règles, des mises en garde, une liste de choses à ne jamais oublier.", { prudent: 2, run: (p) => { p.lettre = Object.assign(snap(p), { kind: "conseils" }); }, later: { id: "lettre_ouverture", in: 10, because: "d'écrire une lettre à ton futur toi" } }),
+    D("Rendre une feuille blanche", "📄", "Le futur, on verra bien.", { courage: 1 }),
+  ],
+});
+ev("lettre_ouverture", {
+  chainOnly: true, tags: ["saga"], ic: "📬✉️",
+  t: (p) => {
+    const L = p.lettre || snap(p);
+    const richer = Cc.netWorth(p) > L.net + 20000; const poorer = Cc.netWorth(p) < L.net - 5000;
+    return "Le facteur dépose une enveloppe à ton nom, écrite de ta main il y a dix ans. " + (L.kind === "reves" ? "Tes rêves d'alors te sautent au visage." : "Tes conseils d'alors te regardent droit dans les yeux.") + " " + (richer ? "Depuis, tu as gagné beaucoup plus que tu ne l'imaginais." : poorer ? "Depuis, ta situation s'est dégradée." : "Depuis, ta vie a suivi son cours, sans révolution.") + (L.job && p.job && L.job !== p.job.title ? " Tu étais " + L.job.toLowerCase() + ", tu es maintenant " + p.job.title.toLowerCase() + "." : "");
+  },
+  c: [
+    D("Te remettre en question", "🪞", "Tu relis la lettre trois fois, puis tu en écris une nouvelle, pour dans quinze ans.", { intel: 2, ambition: 3, run: (p) => { p.lettre = Object.assign(snap(p), { kind: "bilan" }); }, later: { id: "lettre_derniere", in: 15, because: "de te remettre en question en relisant ta lettre" } }),
+    D("Sourire et la ranger", "🙂", "Tu étais touchant{|e}. Tu la ranges avec tes souvenirs.", { bonheur: 5 }),
+    D("La brûler", "🔥", "Le passé ne te dit pas quoi faire.", { courage: 2, bonheur: -1 }),
+  ],
+});
+ev("lettre_derniere", {
+  chainOnly: true, tags: ["saga"], ic: "✉️🌅",
+  t: (p) => {
+    const L = p.lettre || snap(p);
+    const up = Cc.netWorth(p) >= L.net; const happier = p.stats.bonheur >= L.bonheur;
+    return "Une deuxième lettre arrive, celle que tu avais écrite en te remettant en question. " + (up && happier ? "Tu as tenu presque toutes tes promesses. Tu en as les larmes aux yeux." : up ? "Ton compte en banque a suivi, ton bonheur un peu moins." : happier ? "L'argent n'a pas suivi, mais tu es plus heureux{|se} qu'avant." : "La vie n'a pas été tendre, et la lettre le sait.");
+  },
+  c: [
+    D("L'encadrer", "🖼️", "Elle trône dans ton salon. Les invités la lisent en silence.", { bonheur: 5 }),
+    D("La lire à tes proches", "👨‍👩‍👧", "Tout le monde rit et pleure en même temps.", { bonheur: 6, sociable: 2 }),
+  ],
+});
+
+// ======================================================
+// L'INCONNU DE LA GARE
+// ======================================================
+ev("gare_inconnu", {
+  ages: [18, 65], tags: ["saga"], ic: "🚉🧳", w: 3,
+  t: "Sur un quai de gare, un inconnu en costume froissé t'aborde. Il a perdu son portefeuille et doit rentrer chez lui, à l'autre bout du pays. Il te demande deux cents euros et jure de te rembourser.",
+  c: [
+    D("Lui donner l'argent", "💶", "Il note ton adresse sur un ticket de métro, te serre la main et court vers son train.", { argent: -200, bonte: 3, later: { id: "gare_retour", in: [6, 14], because: "de donner deux cents euros à un inconnu sur un quai de gare" } }),
+    D("Lui offrir un sandwich et un café", "🥪", "Il te remercie, un peu déçu, mais affamé.", { argent: -12, bonte: 1, later: { id: "gare_sandwich", in: [6, 14], p: 0.6, because: "d'offrir un sandwich à un inconnu sur un quai de gare" } }),
+    D("Passer ton chemin", "🚶", "Tu as déjà entendu cette histoire.", { prudent: 2 }),
+  ],
+});
+ev("gare_retour", {
+  chainOnly: true, tags: ["saga"], ic: "📮💶",
+  t: "Une enveloppe épaisse arrive, sans expéditeur. À l'intérieur, un ticket de métro jauni avec ton adresse, et une lettre. C'est l'inconnu de la gare.",
+  c: [
+    C("Ouvrir l'enveloppe", "✉️", [
+      O(0.4, "Il est devenu riche, très riche. Il te rend ta mise au centuple, et te propose de miser sur sa prochaine affaire.", { argent: 20000, bonheur: 8, later: { id: "gare_affaire", in: [1, 2], because: "d'ouvrir l'enveloppe de l'inconnu de la gare" } }),
+      O(0.4, "Il te rembourse avec un petit mot. « Vous m'avez sauvé ce soir-là. » Il y a quatre cents euros, le double.", { argent: 400, bonheur: 5, bonte: 2 }),
+      O(0.2, "Il ne rend rien, mais te raconte sa vie. Il était au plus bas, ce soir-là. Ton geste l'a fait tenir.", { bonheur: 6, bonte: 3 }),
+    ]),
+  ],
+});
+ev("gare_sandwich", {
+  chainOnly: true, tags: ["saga"], ic: "🥪📺",
+  t: "À la télévision, un grand chef raconte ses débuts. « Un soir, sur un quai de gare, quelqu'un m'a offert un sandwich. Je n'avais plus rien. » Il montre une photo floue. C'est toi.",
+  c: [
+    D("Lui écrire", "✍️", "Il te répond et t'invite dans son restaurant étoilé, à vie.", { bonheur: 8, repute: 3, flag: "table_etoilee" }),
+    D("Garder ça pour toi", "🤫", "Tu souris devant ta télévision. C'est déjà bien.", { bonheur: 4 }),
+  ],
+});
+ev("gare_affaire", {
+  chainOnly: true, tags: ["saga"], ic: "💼🚀",
+  t: "L'ancien inconnu de la gare t'invite dans ses bureaux. Il lance une nouvelle affaire et te propose d'y entrer, avec dix mille euros.",
+  c: [
+    C("Miser les dix mille euros", "🎯", [
+      O(0.35, "L'affaire décolle. Ta mise est multipliée par six.", { argent: 50000, ambition: 3, bonheur: 6 }),
+      O(0.35, "L'affaire tient, sans plus. Tu récupères un peu plus que ta mise.", { argent: 2000 }),
+      O(0.3, "L'affaire coule. Il s'excuse platement, et tu perds tout.", { argent: -10000, bonheur: -4 }),
+    ], { risk: 2, need: { money: [10000, null] }, why: "Il faut dix mille euros" }),
+    D("Décliner poliment", "🙅", "Vous restez en bons termes, et c'est déjà beaucoup.", { prudent: 2 }),
+  ],
+});
+
+// ======================================================
+// LA MAISON DU GRAND-PÈRE
+// ======================================================
+const gp = (p) => p.assets.find((a) => a.gpere);
+ev("maison_gpere", {
+  ages: [22, 60], tags: ["saga", "famille"], ic: "🏚️🌳", w: 3,
+  t: "Ton grand-père te lègue sa vieille maison de campagne, à une heure de $ville. Dans son testament, une seule ligne. « Ne la vends pas, elle te le rendra. »",
+  c: [
+    D("Promettre de la garder", "🤞", "Tu récupères les clés, un peu ému{|e}. La maison sent le bois et la confiture.", { run: (p) => { p.assets.push({ id: "a" + (p.assetSeq = (p.assetSeq || 0) + 1), kind: "immo", name: "Maison du grand-père", value: 90000, cost: 0, upkeep: 1500, income: 0, gpere: 1 }); }, bonte: 2, later: { id: "maison_tempete", in: [4, 9], because: "de garder la maison de ton grand-père" } }),
+    D("La vendre aussitôt", "💰", "Un acheteur se présente dans la semaine. Tu signes.", { argent: 80000, bonte: -3, later: { id: "maison_remords", in: [8, 15], because: "de vendre la maison de ton grand-père" } }),
+    D("Refuser l'héritage", "🙅", "Trop de souvenirs, trop d'entretien. La maison revient à un cousin.", { prudent: 1, bonheur: -2 }),
+  ],
+});
+ev("maison_tempete", {
+  chainOnly: true, tags: ["saga", "famille"], ic: "⛈️🏚️",
+  t: (p) => (gp(p) ? "Une tempête arrache la moitié du toit de la maison du grand-père. Le couvreur annonce vingt-cinq mille euros de travaux." : "Une tempête ravage la campagne près de $ville. Tu penses à la maison du grand-père, qui n'est plus à toi."),
+  c: (p) => (gp(p) ? [
+    D("Tout réparer", "🔨", "Les travaux durent des mois, mais la maison est plus belle qu'avant.", { run: (pp) => { const a = gp(pp); if (a) a.value += 20000; }, later: { id: "maison_valeur", in: [4, 9], because: "de réparer la maison de ton grand-père après la tempête" } }, { cost: 25000, credit: true }),
+    D("En faire un gîte", "🛏️", "Quinze mille euros de travaux, et des touristes chaque été.", { run: (pp) => { const a = gp(pp); if (a) { a.income = 6000; a.name = "Gîte du grand-père"; } }, ambition: 2, later: { id: "maison_valeur", in: [4, 9], because: "de transformer la maison de ton grand-père en gîte" } }, { cost: 15000, credit: true }),
+    D("La vendre en l'état", "🏷️", "Tu brises ta promesse. Un promoteur l'achète pour une bouchée de pain.", { run: (pp) => { const a = gp(pp); if (a) { pp.cash += 40000; pp.assets = pp.assets.filter((z) => z !== a); } }, bonte: -3, bonheur: -3 }),
+  ] : [D("Hausser les épaules", "🤷", "Ce n'est plus ton histoire.", {})]),
+});
+ev("maison_valeur", {
+  chainOnly: true, tags: ["saga", "famille"], ic: "🏡✨",
+  t: (p) => (gp(p) ? "Le village du grand-père est devenu à la mode. Des citadins s'arrachent les maisons, et une agence te propose une somme folle pour la tienne." : "Le village du grand-père est devenu à la mode. Les prix ont triplé. Tu soupires."),
+  c: (p) => (gp(p) ? [
+    D("Tenir ta promesse", "🤞", "Tu refuses. La maison reste dans la famille, et sa valeur triple quand même.", { run: (pp) => { const a = gp(pp); if (a) a.value = Math.round(a.value * 3); }, bonte: 3, bonheur: 6 }),
+    D("Vendre au prix fort", "💰", "Tu signes pour trois fois sa valeur. Ton grand-père avait raison, elle te l'a rendu.", { run: (pp) => { const a = gp(pp); if (a) { pp.cash += Math.round(a.value * 3); pp.assets = pp.assets.filter((z) => z !== a); } }, bonheur: 4 }),
+  ] : [D("Passer à autre chose", "🚶", "Il y aura d'autres occasions.", { bonheur: -1 })]),
+});
+ev("maison_remords", {
+  chainOnly: true, tags: ["saga", "famille"], ic: "📺🏡",
+  t: "Dans un reportage télévisé, tu reconnais la maison de ton grand-père, devenue la maison d'hôtes la plus chère de la région. Le propriétaire raconte qu'il l'a achetée « à un héritier pressé ».",
+  c: [
+    D("Tenter de la racheter", "💸", "Le propriétaire accepte, pour le double de ce qu'il a payé.", { run: (p) => { p.assets.push({ id: "a" + (p.assetSeq = (p.assetSeq || 0) + 1), kind: "immo", name: "Maison du grand-père", value: 150000, cost: 160000, upkeep: 1500, income: 6000, gpere: 1 }); }, bonheur: 8, bonte: 2 }, { cost: 160000 }),
+    D("Y passer une nuit en client", "🛏️", "Tu dors dans ta chambre d'enfant, à trois cents euros la nuit. Étrange sensation.", { argent: -300, bonheur: 3 }),
+    D("Éteindre la télévision", "📴", "Tu ne veux pas savoir.", { bonheur: -3 }),
+  ],
+});
+
+// ======================================================
+// LE TÉMOIN
+// ======================================================
+ev("temoin_accident", {
+  ages: [18, 70], tags: ["saga"], ic: "🚗💥", w: 3,
+  t: "Un soir, à $ville, tu vois une voiture de sport renverser un cycliste et filer sans s'arrêter. Tu as eu le temps de lire la plaque. Le lendemain, tu apprends qu'elle appartient au fils d'une grande famille.",
+  c: [
+    D("Témoigner", "🗣️", "Tu te présentes au commissariat et tu donnes la plaque.", { courage: 3, honnete: 3, repute: 2, later: { id: "temoin_pression", in: [1, 3], because: "de témoigner contre le fils d'une grande famille" } }),
+    D("Te taire", "🤐", "Tu n'as rien vu. C'est plus simple.", { honnete: -3, later: { id: "temoin_remords", in: [5, 11], because: "de te taire après l'accident" } }),
+    D("Monnayer ton silence", "💰", "Un avocat élégant te remet une enveloppe bien garnie.", { argent: 15000, honnete: -6, later: { id: "temoin_chantage", in: [3, 9], because: "de monnayer ton silence après l'accident" } }),
+  ],
+});
+ev("temoin_pression", {
+  chainOnly: true, tags: ["saga"], ic: "🕴️📞",
+  t: "Les avocats de la grande famille t'appellent, puis ton patron, puis ton propriétaire. On te fait comprendre que ta mémoire pourrait te jouer des tours.",
+  c: [
+    C("Maintenir ton témoignage", "🛡️", [
+      O(0.6, "Le procès a lieu. Le fils est condamné, et ton nom circule comme celui d'une personne courageuse.", { repute: 10, courage: 3, bonheur: 4 }),
+      O(0.4, "Tu tiens bon, mais tu perds ton travail sur un prétexte. Le procès, lui, est gagné.", { fire: true, repute: 6, bonheur: -4 }),
+    ], { risk: 1 }),
+    D("Revenir sur ta déposition", "🙈", "Tu dis que tu t'es trompé{|e}. Le cycliste ne sera jamais indemnisé.", { honnete: -5, bonheur: -5, argent: 5000 }),
+  ],
+});
+ev("temoin_remords", {
+  chainOnly: true, tags: ["saga"], ic: "🚲🕯️",
+  t: "Un reportage parle du cycliste renversé il y a des années. Il ne remarche plus, et l'enquête n'a jamais abouti, faute de témoin.",
+  c: [
+    D("Aller enfin à la police", "🗣️", "Tu racontes tout. L'affaire est rouverte. Tu dors mieux.", { honnete: 5, courage: 3, repute: 3, bonheur: 4 }),
+    D("Envoyer de l'argent anonymement", "✉️", "Une enveloppe sans nom. Ça ne répare pas tout.", { argent: -5000, bonte: 4, bonheur: 1 }),
+    D("Changer de chaîne", "📺", "Tu te répètes que ce n'est pas ton problème.", { bonheur: -5, honnete: -2 }),
+  ],
+});
+ev("temoin_chantage", {
+  chainOnly: true, tags: ["saga"], ic: "📸🕴️",
+  t: "Un journaliste frappe à ta porte. Il a retrouvé la trace de l'enveloppe. Il veut ton histoire, ou il publiera sans toi.",
+  c: [
+    D("Tout raconter", "🎙️", "L'affaire éclate. Tu es égratigné{|e}, mais la grande famille tombe.", { repute: -4, honnete: 5, courage: 3 }),
+    D("Lui proposer de l'argent", "💸", "Il refuse et publie. Ton nom fait la une, avec le mot pot-de-vin.", { argent: -3000, repute: -12, bonheur: -6 }),
+    D("Nier en bloc", "🙅", "Faute de preuve, l'article ne sort pas. Mais le journaliste te tient à l'œil.", { honnete: -3, bonheur: -2, prudent: 2 }),
+  ],
+});
+
+// ======================================================
+// LE PARI DE JEUNESSE
+// ======================================================
+ev("pari_jeunesse", {
+  ages: [18, 30], tags: ["saga", "social"], ic: "🤝🍻", w: 3, who: { ami: "friend" },
+  t: "Tard dans la nuit, $ami lève son verre. « Je te parie que je serai plus riche que toi à cinquante ans. Le perdant offre à l'autre le voyage de sa vie. »",
+  c: [
+    D("Tenir le pari", "🤝", "Vous topez là, devant témoins. Personne n'oubliera.", { rel: { ami: 6 }, ambition: 3, later: (p) => ({ id: "pari_echeance", in: Math.max(2, 50 - p.age), keep: true, because: "de tenir le pari de jeunesse avec $ami" }) }),
+    D("Éclater de rire", "😂", "Tu trinques sans parier. L'argent, entre amis, c'est compliqué.", { rel: { ami: 2 }, prudent: 1 }),
+  ],
+});
+ev("pari_echeance", {
+  chainOnly: true, tags: ["saga", "social"], ic: "🎂🏆",
+  t: (p, x) => (x.slots.ami && x.slots.ami.alive ? "Pour ses cinquante ans, $ami t'appelle. « Tu te souviens de notre pari ? » Il est temps de comparer." : "Tu as cinquante ans. Tu repenses au pari fait avec $ami, qui n'est plus là pour le voir."),
+  c: (p, x) => {
+    if (!x.slots.ami || !x.slots.ami.alive) return [D("Lever ton verre à sa mémoire", "🥂", "Tu offres le voyage à toi-même, en son honneur.", { argent: -3000, bonheur: 4 })];
+    const mine = Cc.netWorth(p);
+    return [
+      C("Sortir les relevés de comptes", "📊", [
+        O(mine > 250000 ? 0.75 : mine > 80000 ? 0.5 : 0.2, "Tu gagnes le pari. $ami t'offre un voyage inoubliable autour du monde.", { bonheur: 10, sante: 2, rel: { ami: 4 } }),
+        O(mine > 250000 ? 0.25 : mine > 80000 ? 0.5 : 0.8, "Tu perds. $ami est plus riche que toi, et tu dois lui offrir le voyage de sa vie.", { argent: -8000, bonheur: -2, rel: { ami: 10 } }),
+      ]),
+      D("Proposer d'annuler et de partir ensemble", "✈️", "Pas de gagnant. Vous partez tous les deux, à frais partagés, comme à vingt ans.", { argent: -4000, bonheur: 8, rel: { ami: 15 } }),
+    ];
+  },
+});
+
+}

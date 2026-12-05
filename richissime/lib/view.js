@@ -19,7 +19,7 @@ const KIND_LABEL = {
 const KIND_ICON = { mere: "👩", pere: "👨", sibling: "🧒", friend: "🙂", bestfriend: "🤝", rival: "😤", teacher: "🧑‍🏫", partner: "💘", spouse: "💍", child: "👶", neighbor: "🏡", mentor: "🧙", ex: "💔", crush: "😍", boss: "👔", colleague: "💼", grandparent: "👵", enemy: "😈", pet: "🐾", stranger: "👤", star: "🌟", client: "🧾" };
 const SCHOOL_LABEL = { primaire: "École primaire", college: "Collège", lycee: "Lycée", sup: "Études supérieures", none: "Hors école" };
 
-function relLabel(n) { const l = KIND_LABEL[n.kind] || ["Proche", "Proche"]; return n.gender === "f" ? l[1] : l[0]; }
+function relLabel(n) { const l = KIND_LABEL[n.kind] || ["Proche", "Proche"]; return (n.gender === "f" ? l[1] : l[0]) + (n.out ? (n.gender === "f" ? " · sortie de ta vie" : " · sorti de ta vie") : n.liaison ? " · liaison secrète" : ""); }
 
 function marital(g, p) {
   if (!p.partner) return "Célibataire";
@@ -83,7 +83,7 @@ function meView(g, p) {
     relations: p.npcs.filter((n) => n.alive || n.deadAge !== undefined).map((n) => ({ id: n.id, name: n.name, age: n.alive ? n.age : n.deadAge, gender: n.gender, kind: n.kind, label: relLabel(n), ic: KIND_ICON[n.kind] || "👤", close: Math.round(n.close), alive: n.alive, tag: n.tag })),
     partner: marital(g, p),
     others: g.players.filter((q) => q.seat !== p.seat).map((q) => { const r = feud.roleOf(g, p, q); return { seat: q.seat, name: q.name, avatar: q.avatar, alive: q.alive, age: q.alive ? q.age : (q.death ? q.death.age : q.age), role: r.word, ic: r.ic, tone: r.tone, stage: r.stage, level: r.level, aff: r.aff, riv: r.riv, notes: r.notes, log: r.log }; }),
-    assets: p.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, value: Math.round(a.value), cost: Math.round(a.cost || 0), ic: (R.ASSET_KINDS[a.kind] || {}).ic || "📦", pool: !!a.pool, sellable: !a.pool && !a.partnerCompany, income: a.income || 0, upkeep: a.upkeep || 0, shared: !!a.partnerCompany })),
+    assets: p.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, value: Math.round(a.value), cost: Math.round(a.cost || 0), ic: (R.ASSET_KINDS[a.kind] || {}).ic || "📦", pool: !!a.pool, destin: !!a.destin, sellable: !a.pool && !a.partnerCompany && !a.destin, income: a.income || 0, upkeep: a.upkeep || 0, shared: !!a.partnerCompany })),
     heir: p.heir,
     history: p.wealthHistory.slice(),
     journal: p.journal.slice(-120).reverse(),
@@ -96,6 +96,7 @@ function financeInfo(g, p) {
     kinds: R.INVEST_KINDS.map((k) => { const K = R.ASSET_KINDS[k]; return { id: k, l: K.l, ic: K.ic, rate: K.g, vol: K.v, risk: K.risk, d: K.d || "", jackpot: K.jackpot ? K.jackpot[1] : 0, jackpotP: K.jackpot ? K.jackpot[0] : 0, fee: k === "startup" ? 0.1 : 0 }; }),
     lifestyles: Object.keys(R.LIFESTYLES).map((k) => ({ id: k, l: R.LIFESTYLES[k].l, ic: R.LIFESTYLES[k].ic, d: R.LIFESTYLES[k].d, cost: R.LIFESTYLES[k].cost })),
     canInherit: !!g.settings.inheritance,
+    destin: require("./destin").info(g, p),
   };
 }
 
@@ -111,7 +112,7 @@ function socialInfo(g, p) {
 function sceneView(g, p) {
   const sc = p.scene; if (!sc) return null;
   return {
-    id: sc.id, ic: sc.ic, title: sc.title, text: sc.text, state: sc.state, tags: sc.tags, depth: sc.depth,
+    id: sc.id, ic: sc.ic, title: sc.title, text: sc.text, state: sc.state, tags: sc.tags, depth: sc.depth, because: sc.because ? { t: sc.because.t, ago: Math.max(0, p.age - sc.because.age) } : null,
     choices: sc.choices.filter((c) => !c.hid).map((c) => ({ i: c.i, l: c.l, ic: c.ic, cost: c.cost || 0, ok: c.ok, why: c.why, hint: c.hint || "", risk: g.settings.hints ? c.risk : 0 })),
     result: sc.result ? { text: sc.result.text, chips: sc.result.chips, death: sc.result.death, saved: sc.result.saved, choice: sc.result.choiceLabel, hasNext: sc.result.hasNext } : null,
     deadline: sc.deadline || 0,

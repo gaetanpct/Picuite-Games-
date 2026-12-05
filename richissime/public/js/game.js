@@ -154,6 +154,7 @@
     const banner = h("div.banner", h("span.tagline", (TAG_LABEL[tag] || "Événement") + (sc.depth ? " · la suite" : "")), h("span.tagline", m.age + " ans"));
     const parts = [banner];
     const body = h("div.body", h("div.big", sc.ic), sc.title ? h("h3.center", sc.title) : null);
+    if (sc.because) body.appendChild(h("div.because", "🔁 Parce que tu as choisi " + sc.because.t + (sc.because.ago ? ", il y a " + sc.because.ago + " an" + (sc.because.ago > 1 ? "s" : "") : "") + ", voici la suite."));
     if (sc.state === "choose") {
       body.appendChild(h("div.txt", sc.text));
       if (sc.deadline) body.appendChild(RD.timerBar(sc.deadline, 25000));
@@ -182,6 +183,49 @@
   // ======================================================
   // AGENDA — projet de vie, argent, action sociale
   // ======================================================
+  // Miser sur quelqu'un plutôt que sur les marchés
+  function destinBlock(m, D) {
+    const box = h("div.destin");
+    const de = (n) => (/^[AEIOUÂÀÉÈÊÎÏÔÛ]/.test(n) ? "d'" + n : "de " + n);
+    const pct = (v) => String(Math.round(v * 1000) / 10).replace(".", ",") + " %";
+    box.appendChild(h("h4", { style: { marginTop: "14px" } }, "🎯 Miser sur quelqu'un"));
+    box.appendChild(h("p.rate", "Au lieu des marchés, tu peux miser sur une personne. Elle reçoit ton argent tout de suite, et pendant " + D.years + " ans tu touches une part de ce que sa vie rapporte. Ces parts ignorent les krachs, mais elles suivent la carrière, les faillites, la prison, la mort et la qualité de votre lien."));
+    const opts = D.players.map((t) => [t.id, "🧑 " + t.name + " · joueur · " + RD.money(t.income) + " de revenus par an" + (t.max < D.min ? " · complet" : "")])
+      .concat(D.proches.map((n) => [n.id, "🫂 " + n.name + " · lien " + n.close + (n.proj ? " · déjà dans " + n.proj : "")]));
+    if (!opts.length) { box.appendChild(h("p.rate.muted", "Personne sur qui miser pour l'instant. Il faut un autre joueur d'au moins seize ans, ou un proche majeur avec qui tu as un lien correct.")); }
+    else {
+      const cur = val("dst.who", opts[0][0]);
+      const tgt = D.players.find((t) => t.id === cur) || D.proches.find((n) => n.id === cur) || null;
+      const who = sel("dst.who", opts, opts[0][0], () => RD.render());
+      const amt = numInput("dst.amount", "", { min: D.min, step: 500, placeholder: "Montant à miser" });
+      box.appendChild(h("div.grid2", h("div", who), h("div", amt)));
+      const lineOf = () => {
+        const a = Number(val("dst.amount", 0)) || 0;
+        if (tgt && tgt.kind === "joueur") {
+          return tgt.max < D.min ? tgt.name + " a déjà cédé la moitié de ses revenus, plus personne ne peut miser sur " + tgt.name + "."
+            : "Le destin " + de(tgt.name) + " vaut " + RD.money(tgt.price) + ", soit dix ans de revenus et au moins trente mille euros. " + (a >= D.min ? "Avec " + RD.money(a) + ", tu toucherais " + pct(a / tgt.price) + " de ses revenus chaque année. " : "") + "Tu peux miser au plus " + RD.money(tgt.max) + "." + (tgt.prison ? " Attention, " + tgt.name + " est en prison et ne gagne presque rien." : "");
+        }
+        if (tgt) return tgt.proj ? "Tu as déjà misé sur " + tgt.proj + " " + de(tgt.name) + ". Remettre de l'argent renforce ta part et votre lien."
+          : tgt.name + " lancera un projet avec ton argent. Les deux premières années, rien ne rentre. Ensuite, une part des bénéfices te revient chaque année, plus généreuse si votre lien reste fort. Le projet peut faire faillite, ou exploser.";
+        return "";
+      };
+      const lineEl = h("p.rate", lineOf());
+      amt.addEventListener("input", () => { lineEl.textContent = lineOf(); });
+      box.appendChild(lineEl);
+      box.appendChild(h("div.row", h("button.btn.small", { on: { click: () => { RD.play("coin"); emit("game:finance", { op: "stake", target: val("dst.who", opts[0][0]), amount: Number(val("dst.amount", 0)) }); setVal("dst.amount", ""); } } }, "🎯 Miser")));
+    }
+    D.mine.forEach((s) => {
+      const sub = s.type === "player" ? pct(s.pct) + " de ses revenus · encore " + s.left + " an" + (s.left > 1 ? "s" : "") : (s.froze ? "plus aucun versement · " : "") + "encore " + s.left + " an" + (s.left > 1 ? "s" : "");
+      box.appendChild(h("div.item", h("span.ic", s.ic), h("div.main", h("b", s.type === "player" ? "Parts sur " + s.who : s.proj.charAt(0).toUpperCase() + s.proj.slice(1) + " " + de(s.who)), h("div.sub", "Vaut " + RD.money(s.value) + " · misé " + RD.money(s.put) + " · déjà touché " + RD.money(s.got) + " · " + sub)),
+        h("button.btn.small.light", { title: "Revente à 75 % de la valeur", on: { click: () => { if (confirm("Revendre ces parts pour " + RD.money(s.sell) + " ?")) { RD.play("coin"); emit("game:finance", { op: "unstake", id: s.id }); } } } }, "Revendre")));
+    });
+    if (D.onMe.length) {
+      box.appendChild(h("p.rate", { style: { marginTop: "8px" } }, "Ils ont misé sur toi. Tu leur reverses " + pct(D.sold) + " de tes revenus chaque année."));
+      D.onMe.forEach((s) => box.appendChild(h("div.item", h("span.ic", "🔗"), h("div.main", h("b", s.who + " possède " + pct(s.pct) + " de ton destin"), h("div.sub", "encore " + s.left + " an" + (s.left > 1 ? "s" : "") + " · rachat possible pour " + RD.money(s.price))),
+        h("button.btn.small.light", { disabled: m.cash < s.price, on: { click: () => { if (confirm("Racheter tes parts à " + s.who + " pour " + RD.money(s.price) + " ?")) { RD.play("coin"); emit("game:finance", { op: "buyback", seat: s.seat, id: s.id }); } } } }, "Racheter"))));
+    }
+    return box;
+  }
   function financePanel(st) {
     const m = st.me; const F = st.agenda.finance;
     const body = h("div");
@@ -206,13 +250,15 @@
     body.appendChild(h("div.row", quick(0.25), quick(0.5), quick(1), h("button.btn.small", { on: { click: () => { RD.play("coin"); emit("game:finance", { op: "invest", kind: val("fin.kind", "livret"), amount: Number(val("fin.amount", 0)) }); setVal("fin.amount", ""); } } }, "Placer")));
     // placements et biens
     const pools = m.assets.filter((a) => a.pool);
-    const goods = m.assets.filter((a) => !a.pool);
+    const goods = m.assets.filter((a) => !a.pool && !a.destin);
     if (pools.length || goods.length) body.appendChild(h("h4", { style: { marginTop: "14px" } }, "Mes placements et mes biens"));
     pools.forEach((a) => {
       const wd = numInput("wd." + a.id, "", { min: 0, placeholder: "tout", style: { maxWidth: "120px" } });
       body.appendChild(h("div.item", h("span.ic", a.ic), h("div.main", h("b", a.name), h("div.sub", RD.money(a.value) + " (mis " + RD.money(a.cost) + ")")), wd, h("button.btn.small.light", { on: { click: () => { RD.play("coin"); emit("game:finance", { op: "withdraw", id: a.id, amount: Number(val("wd." + a.id, 0)) || 0 }); setVal("wd." + a.id, ""); } } }, "Retirer")));
     });
     goods.forEach((a) => body.appendChild(h("div.item", h("span.ic", a.ic), h("div.main", h("b", a.name), h("div.sub", RD.money(a.value) + (a.income ? " · rapporte " + RD.money(a.income) : "") + (a.upkeep ? " · entretien " + RD.money(a.upkeep) : "") + (a.shared ? " · société commune" : ""))), a.sellable ? h("button.btn.small.light", { title: "Vente avec 10 % de perte", on: { click: () => { if (confirm("Vendre " + a.name + " pour " + RD.money(a.value * 0.9) + " (10 % de frais) ?")) { RD.play("coin"); emit("game:finance", { op: "sell", id: a.id }); } } } }, "Vendre") : null)));
+    // parts de destin
+    if (F.destin) body.appendChild(destinBlock(m, F.destin));
     // dettes
     if (m.debt > 0) {
       body.appendChild(h("h4", { style: { marginTop: "14px" } }, "Rembourser une dette"));

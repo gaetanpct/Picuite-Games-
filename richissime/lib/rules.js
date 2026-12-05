@@ -121,6 +121,8 @@ const ASSET_KINDS = {
   entreprise: { l: "Entreprise", ic: "🏭", g: 0.04, v: 0.4, liquid: false, risk: 4 },
   art: { l: "Œuvre d'art", ic: "🖼️", g: 0.03, v: 0.28, liquid: false, risk: 3 },
   loufoque: { l: "Trésor farfelu", ic: "🦄", g: 0.0, v: 0.2, liquid: false, risk: 3 },
+  // ---- parts de destin, on mise sur une personne (voir destin.js). Elles ne suivent pas les marchés ----
+  destin: { l: "Parts de destin", ic: "🎯", g: 0, v: 0, liquid: false, risk: 3 },
 };
 // Placements disponibles dans le menu Finance (investissement libre), du plus sûr au plus risqué
 const INVEST_KINDS = ["livret", "obligations", "or", "pierre", "etf", "actions", "matieres", "crypto", "startup", "levier"];

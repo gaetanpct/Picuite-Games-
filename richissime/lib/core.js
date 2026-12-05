@@ -52,7 +52,7 @@ function addNpc(p, rng, kind, opt) {
 }
 const FAMILY_KINDS = ["mere", "pere", "sibling", "child", "spouse", "grandparent"];
 function relMatch(n, kind) {
-  if (!n.alive) return false;
+  if (!n.alive || n.out) return false;
   if (kind === "family") return FAMILY_KINDS.includes(n.kind);
   if (kind === "parent") return n.kind === "mere" || n.kind === "pere";
   if (kind === "love") return n.kind === "partner" || n.kind === "spouse";
@@ -108,8 +108,11 @@ function render(text, p, x) {
     if (k === "ville" && p) return p.city;
     return m;
   });
-  return s;
+  // élision devant un prénom ou une ville qui commence par une voyelle, « d'Inès » plutôt que « de Inès »
+  return s.replace(/\b([Dd])e ([AEIOUÂÀÉÈÊÎÏÔÛ])/g, "$1'$2");
 }
+// « de » ou « d' » devant un nom
+function de(name) { return /^[AEIOUÂÀÉÈÊÎÏÔÛ]/.test(String(name)) ? "d'" + name : "de " + name; }
 
 // ---------- Conditions ----------
 function inSchool(p) { return ["primaire", "college", "lycee"].includes(p.school.phase); }
@@ -178,4 +181,4 @@ function check(p, need, g, x) {
 
 function hasFlag(p, f) { const v = p.flags[f]; return v !== undefined && v !== 0; }
 
-module.exports = { lerp, clamp, rint, fmt, assetsValue, netWorth, wealthTier, addNpc, findNpc, hasRel, getOrMakeNpc, relMatch, render, check, inSchool, studying, hasFlag, NPC_TAGS, FAMILY_KINDS };
+module.exports = { de, lerp, clamp, rint, fmt, assetsValue, netWorth, wealthTier, addNpc, findNpc, hasRel, getOrMakeNpc, relMatch, render, check, inSchool, studying, hasFlag, NPC_TAGS, FAMILY_KINDS };

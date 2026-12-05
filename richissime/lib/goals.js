@@ -39,6 +39,9 @@ const GOALS = {
     score(p) { const s = p.pro || { net: 0, rep: 0, skill: 0 }; const rank = p.org ? p.org.rank || 0 : 0;
       const v = 0.25 * cl(s.net / 70) + 0.2 * cl(s.rep / 70) + 0.2 * cl(p.stats.repute / 85) + 0.15 * cl(closeNpcs(p, 60) / 10) + 0.1 * cl(rank / 5) + 0.1 * cl(s.skill / 80);
       return { v, line: "Réseau " + Math.round(s.net) + ", renom professionnel " + Math.round(s.rep) }; } },
+  mecene: { ic: "🎯", l: "Faire fortune en misant sur les autres", d: "Miser sur des joueurs et sur tes proches plutôt que sur les marchés, et que leurs vies te rapportent gros.", weight: 0.7,
+    score(p) { const m = mem(p); const gain = m.destinGain || 0, n = m.destinBets || 0;
+      return { v: 0.7 * lg(gain, 3.5, 6.3) + 0.3 * cl(n / 6), line: n + " mise" + (n > 1 ? "s" : "") + " sur des gens, " + C.fmt(gain) + " touchés grâce à elles" }; } },
   experiences: { ic: "🌍", l: "Une vie d'expériences extraordinaires", d: "Essayer des métiers, des lieux, des aventures. Une vie qui se raconte.",
     score(p) { const g = gt(p); const tried = Object.keys(mem(p).tracksTried || {}).length;
       const v = 0.25 * cl(tried / 7) + 0.2 * cl(g.cities.length / 7) + 0.25 * cl(ledN(p, 5) / 14) + 0.2 * cl((p.journal || []).length / 220) + 0.1 * cl(Object.keys(p.badges || {}).length / 8);

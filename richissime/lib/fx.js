@@ -103,6 +103,19 @@ function setLevel(p, level) {
   if (level > prevLevel) require("./pro").lift(p, true); else require("./pro").lift(p, false);
 }
 
+// texte du rappel affiché quand une suite arrive des années plus tard, « parce que tu as choisi de ... »
+function becauseText(p, x, l, d) {
+  if (l.because === false) return null;
+  let t = l.because ? C.render(l.because, p, x) : null;
+  if (!t && x && x.choiceLabel) {
+    const lab = String(x.choiceLabel).trim().split(/, /)[0]; const w = lab.split(/\s+/)[0].toLowerCase();
+    const verb = /(er|ir|re|oir)$/.test(w) || /^(se|te|ne|tout|tous|y|en|le|la|les|lui|leur)$/.test(w) || /^[stld]'/.test(w);
+    if (verb) { let low = lab.charAt(0).toLowerCase() + lab.slice(1); low = low.replace(/^se /, "te ").replace(/^s'/, "t'"); t = (/^[aeéèêiîoôuh]/i.test(low) ? "d'" : "de ") + low; }
+    else t = "« " + lab + " »";
+  }
+  if (!t) return null; if (!/^(de |d'|« )/.test(t)) t = (/^[aeéèêiîoôuyh]/i.test(t) ? "d'" : "de ") + t;
+  return { t, age: p.age };
+}
 // Applique un tableau d'effets à un joueur. g = partie, x = contexte {slots, vals}.
 function applyFx(g, p, fx, x) {
   if (!fx) return;
@@ -133,6 +146,9 @@ function applyFx(g, p, fx, x) {
         break;
       case "kill": (Array.isArray(v) ? v : [v]).forEach((s) => { const n = slot(x, p, s); if (n) { n.alive = false; n.deadAge = p.age; if (p.partner && p.partner.npc === n.id) p.partner = null; } }); break;
       case "drop": (Array.isArray(v) ? v : [v]).forEach((s) => { const n = slot(x, p, s); if (n) { if (n.kind === "partner" || n.kind === "spouse") { n.kind = "ex"; if (p.partner && p.partner.npc === n.id) { p.partner = null; } } else if (n.kind !== "mere" && n.kind !== "pere") n.kind = "ex"; n.close = Math.min(n.close, 15); } }); break;
+      case "out": (Array.isArray(v) ? v : [v]).forEach((s) => { const n = slot(x, p, s); if (n) require("./proche").pushOut(g, p, n); }); break;
+      case "back": (Array.isArray(v) ? v : [v]).forEach((s) => { const n = slot(x, p, s); if (n && n.alive) { n.out = false; n.close = Math.max(n.close, 35); } }); break;
+      case "run": break;
       case "becomes":
         for (const sl of Object.keys(v)) {
           const n = slot(x, p, sl); if (!n) continue;
@@ -153,7 +169,7 @@ function applyFx(g, p, fx, x) {
         (Array.isArray(v) ? v : [v]).forEach((l) => {
           if (l.p !== undefined && rng() >= l.p) return;
           const d = Array.isArray(l.in) ? l.in[0] + Math.floor(rng() * (l.in[1] - l.in[0] + 1)) : (l.in || 1);
-          p.queue.push({ id: l.id, at: p.age + Math.max(1, d), slots: l.keep ? serializeSlots(x) : null });
+          p.queue.push({ id: l.id, at: p.age + Math.max(1, d), slots: l.keep ? serializeSlots(x) : null, because: becauseText(p, x, l, d) });
         });
         break;
       }

@@ -10,6 +10,7 @@ const kit = require("./content");
 const { POOLS, pick, firstName } = require("./pools");
 const settingsLib = require("./settings");
 const social = require("./social");
+const DES = require("./destin");
 const sys = require("./sys");
 const life = require("./life");
 const EXP = require("./experience");
@@ -497,6 +498,8 @@ class Game {
       const kind = used || (risk >= 1.8 ? "actions" : risk >= 1 ? "etf" : "livret");
       this.finance(p.seat, { op: "invest", kind, amount: Math.floor(spare * (risk >= 1.8 ? 0.5 : 0.35)) });
     }
+    // qui a déjà misé sur des gens continue de le faire
+    if (p.mem.destinBets && this.rng() < 0.5) DES.bot(this, p, true);
   }
 
   _botAgenda(p, silent) {
@@ -515,7 +518,7 @@ class Game {
     const keep = (silent || careful) && p.lastPick && p.lastPick.project ? avail.find((x) => x.id === p.lastPick.project && x.id !== "routine") : null;
     if (keep && rng() < 0.6) pr = keep;
     // le bot gère un peu son argent
-    if (careful) this._pilotFinance(p); else if (p.cash > 8000 && rng() < 0.4) social.botFinance(this, p);
+    if (careful) this._pilotFinance(p); else { if (p.cash > 8000 && rng() < 0.4) social.botFinance(this, p); DES.bot(this, p, false); }
     let act = null;
     if (!silent && this.alivePlayers().length > 1 && rng() < (careful ? 0.45 : social.botActChance(this, p))) act = social.botAction(this, p, careful);
     // et une option professionnelle dans la plupart des années
@@ -643,7 +646,7 @@ class Game {
       }
       case "sell": {
         const a = p.assets.find((x) => x.id === op.id);
-        if (!a || a.pool) return { ok: false, error: "Bien introuvable." };
+        if (!a || a.pool || a.destin) return { ok: false, error: "Bien introuvable." };
         if (a.partnerCompany) return { ok: false, error: "Une entreprise commune se liquide autrement." };
         p.cash += Math.round(a.value * 0.9);
         p.assets = p.assets.filter((x) => x !== a);
@@ -656,6 +659,9 @@ class Game {
         p.cash -= amt; p.debt -= amt;
         return { ok: true };
       }
+      case "stake": return DES.stake(this, p, op.target, op.amount);
+      case "unstake": return DES.sell(this, p, op.id);
+      case "buyback": return DES.buyback(this, p, op.seat, op.id);
       case "lifestyle": {
         if (!R.LIFESTYLES[op.value]) return { ok: false };
         p.lifestyle = op.value; return { ok: true };
@@ -721,7 +727,7 @@ class Game {
         if (!e) continue;
         if (e.need && !C.check(p, e.need, this)) continue;
         if (p.prison && !(e.need && e.need.prison) && !e.anywhere) continue;
-        return { e, saved: q.slots };
+        return { e, saved: q.slots, because: q.because || null };
       }
     }
     // 2. jalons obligatoires
@@ -819,7 +825,7 @@ class Game {
     const dl = this.timerMs(1);
     p.scene = {
       id: e.id, ev: e, x, state: "choose", ic: e.ic || "🎲", tags: e.tags || [], title: e.title ? C.render(e.title, p, x) : null,
-      text: C.render(typeof e.t === "function" ? e.t(p, x, this) : e.t, p, x), choices,
+      text: C.render(typeof e.t === "function" ? e.t(p, x, this) : e.t, p, x), choices, because: picked.because || null,
       deadline: dl ? this.now() + dl : 0, result: null, depth: prevCtx ? (p.sceneDepth || 0) + 1 : 0,
     };
     p.sceneDepth = p.scene.depth;
@@ -874,7 +880,7 @@ class Game {
     let total = 0; wts.forEach((w) => { total += w; });
     let r = rng() * (total || 1); let out = outs[outs.length - 1];
     for (let i = 0; i < outs.length; i++) { r -= wts[i]; if (r <= 0) { out = outs[i]; break; } }
-    x.next = null;
+    x.next = null; x.choiceLabel = ch.l;
     FX.applyFx(this, p, out.fx, x);
     const text = C.render(out.t, p, x);
     // ange gardien
@@ -1286,7 +1292,7 @@ class Game {
     let assetDelta = 0;
     if (this.market && p.assets.some((a) => MARKET_BETA[a.kind] && !a.partnerCompany)) rep.lines.push(this.bigCrash ? "💥 GRAND KRACH mondial. Presque tout s'effondre, même les biens les plus solides." : this.market < 0 ? "📉 Krach sur les marchés cette année. Les placements en bourse prennent cher." : "📈 Belle année sur les marchés, les placements en bourse en profitent.");
     p.assets.forEach((a) => {
-      if (a.partnerCompany) return;
+      if (a.partnerCompany || a.destin) return;
       const K = R.ASSET_KINDS[a.kind];
       // qui a appris à lire les marchés subit un peu moins les secousses et gagne un peu mieux sa vie
       const vv = p.flags.analyste && (K.risk || 0) >= 2 && (K.risk || 0) <= 4 ? K.v * 0.8 : K.v; const gg = p.flags.analyste && (K.risk || 0) >= 2 && (K.risk || 0) <= 4 ? K.g + 0.006 : K.g;
@@ -1328,7 +1334,9 @@ class Game {
       if (a.upkeep) { p.cash -= a.upkeep; rep.expenses += a.upkeep; }
       if (a.kind === "immo" && a.rent) { p.cash += a.rent; rep.income += a.rent; }
     });
-    p.assets = p.assets.filter((a) => a.value > 0 || a.income || a.partnerCompany);
+    // parts de destin, elles suivent la vie des gens plutôt que les marchés
+    { const v0 = p.assets.filter((a) => a.destin).reduce((t, a) => t + a.value, 0); DES.yearly(this, p, rep); assetDelta += p.assets.filter((a) => a.destin).reduce((t, a) => t + a.value, 0) - v0; }
+    p.assets = p.assets.filter((a) => a.value > 0 || a.income || a.partnerCompany || (a.destin && !a.destin.end));
     rep.assetDelta = assetDelta;
     // dépenses de vie
     let cost = 0;
@@ -1455,7 +1463,7 @@ class Game {
         const pr = R.baseMortality(n.age) * 0.9;
         if (rng() < pr) {
           n.alive = false; n.deadAge = n.age;
-          if (n.kind === "mere" || n.kind === "pere" || n.kind === "spouse" || n.kind === "grandparent") p.queue.push({ id: "deuil_proche", at: p.age + 1, slots: { proche: n.id } });
+          if (n.kind === "mere" || n.kind === "pere" || n.kind === "spouse" || n.kind === "grandparent") p.queue.push({ id: "deuil_proche", at: p.age + 1, slots: { proche: n.id }, because: n.out ? { t: "de sortir " + n.name + " de ta vie", age: n.outAge || p.age } : null });
           if (n.kind === "spouse" && p.partner && p.partner.npc === n.id) { p.partner = null; p.stats.bonheur = C.clamp(p.stats.bonheur - 12, 0, 100); }
         }
       }
@@ -1490,6 +1498,7 @@ class Game {
     this.news(p, "☠️ " + p.name + " est mort" + (p.gender === "f" ? "e" : "") + " à " + p.age + " ans, " + cause + ".", "death");
     p.journal.push({ age: p.age, text: "Tu es mort" + (p.gender === "f" ? "e" : "") + " à " + p.age + " ans, " + cause + ".", ic: "⚰️", tag: "mort" });
     social.onDeath(this, p, net);
+    DES.onDeath(this, p, net);
     return { cause, age: p.age, net };
   }
 

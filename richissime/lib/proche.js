@@ -2,10 +2,11 @@
 // Interactions avec les proches (personnages secondaires) : conjoint, ex, amis, rivaux, famille.
 const C = require("./core");
 
-const FAMILY = ["sibling", "child"];
+const FAMILY = ["sibling", "child", "mere", "pere"];
 const clamp = C.clamp;
 
 function group(n) {
+  if (n.out) return null;
   if (n.kind === "partner" || n.kind === "spouse") return "couple";
   if (n.kind === "ex") return "ex";
   if (n.kind === "friend" || n.kind === "bestfriend") return "ami";
@@ -30,6 +31,70 @@ function couple(g, p, n, base) {
   return n.name + " préfère que vous restiez comme avant. L'ambiance est un peu gênée.";
 }
 
+// programme une suite des années plus tard, avec le rappel « parce que tu as choisi de ... »
+function later(g, p, id, a, b, n, because, extra) {
+  p.queue.push({ id, at: p.age + a + Math.floor(g.rng() * (b - a + 1)), slots: Object.assign({ proche: n.id }, extra || {}), because: { t: because, age: p.age } });
+}
+const L = (n, m, f) => (n.gender === "f" ? f : m);
+// sortir quelqu'un de sa vie. Il ne fait plus partie des proches, jusqu'au jour où il revient peut-être
+function pushOut(g, p, n) {
+  if (!n || n.out) return;
+  if (p.partner && p.partner.npc === n.id) { if (n.kind === "spouse") p.mem.divorces = (p.mem.divorces || 0) + 1; p.partner = null; }
+  if (n.kind === "partner" || n.kind === "spouse") n.kind = "ex";
+  n.out = true; n.outAge = p.age; n.liaison = false; n.close = Math.min(n.close, 3);
+  require("./destin").onOut(g, p, n);
+}
+// rompre ou partir, avec le partage quand on était marié
+function breakUp(g, p, n) {
+  const wed = n.kind === "spouse";
+  let cost = 0;
+  if (wed && p.cash > 0) { cost = Math.round(p.cash * 0.3); p.cash -= cost; }
+  pushOut(g, p, n);
+  return cost;
+}
+function outAct(d, cond, extra) {
+  return { id: "bannir", l: "Sortir de ta vie", d, cost: 0, cond,
+    run(g, p, n) {
+      const was = n.close; const fam = FAMILY.includes(n.kind);
+      pushOut(g, p, n);
+      if (was >= 60) { st(p, "bonheur", -8); } else { st(p, "bonheur", 5); }
+      if (fam) st(p, "repute", -2);
+      p.journal.push({ age: p.age, text: "Tu as sorti " + n.name + " de ta vie.", ic: "🚪", tag: "amour" });
+      later(g, p, "proche_retour", 4, 11, n, "de sortir " + n.name + " de ta vie");
+      if (extra) extra(g, p, n);
+      return was >= 60 ? "Tu as sorti " + n.name + " de ta vie. Ça fait un vide immense, mais ta décision est prise." : "Tu as sorti " + n.name + " de ta vie. Tu respires mieux.";
+    } };
+}
+// conquête amoureuse avec un grand geste, plus de chances mais plus de casse si ça rate
+function grandGeste(base) {
+  return { id: "geste", l: "Tout tenter pour l'amour", d: "Un grand geste romantique, des fleurs, un voyage surprise, une déclaration devant tout le monde. Coût 1 500 €. Bien plus de chances qu'un simple aveu, mais un refus peut tout briser.", cost: 1500,
+    cond: (g, p, n) => !p.partner && p.age >= 18 && n.age >= 18,
+    run(g, p, n) {
+      if (g.rng() < chance(p, n, base, 300)) {
+        n.kind = "partner"; p.partner = { npc: n.id, status: "couple", since: p.age }; n.close = Math.max(n.close, 72); st(p, "bonheur", 12); st(p, "repute", 2);
+        log(p, "Ton grand geste a fait chavirer " + n.name + ". Vous voilà en couple.", "💘");
+        later(g, p, "proche_conquete_suite", 3, 6, n, "de tout tenter pour conquérir " + n.name);
+        return null;
+      }
+      st(p, "bonheur", -7);
+      if (g.rng() < 0.4) { pushOut(g, p, n); return n.name + " a très mal vécu ton grand geste. " + L(n, "Il", "Elle") + " ne veut plus jamais te voir."; }
+      bump(n, -20); return n.name + " t'a dit non, devant tout le monde. Votre lien en prend un coup.";
+    } };
+}
+// une liaison quand on est déjà en couple
+const LIAISON = { id: "liaison", l: "Entamer une liaison secrète", d: "Tu es en couple, mais " + "cette personne t'attire. Coût 300 €. Si ça se sait, ton couple risque d'exploser.", cost: 300,
+  cond: (g, p, n) => p.partner && p.partner.npc && p.partner.npc !== n.id && p.age >= 18 && n.age >= 18 && !n.liaison,
+  run(g, p, n) {
+    if (g.rng() < chance(p, n, 0.35, 400)) {
+      n.liaison = true; bump(n, 12); st(p, "bonheur", 5); st(p, "honnete", -4);
+      later(g, p, "proche_liaison", 1, 2, n, "d'entamer une liaison secrète avec " + n.name);
+      return "Toi et " + n.name + ", c'est devenu une histoire secrète. Pour l'instant, personne ne sait rien.";
+    }
+    bump(n, -10); st(p, "bonheur", -2);
+    if (g.rng() < 0.3) { const pn = p.npcs.find((x) => x.id === p.partner.npc); if (pn) { pn.close = clamp(pn.close - 15, 0, 100); return n.name + " t'a repoussé" + (p.gender === "f" ? "e" : "") + ", et ta moitié en a eu vent. L'ambiance à la maison est glaciale."; } }
+    return n.name + " t'a repoussé" + (p.gender === "f" ? "e" : "") + " gentiment. Personne n'en saura rien.";
+  } };
+
 const ACTS = {
   couple: [
     { id: "soiree", l: "Soirée romantique", d: "Un dîner à deux. Coût 80 €. Rapproche et fait du bien au moral.", cost: 80,
@@ -40,6 +105,14 @@ const ACTS = {
       run(g, p, n) { bump(n, 9); st(p, "bonheur", 2); return n.name + " a été très touché" + (n.gender === "f" ? "e" : "") + " par ton cadeau."; } },
     { id: "parler", l: "Avoir une vraie discussion", d: "Mettre les choses à plat. Gratuit, mais cela peut mal tourner si le lien est faible.", cost: 0,
       run(g, p, n) { if (g.rng() < chance(p, n, 0.6)) { bump(n, 7); st(p, "bonheur", 3); return "Votre discussion avec " + n.name + " a fait du bien."; } bump(n, -6); st(p, "bonheur", -3); return "La discussion avec " + n.name + " a dégénéré en dispute."; } },
+    { id: "rompre", l: "Rompre du jour au lendemain", d: "Partir sans se retourner. Si vous êtes mariés, le divorce te coûte 30 % de ton argent disponible. Ça peut revenir te hanter.", cost: 0,
+      run(g, p, n) {
+        const was = n.close; const cost = breakUp(g, p, n);
+        st(p, "bonheur", was >= 55 ? -10 : 6);
+        p.journal.push({ age: p.age, text: "Tu as quitté " + n.name + " du jour au lendemain.", ic: "💔", tag: "amour" });
+        later(g, p, "proche_retour", 3, 9, n, "de quitter " + n.name + " du jour au lendemain");
+        return "Tu as quitté " + n.name + " du jour au lendemain" + (cost ? ". Le divorce t'a coûté " + C.fmt(cost) : "") + ".";
+      } },
   ],
   ex: [
     { id: "reconquerir", l: "Tenter de reconquérir", d: "Retenter sa chance. Les chances dépendent du lien restant, de ton charme et de ta réputation. Impossible si tu es déjà en couple.", cost: 100,
@@ -117,6 +190,54 @@ const ACTS = {
   ],
 };
 
+// ---------- choix forts, ajoutés à chaque cercle ----------
+ACTS.famille.push(outAct("Couper définitivement les ponts. Plus de repas de famille, plus d'obligations. Ça soulage ou ça déchire selon le lien, et la famille finit toujours par en reparler, parfois des années plus tard.", (g, p, n) => n.kind !== "child" || n.age >= 18));
+ACTS.ami.push(grandGeste(0.3), LIAISON, outAct("Mettre fin à cette amitié pour de bon. Tu ne lui dois plus rien, mais les vieux amis savent où te trouver."));
+ACTS.crush.push(grandGeste(0.45), LIAISON);
+ACTS.ex.push(
+  { id: "toutquitter", l: "Tout quitter pour reconquérir ton ex", d: "Quitter ta moitié actuelle pour retenter ta chance avec ton ex. Si ça rate, tu te retrouves seul.", cost: 0,
+    cond: (g, p, n) => p.partner && p.partner.npc && p.partner.npc !== n.id && n.close >= 25,
+    run(g, p, n) {
+      const cur = p.npcs.find((x) => x.id === p.partner.npc);
+      const curName = cur ? cur.name : "ta moitié";
+      const cost = cur ? breakUp(g, p, cur) : 0;
+      if (cur) later(g, p, "proche_retour", 4, 10, cur, "de quitter " + cur.name + " pour " + n.name);
+      if (g.rng() < chance(p, n, 0.32, 400)) {
+        n.kind = "partner"; p.partner = { npc: n.id, status: "couple", since: p.age }; n.close = Math.max(n.close, 70); n.out = false; st(p, "bonheur", 9);
+        log(p, "Tu as tout quitté pour " + n.name + ", et ça a marché. Vous êtes de nouveau ensemble.", "💞");
+        return cost ? "Le divorce d'avec " + curName + " t'a coûté " + C.fmt(cost) + "." : null;
+      }
+      st(p, "bonheur", -12); bump(n, -10);
+      return "Tu as quitté " + curName + " pour " + n.name + ", qui t'a refusé" + (p.gender === "f" ? "e" : "") + ". Te voilà seul" + (p.gender === "f" ? "e" : "") + (cost ? ", et le divorce t'a coûté " + C.fmt(cost) : "") + ".";
+    } },
+  LIAISON,
+  outAct("Le rayer de ta vie, sans retour. Plus de messages, plus de nouvelles."));
+ACTS.rival.push(
+  { id: "ecraser", l: "L'écraser pour de bon", d: "Une campagne méthodique pour le faire tomber, contacts, dossiers, rumeurs. Coût 3 000 €. S'il s'en relève un jour, il s'en souviendra.", cost: 3000,
+    run(g, p, n) {
+      const pr = clamp(0.35 + (p.stats.intel - 50) / 250 + (p.stats.repute - 50) / 300, 0.12, 0.8);
+      if (g.rng() < pr) {
+        pushOut(g, p, n); st(p, "repute", 4); st(p, "bonheur", 4); st(p, "bonte", -4);
+        later(g, p, "proche_revanche", 5, 12, n, "d'écraser " + n.name + " pour de bon");
+        return n.name + " est tombé" + L(n, "", "e") + ". Ruiné" + L(n, "", "e") + ", humilié" + L(n, "", "e") + ", " + L(n, "il", "elle") + " disparaît de ta vie.";
+      }
+      bump(n, -15); st(p, "repute", -8); return "Ta campagne contre " + n.name + " a été éventée. C'est toi qui passes pour le méchant de l'histoire.";
+    } },
+  { id: "passion", l: "Transformer la rivalité en passion", d: "Entre vous, il y a toujours eu de l'électricité. Possible seulement si tu es seul. Si ça rate, la rivalité redouble.", cost: 0,
+    cond: (g, p, n) => !p.partner && p.age >= 18 && n.age >= 18,
+    run(g, p, n) {
+      if (g.rng() < chance(p, n, 0.16, 300) + 0.06) { n.kind = "partner"; p.partner = { npc: n.id, status: "couple", since: p.age }; n.close = Math.max(n.close, 65); st(p, "bonheur", 10); log(p, "Ta rivalité avec " + n.name + " s'est changée en passion. Vous voilà en couple.", "🔥"); later(g, p, "proche_conquete_suite", 3, 6, n, "de transformer ta rivalité avec " + n.name + " en passion"); return null; }
+      bump(n, -8); st(p, "bonheur", -3); return n.name + " a éclaté de rire. La rivalité repart de plus belle.";
+    } },
+  outAct("L'ignorer définitivement. Tu ne joues plus à son jeu."));
+ACTS.star.push({ id: "seduire", l: "Tenter de la séduire", d: "Une star, en couple avec toi ? Il faut déjà un bon contact, un charme certain et un peu de folie. Possible seulement si tu es seul.", cost: 500,
+  cond: (g, p, n) => n.close >= 40 && !p.partner && p.age >= 18 && n.age >= 18,
+  run(g, p, n) {
+    const pr = clamp(0.06 + (p.stats.charme - 50) / 250 + (p.stats.repute - 50) / 350 + (n.close - 40) / 300, 0.03, 0.4);
+    if (g.rng() < pr) { n.kind = "partner"; p.partner = { npc: n.id, status: "couple", since: p.age }; n.close = Math.max(n.close, 70); st(p, "bonheur", 14); st(p, "repute", 12); g.news(p, "📸 " + p.name + " en couple avec la star " + n.name + ". Les photos font la une.", "love"); log(p, "Toi et la star " + n.name + ", c'est officiel.", "📸"); later(g, p, "proche_conquete_suite", 2, 5, n, "de séduire la star " + n.name); return null; }
+    bump(n, -12); st(p, "bonheur", -4); return n.name + " a gentiment décliné. Tu restes une connaissance parmi d'autres.";
+  } });
+
 function actsFor(g, p, n) {
   const gr = group(n);
   if (!gr) return [];
@@ -179,6 +300,9 @@ function botPick(g, p, peaceful) {
     if (peaceful && (a.id === "coup_bas" || a.id === "vengeance")) w = 0;
     else if (a.id === "coup_bas" || a.id === "vengeance") w = style === "sage" ? 0 : style === "enfer" ? 5 : 2;
     if (a.id === "paix" || a.id === "excuses") w = style === "enfer" ? 0.5 : 2;
+    if (a.id === "bannir" || a.id === "rompre" || a.id === "toutquitter") w = style === "enfer" ? 0.3 : style === "sage" ? 0.02 : 0.08;
+    if (a.id === "liaison" || a.id === "ecraser") w = peaceful || style === "sage" ? 0 : style === "enfer" ? 0.8 : 0.2;
+    if (a.id === "geste" || a.id === "passion" || a.id === "seduire") w = 1;
     if (a.cost > p.cash * 0.3) w = 0;
     if (w) pool.push({ sel: { npc: o.npc, act: a.id }, w });
   }));
@@ -186,4 +310,4 @@ function botPick(g, p, peaceful) {
   for (const x of pool) { r -= x.w; if (r <= 0) return x.sel; }
   return pool.length ? pool[pool.length - 1].sel : null;
 }
-module.exports = { offer, validate, run, botPick, group, sync };
+module.exports = { offer, validate, run, botPick, group, sync, pushOut };
