@@ -1,57 +1,75 @@
 /* DEADLIGHT — interface de jeu */
-:root { --dl-a: #18e6ff; --dl-b: #ff2ea8; --hud: rgba(6, 8, 22, 0.72); }
+:root { --dl-a: #18e6ff; --dl-b: #ff2ea8; --hud: rgba(7, 10, 26, 0.74); --hud2: rgba(10, 16, 40, 0.5); --line: rgba(24, 230, 255, 0.38); }
 #screen-game { position: fixed; inset: 0; background: #03050f; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 #dl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .dl-hud { position: absolute; inset: 0; pointer-events: none; font-family: "Fredoka", system-ui, sans-serif; color: #fff; }
-.dl-top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
-.dl-pill { background: var(--hud); border: 1px solid rgba(24, 230, 255, 0.35); border-radius: 999px; padding: 5px 16px; font-weight: 600; box-shadow: 0 0 14px rgba(24, 230, 255, 0.18); backdrop-filter: blur(4px); }
-.dl-pill b { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; letter-spacing: 0.03em; color: var(--dl-a); }
-.dl-board { position: absolute; top: 10px; left: 10px; width: 210px; display: flex; flex-direction: column; gap: 4px; }
-.dl-row { background: var(--hud); border-left: 4px solid #fff; border-radius: 8px; padding: 4px 10px; display: flex; gap: 8px; align-items: center; font-size: 0.92rem; transition: opacity 0.3s; }
-.dl-row.dead { opacity: 0.45; text-decoration: line-through; }
-.dl-row.me { outline: 2px solid #ffe53d; }
-.dl-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dl-row .sc { font-family: "Lilita One", sans-serif; }
-.dl-feed { position: absolute; top: 56px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 48vw; }
-.dl-feed div { background: var(--hud); border-radius: 8px; padding: 4px 10px; font-size: 0.92rem; animation: dl-in 0.25s ease-out, dl-out 0.5s 4.5s forwards; border-right: 3px solid var(--dl-b); }
+.dl-cut { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.dl-top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; }
+.dl-pill { background: var(--hud); border: 1px solid var(--line); border-radius: 999px; padding: 6px 18px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.82rem; box-shadow: 0 0 18px rgba(24, 230, 255, 0.16); backdrop-filter: blur(5px); white-space: nowrap; }
+.dl-pill.sm { padding: 6px 14px; border-color: rgba(255, 255, 255, 0.18); box-shadow: none; opacity: 0.92; }
+.dl-pill b { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; letter-spacing: 0.03em; color: var(--dl-a); font-size: 1.05em; }
+.dl-board { position: absolute; top: 12px; left: 12px; width: 220px; display: flex; flex-direction: column; gap: 3px; }
+.dl-row { background: linear-gradient(90deg, var(--hud), rgba(7, 10, 26, 0.42)); border-left: 4px solid #fff; padding: 4px 12px 4px 10px; display: flex; gap: 8px; align-items: center; font-size: 0.9rem; font-weight: 500; transition: opacity 0.3s; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.dl-row.dead { opacity: 0.42; text-decoration: line-through; }
+.dl-row.me { background: linear-gradient(90deg, rgba(40, 52, 110, 0.85), rgba(14, 20, 52, 0.5)); box-shadow: inset 0 0 0 1px rgba(255, 229, 61, 0.55); }
+.dl-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.02em; }
+.dl-row .sc { font-family: "Lilita One", sans-serif; font-size: 1.05rem; color: var(--dl-a); }
+.dl-feed { position: absolute; top: 58px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 44vw; }
+.dl-feed div { background: var(--hud); padding: 4px 12px; font-size: 0.86rem; animation: dl-in 0.25s ease-out, dl-out 0.5s 4.5s forwards; border-right: 3px solid var(--dl-b); clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%); }
 @keyframes dl-in { from { transform: translateX(30px); opacity: 0; } }
 @keyframes dl-out { to { opacity: 0; } }
-.dl-gauges { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 12px; align-items: flex-end; }
-.dl-g { width: 120px; background: var(--hud); border-radius: 10px; padding: 5px 10px 7px; text-align: center; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.14); }
-.dl-g i { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; position: relative; }
-.dl-g i s { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--dl-a); border-radius: 3px; }
+.dl-mini { position: absolute; left: 12px; bottom: 12px; line-height: 0; border: 1px solid var(--line); box-shadow: 0 0 22px rgba(24, 230, 255, 0.15); border-radius: 4px; overflow: hidden; }
+.dl-speed { position: absolute; right: 84px; bottom: 14px; text-align: right; font-family: "Lilita One", sans-serif; line-height: 1; text-shadow: 0 0 18px rgba(24, 230, 255, 0.75), 0 2px 0 #000; }
+.dl-speed b { font-weight: 400; font-size: clamp(2.6rem, 6vw, 4.2rem); font-style: italic; letter-spacing: 0.02em; }
+.dl-speed span { margin-left: 8px; font-family: "Fredoka", sans-serif; font-size: 0.85rem; letter-spacing: 0.14em; opacity: 0.8; text-transform: uppercase; }
+.dl-speed i { display: block; height: 4px; margin-top: 6px; background: rgba(255, 255, 255, 0.14); transform: skewX(-24deg); overflow: hidden; }
+.dl-speed i s { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--dl-a), var(--dl-b)); box-shadow: 0 0 12px var(--dl-a); }
+.dl-gauges { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 12px; align-items: flex-end; }
+.dl-g { width: 128px; background: var(--hud); padding: 6px 12px 8px; text-align: center; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.12em; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 4px; position: relative; opacity: 0.85; transition: opacity 0.2s; }
+.dl-g em { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: #0b1230; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 4px; padding: 0 7px; font-style: normal; font-size: 0.65rem; letter-spacing: 0.06em; opacity: 0.85; }
+.dl-g i { display: block; height: 5px; margin-top: 5px; background: rgba(255, 255, 255, 0.12); position: relative; overflow: hidden; }
+.dl-g i s { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--dl-a); }
 .dl-g.boost i s { background: var(--dl-b); }
-.dl-g.ready { border-color: rgba(24, 230, 255, 0.7); box-shadow: 0 0 12px rgba(24, 230, 255, 0.3); }
-.dl-g.boost.ready { border-color: rgba(255, 46, 168, 0.7); box-shadow: 0 0 12px rgba(255, 46, 168, 0.35); }
-.dl-banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-family: "Lilita One", sans-serif; font-size: clamp(2.4rem, 9vw, 5.2rem); text-shadow: 0 0 22px var(--dl-a), 0 0 4px #000; letter-spacing: 0.04em; opacity: 0; }
-.dl-banner small { display: block; font-family: "Fredoka", sans-serif; font-size: clamp(1rem, 2.6vw, 1.5rem); letter-spacing: 0.02em; text-shadow: 0 0 8px #000; margin-top: 6px; }
-.dl-banner.show { animation: dl-pop 0.9s ease-out forwards; }
+.dl-g.ready { opacity: 1; border-color: rgba(24, 230, 255, 0.8); box-shadow: 0 0 16px rgba(24, 230, 255, 0.35); }
+.dl-g.boost.ready { border-color: rgba(255, 46, 168, 0.8); box-shadow: 0 0 16px rgba(255, 46, 168, 0.4); }
+.dl-banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-family: "Lilita One", sans-serif; font-size: clamp(2.6rem, 9vw, 5.6rem); text-shadow: 0 0 26px var(--dl-a), 0 0 4px #000; letter-spacing: 0.06em; text-transform: uppercase; font-style: italic; opacity: 0; }
+.dl-banner small { display: block; font-family: "Fredoka", sans-serif; font-style: normal; font-size: clamp(1rem, 2.6vw, 1.45rem); letter-spacing: 0.1em; text-shadow: 0 0 8px #000; margin-top: 8px; opacity: 0.9; }
+.dl-banner.show { animation: dl-pop 0.95s ease-out forwards; }
 .dl-banner.hold { opacity: 1; }
-@keyframes dl-pop { 0% { transform: scale(0.6); opacity: 0; } 20% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
-.dl-warn { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-weight: 700; font-size: 1.3rem; color: #ff5c5c; text-shadow: 0 0 12px #f00; opacity: 0; transition: opacity 0.15s; }
-.dl-btns { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; pointer-events: auto; }
-.dl-btn { background: var(--hud); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; border-radius: 10px; padding: 6px 10px; font-size: 1rem; cursor: pointer; }
-.dl-ov { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(2, 4, 14, 0.62); pointer-events: auto; padding: 14px; overflow: auto; }
+@keyframes dl-pop { 0% { transform: scale(0.6); opacity: 0; letter-spacing: 0.4em; } 18% { transform: scale(1.06); opacity: 1; letter-spacing: 0.08em; } 100% { transform: scale(1); opacity: 0; } }
+.dl-warn { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); font-weight: 700; font-size: 1.3rem; color: #ff5c5c; text-shadow: 0 0 14px #f00; opacity: 0; transition: opacity 0.15s; letter-spacing: 0.04em; white-space: nowrap; }
+.dl-btns { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; pointer-events: auto; }
+.dl-btn { background: var(--hud); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 1rem; cursor: pointer; }
+.dl-ov { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(2, 4, 14, 0.5), rgba(2, 4, 14, 0.82)); pointer-events: auto; padding: 14px; overflow: auto; }
 .dl-ov.show { display: flex; }
-.dl-card { background: rgba(8, 12, 32, 0.94); border: 1px solid rgba(24, 230, 255, 0.45); border-radius: 18px; padding: 18px 22px; max-width: 520px; width: 100%; box-shadow: 0 0 40px rgba(24, 230, 255, 0.2); }
-.dl-card h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.7rem; color: var(--dl-a); }
+.dl-card { background: linear-gradient(160deg, rgba(12, 18, 46, 0.96), rgba(6, 9, 26, 0.96)); border: 1px solid var(--line); border-radius: 6px; padding: 20px 24px; max-width: 540px; width: 100%; box-shadow: 0 0 46px rgba(24, 230, 255, 0.18); clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
+.dl-card h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.8rem; color: var(--dl-a); letter-spacing: 0.04em; text-shadow: 0 0 16px rgba(24, 230, 255, 0.5); }
 .dl-card .sm { opacity: 0.8; font-size: 0.92rem; margin-bottom: 10px; }
 .dl-card table { width: 100%; border-collapse: collapse; }
-.dl-card td, .dl-card th { padding: 4px 6px; text-align: left; font-size: 0.95rem; }
-.dl-card th { opacity: 0.6; font-weight: 500; font-size: 0.8rem; }
+.dl-card td, .dl-card th { padding: 5px 6px; text-align: left; font-size: 0.95rem; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.dl-card th { opacity: 0.6; font-weight: 500; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; }
 .dl-card td.n { text-align: right; font-family: "Lilita One", sans-serif; }
-.dl-card .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+.dl-card .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; box-shadow: 0 0 8px currentColor; }
 .dl-btnrow { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
-.dl-b { background: linear-gradient(180deg, #18e6ff, #0a8aa8); color: #02131a; border: 0; border-radius: 12px; padding: 9px 18px; font-weight: 700; font-size: 1rem; cursor: pointer; font-family: inherit; }
-.dl-b.g { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.dl-b { background: linear-gradient(180deg, #18e6ff, #0a8aa8); color: #02131a; border: 0; border-radius: 6px; padding: 10px 20px; font-weight: 700; font-size: 1rem; cursor: pointer; font-family: inherit; letter-spacing: 0.04em; text-transform: uppercase; box-shadow: 0 0 18px rgba(24, 230, 255, 0.35); }
+.dl-b.g { background: rgba(255, 255, 255, 0.12); color: #fff; box-shadow: none; }
 .dl-set label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0; }
 .dl-touch { position: absolute; inset: 0; display: none; pointer-events: auto; }
 .touch .dl-touch { display: flex; }
-.dl-touch > div { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 90px; font-size: 3.4rem; opacity: 0.22; }
-.dl-tbtn { position: absolute; bottom: 20px; width: 84px; height: 84px; border-radius: 50%; background: rgba(24, 230, 255, 0.18); border: 2px solid rgba(24, 230, 255, 0.55); display: none; align-items: center; justify-content: center; font-weight: 700; pointer-events: auto; }
+.dl-touch > div { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 90px; font-size: 3.4rem; opacity: 0.2; }
+.dl-tbtn { position: absolute; bottom: 20px; width: 84px; height: 84px; border-radius: 50%; background: rgba(24, 230, 255, 0.18); border: 2px solid rgba(24, 230, 255, 0.55); display: none; align-items: center; justify-content: center; font-weight: 700; pointer-events: auto; font-size: 0.9rem; letter-spacing: 0.06em; }
 .touch .dl-tbtn { display: flex; }
 .dl-tbtn.j { right: 20px; } .dl-tbtn.b { right: 116px; border-color: rgba(255, 46, 168, 0.6); background: rgba(255, 46, 168, 0.16); }
-.dl-keys { position: absolute; left: 12px; bottom: 14px; font-size: 0.8rem; opacity: 0.7; background: var(--hud); padding: 4px 10px; border-radius: 8px; }
+.dl-keys { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%); font-size: 0.75rem; opacity: 0; letter-spacing: 0.04em; background: var(--hud); padding: 3px 12px; border-radius: 999px; white-space: nowrap; animation: dl-keys 14s 1s forwards; }
+@keyframes dl-keys { 0% { opacity: 0; } 6% { opacity: 0.8; } 85% { opacity: 0.8; } 100% { opacity: 0; } }
 .touch .dl-keys { display: none; }
 .dl-arenas div { margin: 4px 0; font-size: 0.9rem; } .dl-arenas b { display: block; }
-@media (max-width: 640px) { .dl-board { width: 150px; } .dl-row { font-size: 0.8rem; padding: 2px 8px; } .dl-gauges { bottom: 120px; } }
+@media (max-width: 760px) { .dl-board { width: 150px; } .dl-row { font-size: 0.78rem; padding: 2px 8px; } .dl-mini { left: auto; right: 10px; bottom: auto; top: 108px; transform: scale(0.55); transform-origin: top right; }  .dl-feed { top: 58px; max-width: 60vw; } .dl-top { top: 8px; } .dl-pill { padding: 4px 10px; font-size: 0.7rem; } }
+.touch .dl-mini { left: auto; right: 10px; bottom: auto; top: 108px; transform: scale(0.55); transform-origin: top right; }
+/* mobile, on dégage le bas de l'écran pour les pouces */
+.touch .chat-fab { bottom: auto; top: 58px; right: 10px; width: 40px; height: 40px; font-size: 1.1rem; opacity: 0.8; }
+.touch .dl-gauges { left: 12px; bottom: 12px; transform: scale(0.62); transform-origin: bottom left; }
+.touch .dl-speed { right: auto; left: 50%; transform: translateX(-50%); bottom: 14px; text-align: center; }
+.touch .dl-speed b { font-size: 2.2rem; }
+.touch .dl-speed i { display: none; }
+.touch .dl-g em { display: none; }

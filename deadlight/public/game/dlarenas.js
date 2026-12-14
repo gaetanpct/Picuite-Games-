@@ -1,64 +1,112 @@
 // ============================================================
 // DEADLIGHT — Les arènes (données partagées entre le serveur, les bots et le navigateur)
-// Une arène est un rectangle avec des surfaces. Une surface est soit un bloc (plateforme, mur, pilier,
-// pont quand le dessous est dégagé), soit une rampe qui monte dans une direction.
+// Une arène est un rectangle de 2*hx par 2*hz avec des surfaces. Une surface est soit un bloc (plateforme, mur, pilier, pont quand le dessous est dégagé),
+// soit une rampe qui monte dans une direction. Les arènes sont grandes, une moto met une dizaine de secondes à les traverser.
 // ============================================================
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports) module.exports = factory();
   else root.DLArenas = factory();
 })(typeof window !== "undefined" ? window : globalThis, function () {
-  const box = (x, z, w, d, top, bot) => ({ t: "box", x, z, w, d, top, bot: bot || 0 });
-  const ramp = (x, z, w, d, dir, top) => ({ t: "ramp", x, z, w, d, dir, top, bot: 0 });
-  const mir4 = (f) => { const out = []; [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sz]) => f(sx, sz, out)); return out; };
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const box = (x, z, w, d, top, bot, k) => ({ t: "box", x, z, w, d, top, bot: bot || 0, k: k || "" });
+  const ramp = (x, z, w, d, dir, top, k) => ({ t: "ramp", x, z, w, d, dir, top, bot: 0, k: k || "" });
+  // un pont le long de x, centré en (cx, cz), de longueur len et de largeur wid, avec une rampe à chaque bout
+  const bridgeX = (cx, cz, len, wid, top, rl, th) => [box(cx, cz, len, wid, top, top - (th || 1.3), "pont"), ramp(cx - len / 2 - rl / 2, cz, rl, wid, "+x", top, "acces"), ramp(cx + len / 2 + rl / 2, cz, rl, wid, "-x", top, "acces")];
+  const bridgeZ = (cx, cz, len, wid, top, rl, th) => [box(cx, cz, wid, len, top, top - (th || 1.3), "pont"), ramp(cx, cz - len / 2 - rl / 2, wid, rl, "+z", top, "acces"), ramp(cx, cz + len / 2 + rl / 2, wid, rl, "-z", top, "acces")];
+  const four = (f) => { const o = []; [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sz]) => { const r = f(sx, sz); if (r) [].concat(r).forEach((s) => o.push(s)); }); return o; };
+  const flat = (a) => [].concat.apply([], a);
 
   const LIST = [];
   function add(a) { LIST.push(a); }
 
-  // 1. Le port, des conteneurs, une grande plateforme centrale et deux rampes
-  add({ id: "port", name: "Le port", blurb: "Des piles de conteneurs, une grande plateforme centrale et deux rampes pour prendre de la hauteur.", hx: 80, hz: 58,
-    pal: { sky: 0x050a1e, fog: 0x07112b, floor: 0x070d1f, grid: 0x1b8cff, edge: 0x2ee6ff, accent: 0xff2e93, block: 0x101c3d, glow: 0x2ee6ff }, skyline: "port",
-    surfaces: [].concat(
-      mir4((sx, sz, o) => { o.push(box(sx * 32, sz * 20, 18, 6, 3.2)); }),
-      [box(0, 40, 26, 6, 3.2), box(0, -40, 26, 6, 3.2), box(58, 0, 6, 22, 3.2), box(-58, 0, 6, 22, 3.2),
-        box(0, 0, 24, 24, 4), ramp(19, 0, 14, 10, "-x", 4), ramp(-19, 0, 14, 10, "+x", 4)]) });
+  // ---------------------------------------------------------------------------
+  // 1. Le port. Quatre parcs à conteneurs, un quai central avec quatre rampes, deux ponts de grue, un chemin de ronde dégagé.
+  const port = [];
+  four((sx, sz) => {
+    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c += 2) port.push(box(sx * 82 + c * 17, sz * 56 + r * 17, 22, 6.5, 3.6, 0, "conteneur"));
+  });
+  port.push(box(0, 0, 50, 34, 4.6, 0, "quai"), ramp(-25 - 9, 0, 18, 16, "+x", 4.6, "acces"), ramp(25 + 9, 0, 18, 16, "-x", 4.6, "acces"), ramp(0, -17 - 11, 16, 22, "+z", 4.6, "acces"), ramp(0, 17 + 11, 16, 22, "-z", 4.6, "acces"));
+  port.push(...bridgeZ(-41, 0, 74, 11, 7.2, 30), ...bridgeZ(41, 0, 74, 11, 7.2, 30));
+  [[-114, -20], [-114, 20], [114, -20], [114, 20], [-14, -92], [14, -92], [-14, 92], [14, 92]].forEach(([x, z]) => port.push(box(x, z, 5, 5, 11, 0, "pylone")));
+  [[-60, 88], [60, -88], [-60, -88], [60, 88]].forEach(([x, z]) => port.push(box(x, z, 26, 2, 1.5, 0, "barriere")));
+  add({ id: "port", name: "Le port", blurb: "Des parcs à conteneurs, un quai central avec ses rampes et deux ponts de grue. Un chemin de ronde dégagé fait le tour.", hx: 150, hz: 108,
+    pal: { sky0: 0x02040f, sky1: 0x0c2a5c, fog: 0x07183a, floor: 0x050a18, grid: 0x1f9bff, edge: 0x2ee6ff, accent: 0xff2e93, block: 0x0b1633, win1: 0x35e8ff, win2: 0xff4fa8, glow: 0x2ee6ff, bloom: 1.0 },
+    sky: "port", surfaces: port });
 
-  // 2. Les toits, quatre plateformes reliées par des ponts, il faut passer dessus ou dessous
-  add({ id: "toits", name: "Les toits", blurb: "Quatre terrasses reliées par des ponts. On peut rouler dessus comme en dessous.", hx: 72, hz: 72,
-    pal: { sky: 0x0a0420, fog: 0x12063a, floor: 0x0b0620, grid: 0xb54bff, edge: 0xff4bd8, accent: 0x38f2ff, block: 0x1d0f45, glow: 0xff4bd8 }, skyline: "ville",
-    surfaces: [].concat(
-      mir4((sx, sz, o) => { o.push(box(sx * 35, sz * 35, 24, 24, 5)); o.push(ramp(sx * 54, sz * 35, 14, 10, sx > 0 ? "-x" : "+x", 5)); }),
-      [box(0, -35, 46, 8, 5, 4.2), box(0, 35, 46, 8, 5, 4.2), box(-35, 0, 8, 46, 5, 4.2), box(35, 0, 8, 46, 5, 4.2), box(0, 0, 10, 10, 7)]) });
+  // ---------------------------------------------------------------------------
+  // 2. Les toits. Quatre terrasses hautes reliées par quatre ponts forment une boucle en l'air, avec une place centrale et ses tremplins en dessous.
+  const toits = [];
+  four((sx, sz) => {
+    toits.push(box(sx * 62, sz * 62, 64, 64, 6.2, 0, "terrasse"));
+    toits.push(ramp(sx * 107, sz * 62, 26, 15, sx > 0 ? "-x" : "+x", 6.2, "acces"));
+    toits.push(ramp(sx * 62, sz * 107, 15, 26, sz > 0 ? "-z" : "+z", 6.2, "acces"));
+    toits.push(box(sx * 74, sz * 74, 8, 8, 9, 0, "tourelle"));
+  });
+  toits.push(box(0, -62, 60, 12, 6.2, 4.9, "pont"), box(0, 62, 60, 12, 6.2, 4.9, "pont"), box(-62, 0, 12, 60, 6.2, 4.9, "pont"), box(62, 0, 12, 60, 6.2, 4.9, "pont"));
+  toits.push(box(0, 0, 22, 22, 3.4, 0, "fontaine"), ramp(-11 - 7, 0, 14, 12, "+x", 3.4, "acces"), ramp(11 + 7, 0, 14, 12, "-x", 3.4, "acces"), ramp(0, -11 - 7, 12, 14, "+z", 3.4, "acces"), ramp(0, 11 + 7, 12, 14, "-z", 3.4, "acces"));
+  [[-22, -22], [22, -22], [-22, 22], [22, 22]].forEach(([x, z]) => toits.push(box(x, z, 5, 5, 8, 0, "clim")));
+  [[0, -112], [0, 112], [-112, 0], [112, 0]].forEach(([x, z]) => toits.push(box(x, z, 5, 5, 8, 0, "clim")));
+  add({ id: "toits", name: "Les toits", blurb: "Quatre terrasses reliées par des ponts forment une boucle en l'air. En bas, la place centrale cache ses tremplins.", hx: 132, hz: 132,
+    pal: { sky0: 0x0a0220, sky1: 0x4a0f66, fog: 0x1a0640, floor: 0x0a0418, grid: 0xc04bff, edge: 0xff4bd8, accent: 0x38f2ff, block: 0x1a0c3c, win1: 0xff6ae0, win2: 0x58f0ff, glow: 0xff4bd8, bloom: 1.05 },
+    sky: "ville", surfaces: toits });
 
-  // 3. Néon désert, très ouvert, avec des tremplins pour voler au-dessus des traînées
-  add({ id: "desert", name: "Néon désert", blurb: "Un grand espace ouvert, quelques piliers et des tremplins pour sauter par-dessus les traînées.", hx: 88, hz: 62,
-    pal: { sky: 0x1a0620, fog: 0x2a0a2c, floor: 0x1a0a22, grid: 0xff7a1a, edge: 0xffd23d, accent: 0x2effc8, block: 0x331238, glow: 0xffd23d }, skyline: "dunes",
-    surfaces: [].concat(
-      mir4((sx, sz, o) => { o.push(box(sx * 40, sz * 24, 5, 5, 8)); o.push(ramp(sx * 62, sz * 36, 12, 9, sx > 0 ? "-x" : "+x", 3)); o.push(ramp(sx * 18, sz * 44, 9, 12, sz > 0 ? "-z" : "+z", 3)); }),
-      [box(0, 0, 8, 8, 8), ramp(-14, 0, 14, 8, "+x", 3), ramp(14, 0, 14, 8, "-x", 3)]) });
+  // ---------------------------------------------------------------------------
+  // 3. Néon désert. Très ouvert, des bosses de dunes pour décoller, des monolithes, un canyon étroit et une grande mesa avec ses rampes.
+  const desert = [];
+  desert.push(box(0, 0, 54, 34, 7.5, 0, "mesa"), ramp(-27 - 20, 0, 40, 18, "+x", 7.5, "acces"), ramp(27 + 20, 0, 40, 18, "-x", 7.5, "acces"));
+  const dune = (x, z, along) => along === "x" ? [ramp(x - 12, z, 24, 30, "+x", 3.6, "dune"), ramp(x + 12, z, 24, 30, "-x", 3.6, "dune")] : [ramp(x, z - 12, 30, 24, "+z", 3.6, "dune"), ramp(x, z + 12, 30, 24, "-z", 3.6, "dune")];
+  [[-92, -62, "x"], [92, 62, "x"], [-92, 62, "z"], [92, -62, "z"], [0, -80, "x"], [0, 80, "x"]].forEach(([x, z, a]) => desert.push.apply(desert, dune(x, z, a)));
+  [[-50, -50], [50, 50], [-50, 50], [50, -50], [-130, 0], [130, 0], [-38, -96], [38, 96], [-38, 96], [38, -96], [-120, 90], [120, -90], [-120, -90], [120, 90]].forEach(([x, z]) => desert.push(box(x, z, 7, 7, 15, 0, "monolithe")));
+  // canyon étroit, deux longs murs
+  desert.push(box(-105, 8, 60, 4, 6, 0, "falaise"), box(-105, 26, 60, 4, 6, 0, "falaise"));
+  desert.push(box(105, -8, 60, 4, 6, 0, "falaise"), box(105, -26, 60, 4, 6, 0, "falaise"));
+  [[-40, 0, 2], [40, 0, 2]].forEach(([x, z]) => desert.push(box(x, z + 40, 2, 20, 1.5, 0, "barriere"), box(x, z - 40, 2, 20, 1.5, 0, "barriere")));
+  add({ id: "desert", name: "Néon désert", blurb: "Un immense espace ouvert, des dunes pour décoller, un canyon étroit et une grande mesa au centre.", hx: 176, hz: 118,
+    pal: { sky0: 0x12031c, sky1: 0xff5a1e, fog: 0x3a0f2e, floor: 0x160820, grid: 0xff8a1a, edge: 0xffd23d, accent: 0x2effc8, block: 0x2a0f2e, win1: 0xffc23d, win2: 0xff3d9a, glow: 0xffd23d, bloom: 1.1 },
+    sky: "desert", surfaces: desert });
 
-  // 4. L'usine, des couloirs et des passages étroits
-  add({ id: "usine", name: "L'usine", blurb: "De longs murs forment des couloirs, avec des passages étroits et une plateforme au centre.", hx: 76, hz: 60,
-    pal: { sky: 0x050f10, fog: 0x08181a, floor: 0x061214, grid: 0x25ff9a, edge: 0xc6ff2e, accent: 0xff6a2e, block: 0x0e2a2a, glow: 0x25ff9a }, skyline: "usine",
-    surfaces: [].concat(
-      [box(-26, -26, 4, 40, 5), box(26, 26, 4, 40, 5), box(-26, 40, 4, 12, 5), box(26, -40, 4, 12, 5), box(0, -32, 30, 4, 5), box(0, 32, 30, 4, 5),
-        box(-52, 0, 4, 30, 5), box(52, 0, 4, 30, 5), box(0, 0, 18, 18, 4.5), ramp(-14, 0, 10, 9, "+x", 4.5), ramp(14, 0, 10, 9, "-x", 4.5),
-        box(-44, -40, 12, 4, 1.8), box(44, 40, 12, 4, 1.8)]) });
+  // ---------------------------------------------------------------------------
+  // 4. L'usine. Deux murs de couloirs décalés, un réacteur central avec rampes, deux passerelles hautes et des machines.
+  const usine = [];
+  // rangée nord à z = -36, ouvertures en x = -90 et 40 ; rangée sud à z = 36, ouvertures en x = -40 et 90
+  const rowN = [[-140, -103], [-77, 27], [53, 140]], rowS = [[-140, -53], [-27, 77], [103, 140]];
+  rowN.forEach(([a, b]) => usine.push(box((a + b) / 2, -36, b - a, 4, 6.5, 0, "mur")));
+  rowS.forEach(([a, b]) => usine.push(box((a + b) / 2, 36, b - a, 4, 6.5, 0, "mur")));
+  usine.push(box(0, 0, 40, 28, 5.2, 0, "reacteur"), ramp(-20 - 11, 0, 22, 16, "+x", 5.2, "acces"), ramp(20 + 11, 0, 22, 16, "-x", 5.2, "acces"));
+  usine.push.apply(usine, bridgeZ(-74, 0, 100, 12, 10.4, 40, 1.4));
+  usine.push.apply(usine, bridgeZ(74, 0, 100, 12, 10.4, 40, 1.4));
+  [[-110, 66], [-60, 80], [30, 70], [96, 68], [-100, -70], [-30, -78], [60, -66], [118, -78], [-26, 22], [26, -22]].forEach(([x, z]) => usine.push(box(x, z, 10, 10, 5, 0, "machine")));
+  [[-120, 0, 24], [120, 0, 24]].forEach(([x, z, l]) => usine.push(box(x, z, 3, l, 1.5, 0, "convoyeur")));
+  add({ id: "usine", name: "L'usine", blurb: "Deux murs aux ouvertures décalées forcent à zigzaguer, un réacteur central lance des rampes et deux passerelles passent au-dessus.", hx: 142, hz: 102,
+    pal: { sky0: 0x020808, sky1: 0x0d3a2a, fog: 0x08241c, floor: 0x050f0d, grid: 0x25ff9a, edge: 0xc6ff2e, accent: 0xff6a2e, block: 0x0b2420, win1: 0xc6ff2e, win2: 0xff8a3a, glow: 0x25ff9a, bloom: 1.0 },
+    sky: "usine", surfaces: usine });
 
-  // 5. L'autoroute suspendue, longue arène avec une route surélevée
-  add({ id: "autoroute", name: "L'autoroute", blurb: "Une route surélevée traverse l'arène, avec des rampes aux deux bouts et des piliers dessous.", hx: 104, hz: 44,
-    pal: { sky: 0x040818, fog: 0x08102a, floor: 0x060b1c, grid: 0xff2e5a, edge: 0xffffff, accent: 0x2e9bff, block: 0x151d3a, glow: 0xff2e5a }, skyline: "ville",
-    surfaces: [].concat(
-      [box(0, 0, 120, 12, 6, 5.2), ramp(69, 0, 18, 12, "-x", 6), ramp(-69, 0, 18, 12, "+x", 6)],
-      [-45, -15, 15, 45].map((x) => box(x, 0, 4, 4, 5.2)),
-      [box(-30, 26, 8, 4, 1.8), box(30, -26, 8, 4, 1.8), box(0, 30, 10, 4, 1.8), box(0, -30, 10, 4, 1.8), box(-62, 30, 6, 6, 4), box(62, -30, 6, 6, 4)]) });
+  // ---------------------------------------------------------------------------
+  // 5. L'autoroute. Longue arène, une route haute le long de l'axe, un échangeur qui passe encore plus haut, des bretelles sur les côtés.
+  const auto = [];
+  auto.push(box(0, 0, 230, 14, 6, 4.7, "route"), ramp(-115 - 17, 0, 34, 14, "+x", 6, "acces"), ramp(115 + 17, 0, 34, 14, "-x", 6, "acces"));
+  auto.push(box(0, 0, 14, 72, 12.2, 10.9, "echangeur"), ramp(0, -36 - 21, 14, 42, "+z", 12.2, "acces"), ramp(0, 36 + 21, 14, 42, "-z", 12.2, "acces"));
+  // bretelles latérales qui rejoignent la route haute
+  [[-72, 1], [-72, -1], [72, 1], [72, -1]].forEach(([x, s]) => auto.push(ramp(x, s * 30, 14, 46, s > 0 ? "-z" : "+z", 6, "bretelle")));
+  // piliers sous la route
+  [-100, -70, -40, 40, 70, 100].forEach((x) => auto.push(box(x, 0, 5, 5, 4.7, 0, "pilier")));
+  // glissières et obstacles au sol
+  [[-130, 46, 30], [130, -46, 30], [-130, -46, 30], [130, 46, 30], [-40, 52, 22], [40, -52, 22], [-40, -52, 22], [40, 52, 22]].forEach(([x, z, l]) => auto.push(box(x, z, l, 2, 1.5, 0, "glissiere")));
+  [[-165, 0], [165, 0], [-96, 60], [96, -60], [-96, -60], [96, 60]].forEach(([x, z]) => auto.push(box(x, z, 7, 7, 9, 0, "panneau")));
+  add({ id: "autoroute", name: "L'autoroute", blurb: "Une route haute traverse l'arène, un échangeur passe encore au-dessus et des bretelles permettent de la rejoindre.", hx: 192, hz: 80,
+    pal: { sky0: 0x02040e, sky1: 0x3a0a22, fog: 0x14081e, floor: 0x070812, grid: 0xff2e5a, edge: 0xff5a78, accent: 0x2e9bff, block: 0x151228, win1: 0xff5a7a, win2: 0x7ab8ff, glow: 0xff2e5a, bloom: 1.0 },
+    sky: "ville", surfaces: auto });
 
-  // 6. Le parc futuriste, un cercle de piliers, une plateforme centrale et des tremplins en diagonale
-  add({ id: "parc", name: "Le parc", blurb: "Un cercle de piliers, un dôme central et des tremplins en diagonale. Facile à comprendre, difficile à dominer.", hx: 70, hz: 70,
-    pal: { sky: 0x03121c, fog: 0x061c2c, floor: 0x04141f, grid: 0x2effe0, edge: 0x7aff2e, accent: 0xff2ea8, block: 0x0b2e3d, glow: 0x2effe0 }, skyline: "parc",
-    surfaces: [].concat(
-      [0, 1, 2, 3, 4, 5].map((i) => { const a = i / 6 * Math.PI * 2 + 0.3; return box(Math.round(Math.cos(a) * 30), Math.round(Math.sin(a) * 30), 5, 5, 7); }),
-      [box(0, 0, 20, 20, 3), ramp(0, 15, 10, 10, "-z", 3), ramp(0, -15, 10, 10, "+z", 3), ramp(15, 0, 10, 10, "-x", 3), ramp(-15, 0, 10, 10, "+x", 3)],
-      mir4((sx, sz, o) => { o.push(ramp(sx * 48, sz * 48, 12, 8, sx > 0 ? "-x" : "+x", 3.2)); o.push(box(sx * 50, sz * 20, 14, 2, 1.6)); })) });
+  // ---------------------------------------------------------------------------
+  // 6. Le parc. Un plateau central, un cercle de monolithes, des tremplins en diagonale, des haies à sauter et une passerelle haute.
+  const parc = [];
+  parc.push(box(0, 0, 46, 46, 4.2, 0, "plateau"), ramp(-23 - 11, 0, 22, 16, "+x", 4.2, "acces"), ramp(23 + 11, 0, 22, 16, "-x", 4.2, "acces"), ramp(0, -23 - 11, 16, 22, "+z", 4.2, "acces"), ramp(0, 23 + 11, 16, 22, "-z", 4.2, "acces"));
+  parc.push.apply(parc, bridgeX(0, 0, 100, 10, 9.4, 44));
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + 0.26; const x = r1(Math.cos(a) * 70), z = r1(Math.sin(a) * 70); if (Math.abs(z) < 9 && Math.abs(x) < 130) continue; parc.push(box(x, z, 6, 6, 11, 0, "monolithe")); }
+  four((sx, sz) => { parc.push(ramp(sx * 104, sz * 74, 26, 16, sx > 0 ? "-x" : "+x", 5.4, "tremplin")); parc.push(box(sx * 62, sz * 100, 30, 2, 1.5, 0, "haie")); parc.push(box(sx * 116, sz * 34, 2, 28, 1.5, 0, "haie")); parc.push(box(sx * 28, sz * 76, 8, 8, 6, 0, "kiosque")); });
+  add({ id: "parc", name: "Le parc", blurb: "Un plateau central, un cercle de monolithes, des tremplins en diagonale et une passerelle haute au-dessus de tout.", hx: 148, hz: 118,
+    pal: { sky0: 0x020f18, sky1: 0x0a4a4a, fog: 0x07262c, floor: 0x04141b, grid: 0x2effe0, edge: 0x7aff2e, accent: 0xff2ea8, block: 0x0a2830, win1: 0x7aff2e, win2: 0xff5ac8, glow: 0x2effe0, bloom: 1.0 },
+    sky: "parc", surfaces: parc });
 
   const IDS = LIST.map((a) => a.id);
   const byId = (id) => LIST.find((a) => a.id === id) || LIST[0];
@@ -71,12 +119,12 @@
     else if (s.dir === "+z") k = (lz + s.d / 2) / s.d; else k = (s.d / 2 - lz) / s.d;
     return s.top * Math.max(0, Math.min(1, k));
   }
-  // positions de départ, sur une ellipse, tournées vers le centre. Un balayage évite les surfaces.
+  // positions de départ, sur une ellipse, tournées en tourbillon vers le centre. Un balayage évite les surfaces.
   function spawns(ar, n) {
-    const out = []; const free = (x, z) => ar.surfaces.every((s) => Math.abs(x - s.x) > s.w / 2 + 4 || Math.abs(z - s.z) > s.d / 2 + 4);
+    const out = []; const free = (x, z) => ar.surfaces.every((s) => Math.abs(x - s.x) > s.w / 2 + 6 || Math.abs(z - s.z) > s.d / 2 + 6);
     for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2 + Math.PI / n; let k = 0.9, x, z;
-      for (; k > 0.5; k -= 0.02) { x = Math.cos(a) * ar.hx * k; z = Math.sin(a) * ar.hz * k; if (free(x, z)) break; }
+      const a = i / n * Math.PI * 2 + Math.PI / n; let k = 0.86, x, z;
+      for (; k > 0.4; k -= 0.01) { x = Math.cos(a) * ar.hx * k; z = Math.sin(a) * ar.hz * k; if (free(x, z)) break; }
       out.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, h: Math.atan2(-z, -x) + 0.95 });
     }
     return out;

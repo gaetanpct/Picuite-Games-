@@ -10,14 +10,14 @@
   const P = {
     R: 0.5,          // rayon de la moto
     H: 1.2,          // hauteur de la moto et du pilote
-    V0: 26,          // vitesse de croisière, jamais en dessous
-    VB: 40,          // vitesse en boost
-    W0: 2.7,         // vitesse de rotation maximale au sol, en radians par seconde
-    ACC: 9,          // rapidité avec laquelle le guidon s'engage
+    V0: 32,          // vitesse de croisière, jamais en dessous
+    VB: 50,          // vitesse en boost
+    W0: 2.45,         // vitesse de rotation maximale au sol, en radians par seconde
+    ACC: 8,          // rapidité avec laquelle le guidon s'engage
     RET: 13,         // rapidité avec laquelle il revient
     AIRK: 0.3,       // part du contrôle gardée en l'air
     G: 30,           // gravité
-    JV: 11.6,        // vitesse de saut
+    JV: 12,        // vitesse de saut
     JCD: 2.8,        // délai entre deux sauts, en secondes
     BDUR: 1.0, BCD: 9, // boost, durée et recharge
     STEP: 0.35,      // marche que la moto franchit sans sauter

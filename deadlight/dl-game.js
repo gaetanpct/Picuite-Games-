@@ -21,7 +21,7 @@ class Match {
   constructor(room, opts) {
     this.room = room; this.s = room.settings; this.rng = rngOf(opts && opts.seed ? opts.seed : Math.floor(Math.random() * 1e9));
     this.T = 0; this.phase = "idle"; this.i = -1; this.total = this.s.rounds; this.over = false;
-    this.life = Rules.LIFE[this.s.life] || 14; this.opt = { boost: !!this.s.boost };
+    this.life = Rules.LIFE[this.s.life] || 12; this.opt = { boost: !!this.s.boost };
     this.bikes = room.players.map((p, idx) => ({
       id: p.id, idx, p, name: p.name, color: p.color, isBot: p.isBot, level: p.level || "moyen",
       bike: S.newBike(0, 0, 0), alive: false, place: 0, ring: new Array(256).fill(null), lastCode: 1, lastTick: -1, late: 0, lateSent: 0, auto: false, bot: null,

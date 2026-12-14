@@ -8,20 +8,20 @@
 })(typeof window !== "undefined" ? window : globalThis, function (S, Ar) {
   const P = S.P;
   const LV = {
-    debutant: { horizon: 26, every: 10, err: 0.2, area: 0, aggr: 0, jump: 0.3, boost: 0 },
-    moyen: { horizon: 40, every: 6, err: 0.07, area: 0.5, aggr: 0.2, jump: 0.8, boost: 0 },
-    champion: { horizon: 54, every: 4, err: 0.02, area: 1, aggr: 0.6, jump: 1, boost: 0.5 },
-    prodige: { horizon: 66, every: 3, err: 0.004, area: 1.4, aggr: 1, jump: 1, boost: 1 },
+    debutant: { horizon: 32, every: 10, err: 0.2, area: 0, aggr: 0, jump: 0.3, boost: 0 },
+    moyen: { horizon: 48, every: 6, err: 0.07, area: 0.5, aggr: 0.2, jump: 0.8, boost: 0 },
+    champion: { horizon: 64, every: 4, err: 0.02, area: 1, aggr: 0.6, jump: 1, boost: 0.5 },
+    prodige: { horizon: 78, every: 3, err: 0.004, area: 1.4, aggr: 1, jump: 1, boost: 1 },
   };
   // options, une direction tenue pendant un certain nombre de pas, puis tout droit, avec ou sans saut au départ
   const OPTS = [];
-  [[0, 0], [-1, 10], [1, 10], [-1, 22], [1, 22], [-1, 40], [1, 40]].forEach(([s, n]) => { OPTS.push({ s, n, j: false }); });
-  [[0, 0], [-1, 14], [1, 14]].forEach(([s, n]) => { OPTS.push({ s, n, j: true }); });
+  [[0, 0], [-1, 12], [1, 12], [-1, 26], [1, 26], [-1, 46], [1, 46]].forEach(([s, n]) => { OPTS.push({ s, n, j: false }); });
+  [[0, 0], [-1, 16], [1, 16]].forEach(([s, n]) => { OPTS.push({ s, n, j: true }); });
 
   function make(level, rng, id) { return { id, lv: LV[level] || LV.moyen, level, rng, code: 1, nextAt: 0, opt: null }; }
 
   // carte grossière des cases bloquées, calculée une fois par pas pour tous les pilotes
-  const CS = 5;
+  const CS = 8;
   function blockMap(ar, trails, tick) {
     if (trails._bm && trails._bmT === tick) return trails._bm;
     const nx = Math.ceil(ar.hx * 2 / CS), nz = Math.ceil(ar.hz * 2 / CS); const m = new Uint8Array(nx * nz);
@@ -77,8 +77,8 @@
       let score = steps * 3;
       if (alive) {
         score += 40;
-        if (bm) score += Math.min(60, area(bm, ar, c.x, c.z, 90)) * lv.area * 0.6;
-        if (tgt && lv.aggr > 0) { const fx = tgt.x + Math.cos(tgt.h) * Math.min(40, td * 0.6), fz = tgt.z + Math.sin(tgt.h) * Math.min(40, td * 0.6); score += lv.aggr * Math.max(0, 20 - Math.hypot(c.x - fx, c.z - fz) * 0.3); }
+        if (bm) score += Math.min(60, area(bm, ar, c.x, c.z, 70) * 0.85) * lv.area * 0.6;
+        if (tgt && lv.aggr > 0) { const fx = tgt.x + Math.cos(tgt.h) * Math.min(48, td * 0.6), fz = tgt.z + Math.sin(tgt.h) * Math.min(48, td * 0.6); score += lv.aggr * Math.max(0, 20 - Math.hypot(c.x - fx, c.z - fz) * 0.3); }
         // les bords sont dangereux
         const mx = ar.hx - Math.abs(c.x), mz = ar.hz - Math.abs(c.z); if (Math.min(mx, mz) < 6) score -= 12;
         if (o.j) score -= 5;

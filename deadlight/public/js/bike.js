@@ -1,132 +1,160 @@
 // ============================================================
-// DEADLIGHT — Motos, pilotes, traînées lumineuses et effets
+// DEADLIGHT — Les motos, leurs pilotes et les murs de lumière qu'elles laissent derrière elles.
+// La moto est dessinée par le code, avec ses roues lumineuses, ses lignes néon et son pilote couché sur le réservoir.
 // ============================================================
 (function () {
-  const T = THREE; const P = DLSim.P;
-  const MAXPTS = 760;
-
-  function neonMat(c, op) { return new T.MeshBasicMaterial({ color: c, transparent: op !== undefined, opacity: op === undefined ? 1 : op }); }
-  function glowTex() {
-    const cv = document.createElement("canvas"); cv.width = cv.height = 64; const x = cv.getContext("2d"); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,0.35)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    return new T.CanvasTexture(cv);
-  }
-  const GLOW = { tex: null };
-
-  // ---------- la moto et son pilote ----------
-  function Bike(scene, hex) {
-    this.color = new T.Color(hex); this.g = new T.Group(); this.lean = 0; this.pitch = 0; this.spin = 0;
-    const body = new T.Group();
-    const dark = new T.MeshLambertMaterial({ color: 0x10131f, emissive: 0x05060c });
-    const acc = neonMat(this.color);
-    const frame = new T.Mesh(new T.BoxGeometry(1.5, 0.28, 0.46), dark); frame.position.set(-0.05, 0.62, 0); body.add(frame);
-    const tank = new T.Mesh(new T.BoxGeometry(0.8, 0.36, 0.5), new T.MeshLambertMaterial({ color: this.color, emissive: this.color.clone().multiplyScalar(0.55) })); tank.position.set(0.12, 0.86, 0); body.add(tank);
-    const nose = new T.Mesh(new T.BoxGeometry(0.55, 0.22, 0.36), dark); nose.position.set(0.82, 0.78, 0); nose.rotation.z = -0.35; body.add(nose);
-    const tail = new T.Mesh(new T.BoxGeometry(0.62, 0.2, 0.4), dark); tail.position.set(-0.85, 0.82, 0); tail.rotation.z = 0.25; body.add(tail);
-    const stripe = new T.Mesh(new T.BoxGeometry(1.7, 0.05, 0.08), acc); stripe.position.set(-0.02, 0.5, 0.25); body.add(stripe); const stripe2 = stripe.clone(); stripe2.position.z = -0.25; body.add(stripe2);
-    this.wheels = [];
-    [[0.98, 0.42], [-0.92, 0.42]].forEach(([x, y]) => {
-      const w = new T.Group(); const tire = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.26, 18), new T.MeshLambertMaterial({ color: 0x07080d })); tire.rotation.x = Math.PI / 2; w.add(tire);
-      const ring = new T.Mesh(new T.TorusGeometry(0.4, 0.045, 6, 24), acc); w.add(ring); const ring2 = ring.clone(); ring2.position.z = 0.0; w.add(ring2);
-      const spoke = new T.Mesh(new T.BoxGeometry(0.76, 0.05, 0.05), acc); w.add(spoke);
-      w.position.set(x, y, 0); body.add(w); this.wheels.push(w);
-    });
-    const fork = new T.Mesh(new T.BoxGeometry(0.08, 0.7, 0.08), dark); fork.position.set(0.9, 0.7, 0); fork.rotation.z = -0.3; body.add(fork);
-    // pilote penché en avant
-    const rider = new T.Group();
-    const torso = new T.Mesh(new T.CylinderGeometry(0.22, 0.26, 0.74, 8), new T.MeshLambertMaterial({ color: 0x1a1d2c, emissive: this.color.clone().multiplyScalar(0.18) })); torso.position.set(0, 0.0, 0); torso.rotation.z = -0.9; rider.add(torso);
-    const helmet = new T.Mesh(new T.SphereGeometry(0.24, 12, 10), new T.MeshLambertMaterial({ color: 0x0c0e18, emissive: this.color.clone().multiplyScalar(0.3) })); helmet.position.set(0.38, 0.3, 0); rider.add(helmet);
-    const visor = new T.Mesh(new T.BoxGeometry(0.12, 0.1, 0.34), acc); visor.position.set(0.55, 0.32, 0); rider.add(visor);
-    const arm = new T.Mesh(new T.BoxGeometry(0.62, 0.1, 0.1), dark); arm.position.set(0.42, 0.05, 0.22); arm.rotation.z = -0.35; rider.add(arm); const arm2 = arm.clone(); arm2.position.z = -0.22; rider.add(arm2);
-    rider.position.set(-0.15, 1.12, 0); body.add(rider);
-    // feu avant et lueur
-    if (!GLOW.tex) GLOW.tex = glowTex();
-    const light = new T.Sprite(new T.SpriteMaterial({ map: GLOW.tex, color: this.color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.9 })); light.scale.set(3.6, 3.6, 1); light.position.set(0.2, 0.7, 0); body.add(light);
-    this.glow = light; this.body = body; body.scale.setScalar(1.55); this.g.add(body);
-    // l'avant de la moto pointe vers +x local, le cap est appliqué par rotation y
-    scene.add(this.g);
-  }
-  Bike.prototype.set = function (s, dt, show) {
-    this.g.visible = show !== false;
-    this.g.position.set(s.x, s.y, s.z);
-    this.g.rotation.y = -s.h;
-    const tl = clampv(-s.w * 0.16, -0.62, 0.62) * (s.air ? 0.4 : 1);
-    this.lean += (tl - this.lean) * Math.min(1, dt * 10);
-    const tp = s.air ? clampv(-s.vy * 0.025, -0.45, 0.45) : clampv(-(s.vyg || 0) * 0.02, -0.3, 0.3);
-    this.pitch += (tp - this.pitch) * Math.min(1, dt * 8);
-    this.body.rotation.x = this.lean; this.body.rotation.z = this.pitch;
-    this.spin += s.sp * dt / 0.42; this.wheels.forEach((w) => { w.rotation.z = -this.spin; });
-    this.glow.scale.setScalar(s.bst > 0 ? 6 : 3.6);
-  };
-  Bike.prototype.dispose = function (scene) { scene.remove(this.g); this.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && o.material.map !== GLOW.tex) o.material.map.dispose(); o.material.dispose(); } }); };
+  const T = THREE; const P = DLSim.P; const G = DLGL; const U = G.U;
+  const MAXPTS = 780;
   const clampv = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-  // ---------- la traînée, un ruban vertical dont la hauteur suit les sauts ----------
+  function radialTex(soft) {
+    const cv = document.createElement("canvas"); cv.width = cv.height = 128; const x = cv.getContext("2d"); const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(soft || 0.3, "rgba(255,255,255,0.45)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const t = new T.CanvasTexture(cv); t.minFilter = T.LinearFilter; t.generateMipmaps = false; return t;
+  }
+  function beamTex() {
+    const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; const x = cv.getContext("2d");
+    const g = x.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, "rgba(255,255,255,0.9)"); g.addColorStop(0.35, "rgba(255,255,255,0.3)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g; x.beginPath(); x.moveTo(0, 54); x.lineTo(256, 0); x.lineTo(256, 128); x.lineTo(0, 74); x.closePath(); x.fill();
+    const m = x.createLinearGradient(0, 0, 0, 128); // adoucit les bords
+    x.globalCompositeOperation = "destination-in"; m.addColorStop(0, "rgba(0,0,0,0)"); m.addColorStop(0.5, "rgba(0,0,0,1)"); m.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = m; x.fillRect(0, 0, 256, 128);
+    const t = new T.CanvasTexture(cv); t.minFilter = T.LinearFilter; t.generateMipmaps = false; return t;
+  }
+  const TEX = { glow: null, beam: null };
+
+  // ---------- la moto et son pilote ----------
+  function bikeParts() {
+    const dark = [], neon = [];
+    const SUIT = 0x141a2c, METAL = 0x1b2236, TIRE = 0x06070c;
+    // carénage, un profil extrudé aux courbes douces
+    const sh = new T.Shape(); sh.moveTo(-1.1, 0.5); sh.quadraticCurveTo(-1.38, 0.86, -0.9, 1.03); sh.quadraticCurveTo(-0.2, 1.1, 0.35, 1.22); sh.quadraticCurveTo(0.95, 1.22, 1.3, 0.78); sh.quadraticCurveTo(1.46, 0.58, 1.15, 0.48); sh.lineTo(-0.3, 0.4); sh.quadraticCurveTo(-0.9, 0.38, -1.1, 0.5);
+    const fair = new T.ExtrudeGeometry(sh, { depth: 0.36, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.09, bevelSegments: 3, curveSegments: 10 }); fair.translate(0, 0, -0.18);
+    dark.push({ geo: fair, m: G.mat4(), c: METAL });
+    // sous-caisse sombre et bras oscillant
+    dark.push({ geo: new T.BoxGeometry(1.5, 0.14, 0.5), m: G.mat4(0.05, 0.36, 0), c: 0x0a0d18 });
+    [-1, 1].forEach((s) => { dark.push({ geo: new T.BoxGeometry(1.15, 0.06, 0.07), m: G.mat4(-0.6, 0.55, s * 0.27, 0, 0, 0.0), c: METAL }); const fk = new T.CylinderGeometry(0.035, 0.035, 0.95, 6); dark.push({ geo: fk, m: G.mat4(1.1, 0.88, s * 0.2, 0, 0, 0.32), c: 0x2a3350 }); });
+    // pilote couché vers l'avant
+    const torso = new T.CapsuleGeometry(0.2, 0.46, 4, 8); dark.push({ geo: torso, m: G.mat4(0.12, 1.42, 0, 0, 0, -1.12), c: SUIT });
+    const helm = new T.SphereGeometry(0.2, 14, 10); dark.push({ geo: helm, m: G.mat4(0.62, 1.55, 0, 0, 0, 0, 1.12, 0.95, 0.95), c: 0x0b0e1a });
+    [-1, 1].forEach((s) => {
+      const arm = new T.CapsuleGeometry(0.07, 0.5, 3, 6); dark.push({ geo: arm, m: G.mat4(0.62, 1.3, s * 0.27, 0, 0, -1.05), c: SUIT });
+      const leg = new T.CapsuleGeometry(0.09, 0.52, 3, 6); dark.push({ geo: leg, m: G.mat4(-0.3, 0.92, s * 0.26, 0, 0, 0.85), c: SUIT });
+      const bar = new T.CylinderGeometry(0.03, 0.03, 0.28, 6); dark.push({ geo: bar, m: G.mat4(0.86, 1.15, s * 0.3, Math.PI / 2, 0, 0), c: 0x2a3350 });
+    });
+    // lignes néon sur le carénage, le pilote et l'arrière
+    const tube = (pts, z, r) => { const cu = new T.CatmullRomCurve3(pts.map(([x, y]) => new T.Vector3(x, y, z))); return new T.TubeGeometry(cu, 28, r, 5, false); };
+    [-1, 1].forEach((s) => {
+      neon.push({ geo: tube([[-1.28, 0.74], [-0.95, 1.06], [-0.3, 1.14], [0.3, 1.27], [0.9, 1.26], [1.32, 0.86]], s * 0.285, 0.026), m: G.mat4(), c: 1 });
+      neon.push({ geo: tube([[-1.05, 0.5], [-0.2, 0.43], [0.5, 0.45], [1.2, 0.52]], s * 0.285, 0.022), m: G.mat4(), c: 1 });
+      neon.push({ geo: tube([[-0.25, 1.1], [0.15, 1.55], [0.5, 1.68]], s * 0.2, 0.02), m: G.mat4(), c: 1 });
+    });
+    neon.push({ geo: new T.BoxGeometry(0.1, 0.1, 0.5), m: G.mat4(-1.42, 0.82, 0, 0, 0, 0.5), c: 1 });
+    neon.push({ geo: new T.BoxGeometry(0.1, 0.16, 0.36), m: G.mat4(1.43, 0.66, 0), c: 0xffffff });
+    neon.push({ geo: new T.BoxGeometry(0.14, 0.09, 0.3), m: G.mat4(0.78, 1.6, 0), c: 0xffffff });
+    return { dark, neon };
+  }
+  function wheelParts(wide) {
+    const tire = new T.TorusGeometry(0.42, 0.13, 8, 26); const dark = [{ geo: tire, m: G.mat4(0, 0, 0, 0, 0, 0, 1, 1, wide ? 1.55 : 1), c: 0x06070c }];
+    const neon = [{ geo: new T.TorusGeometry(0.4, 0.034, 6, 28), m: G.mat4(0, 0, wide ? 0.13 : 0.1), c: 1 }, { geo: new T.TorusGeometry(0.4, 0.034, 6, 28), m: G.mat4(0, 0, wide ? -0.13 : -0.1), c: 1 }, { geo: new T.CylinderGeometry(0.07, 0.07, 0.3, 8), m: G.mat4(0, 0, 0, Math.PI / 2, 0, 0), c: 1 }];
+    for (let i = 0; i < 3; i++) neon.push({ geo: new T.BoxGeometry(0.78, 0.035, 0.035), m: G.mat4(0, 0, 0, 0, 0, i * Math.PI / 3), c: 1 });
+    return { dark, neon };
+  }
+
+  function Bike(scene, hex) {
+    this.color = new T.Color(hex); this.g = new T.Group(); this.lean = 0; this.pitch = 0; this.spin = 0; this.flick = Math.random() * 10; this.scene = scene;
+    if (!TEX.glow) { TEX.glow = radialTex(0.25); TEX.beam = beamTex(); }
+    const C = this.color; const bright = C.clone().lerp(new T.Color(1, 1, 1), 0.25);
+    const tint = (parts) => parts.map((p) => ({ geo: p.geo, m: p.m, c: p.c === 1 ? bright : new T.Color(p.c).lerp(C, 0.06) }));
+    const bp = bikeParts(); const body = new T.Group();
+    const dm = new T.MeshLambertMaterial({ vertexColors: true, emissive: C.clone().multiplyScalar(0.09) }); const nm = new T.MeshBasicMaterial({ vertexColors: true });
+    const dg = G.merge(tint(bp.dark)), ng = G.merge(tint(bp.neon)); this.geos = [dg, ng];
+    body.add(new T.Mesh(dg, dm), new T.Mesh(ng, nm));
+    this.wheels = [];
+    [[1.05, true], [-1.0, false]].forEach(([x, f]) => {
+      const w = new T.Group(); const wp = wheelParts(!f); const wd = G.merge(tint(wp.dark)), wn = G.merge(tint(wp.neon)); this.geos.push(wd, wn);
+      w.add(new T.Mesh(wd, new T.MeshLambertMaterial({ vertexColors: true })), new T.Mesh(wn, nm));
+      const disc = new T.Mesh(new T.CircleGeometry(0.4, 28), new T.MeshBasicMaterial({ color: C, transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); w.add(disc); this.geos.push(disc.geometry);
+      w.position.set(x, 0.55, 0); body.add(w); this.wheels.push(w);
+    });
+    this.body = body; this.g.add(body); this.dm = dm; this.nm = nm;
+    // faisceau du phare, lueur sous la moto et flamme de boost, dans le repère de la moto mais sans l'inclinaison
+    this.fx = new T.Group();
+    const beam = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: TEX.beam, color: C.clone().lerp(new T.Color(1, 1, 1), 0.55), transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false })); beam.rotation.x = -Math.PI / 2; beam.scale.set(20, 7, 1); beam.position.set(11.8, 0.07, 0); beam.renderOrder = 2; this.beam = beam; this.fx.add(beam);
+    const under = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: TEX.glow, color: C, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false })); under.rotation.x = -Math.PI / 2; under.scale.set(7.5, 4.6, 1); under.position.set(0, 0.06, 0); under.renderOrder = 2; this.under = under; this.fx.add(under);
+    const flame = new T.Mesh(new T.ConeGeometry(0.3, 2.6, 10, 1, true), new T.MeshBasicMaterial({ color: C.clone().lerp(new T.Color(1, 1, 1), 0.5), transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); flame.rotation.z = Math.PI / 2; flame.position.set(-2.9, 0.62, 0); flame.visible = false; this.flame = flame; this.fx.add(flame);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: TEX.glow, color: C, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.8 })); halo.scale.set(3.2, 3.2, 1); halo.position.set(0, 0.9, 0); halo.material.opacity = 0.0; halo.visible = false; this.halo = halo; this.fx.add(halo);
+    this.g.add(this.fx); this.mats = [dm, nm, beam.material, under.material, flame.material, halo.material]; this.geos.push(beam.geometry, under.geometry, flame.geometry);
+    scene.add(this.g);
+  }
+  Bike.prototype.set = function (s, dt, show, speedLines) {
+    this.g.visible = show !== false; if (!this.g.visible) return;
+    this.g.position.set(s.x, s.y, s.z); this.g.rotation.y = -s.h;
+    const tl = clampv(-s.w * 0.2, -0.78, 0.78) * (s.air ? 0.4 : 1);
+    this.lean += (tl - this.lean) * Math.min(1, dt * 9);
+    const tp = s.air ? clampv(-s.vy * 0.028, -0.5, 0.5) : clampv(-(s.vyg || 0) * 0.02, -0.34, 0.34);
+    this.pitch += (tp - this.pitch) * Math.min(1, dt * 8);
+    // la moto s'incline autour de son axe, le faisceau et la lueur restent à plat sur le sol
+    this.body.rotation.x = this.lean; this.body.rotation.z = this.pitch;
+    this.spin += s.sp * dt / 0.55; this.wheels.forEach((w) => { w.rotation.z = -this.spin; });
+    this.flick += dt; const bo = s.bst > 0; this.flame.visible = bo; if (bo) { this.flame.scale.set(1 + 0.35 * Math.sin(this.flick * 70), 1 + 0.2 * Math.sin(this.flick * 53), 1); }
+     this.beam.scale.set(bo ? 30 : 22, bo ? 9 : 8, 1); this.beam.material.opacity = s.air ? 0.1 : bo ? 0.6 : 0.4;
+    this.under.material.opacity = s.air ? 0.3 : 0.7; this.under.scale.set(7.5 + (bo ? 2 : 0), 4.6, 1);
+    void speedLines;
+  };
+  Bike.prototype.dispose = function (scene) {
+    scene.remove(this.g); this.geos.forEach((g) => g.dispose()); this.mats.forEach((m) => m.dispose()); this.g.traverse((o) => { if (o.material && o.material.dispose) o.material.dispose(); });
+  };
+
+  // ---------- le mur de lumière ----------
+  const TR_VS = `${G.FOG_VS_DECL} attribute vec3 aT; varying vec3 vT; void main(){ ${G.FOG_VS_BODY} vT = aT; gl_Position = projectionMatrix * viewMatrix * wp; }`;
+  const TR_FS = `${G.FOG_FS_DECL} uniform vec3 uCol; uniform vec3 uHot; varying vec3 vT;
+    void main(){
+      float v = vT.y; float fade = vT.z; float s = vT.x;
+      float rimB = pow(1.0 - v, 7.0), rimT = pow(v, 9.0);
+      float body = 0.13 + 0.05 * sin(s * 0.9 - uTime * 3.0);
+      float diag = smoothstep(0.07, 0.0, abs(fract(s / 2.4 + v * 0.8) - 0.5)) * 0.12;
+      float pulse = pow(0.5 + 0.5 * sin(s * 0.28 - uTime * 7.0), 8.0) * 0.28 * (0.4 + v);
+      vec3 c = uCol * (body + diag + pulse + rimB * 0.8) + uHot * (rimT * 1.05 + rimB * 0.12);
+      c *= fade * (1.0 - fogK()); gl_FragColor = vec4(c, 1.0); }`;
+  const TF_VS = `${G.FOG_VS_DECL} attribute vec2 aT; varying vec2 vT; void main(){ ${G.FOG_VS_BODY} vT = aT; gl_Position = projectionMatrix * viewMatrix * wp; }`;
+  const TF_FS = `${G.FOG_FS_DECL} uniform vec3 uCol; varying vec2 vT;
+    void main(){ float a = 1.0 - abs(vT.x); a = a * a * a; float core = pow(1.0 - abs(vT.x), 12.0); vec3 c = uCol * (a * 0.32 + core * 0.3) * vT.y; c *= (1.0 - fogK()); gl_FragColor = vec4(c, 1.0); }`;
+
   function Trail(scene, hex) {
-    this.color = new T.Color(hex); const hot = this.color.clone().lerp(new T.Color(0xffffff), 0.55);
-    const mk = (additive) => {
-      const geo = new T.BufferGeometry(); const pos = new Float32Array(MAXPTS * 2 * 3); const colr = new Float32Array(MAXPTS * 2 * 3);
-      geo.setAttribute("position", new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage)); geo.setAttribute("color", new T.BufferAttribute(colr, 3).setUsage(T.DynamicDrawUsage));
-      const idx = []; for (let i = 0; i < MAXPTS - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      geo.setIndex(idx); geo.setDrawRange(0, 0);
-      const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: additive ? 0.32 : 0.86, depthWrite: false, blending: additive ? T.AdditiveBlending : T.NormalBlending });
-      const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m;
+    this.scene = scene; this.color = new T.Color(hex); this.hot = this.color.clone().lerp(new T.Color(1, 1, 1), 0.6);
+    const mkGeo = (rows, comps) => {
+      const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(MAXPTS * rows * 3), 3).setUsage(T.DynamicDrawUsage)); g.setAttribute("aT", new T.BufferAttribute(new Float32Array(MAXPTS * rows * comps), comps).setUsage(T.DynamicDrawUsage));
+      const idx = []; for (let i = 0; i < MAXPTS - 1; i++) for (let r = 0; r < rows - 1; r++) { const a = i * rows + r, b = (i + 1) * rows + r; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+      g.setIndex(idx); g.setDrawRange(0, 0); return g;
     };
-    this.core = mk(false); this.halo = mk(true); this.hot = hot; this.n = 0;
+    const common = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false };
+    const u = (extra) => Object.assign({ uTime: U.uTime, uFogC: U.uFogC, uFogD: U.uFogD, uFocus: U.uFocus }, extra);
+    this.wall = new T.Mesh(mkGeo(3, 3), new T.ShaderMaterial(Object.assign({ vertexShader: TR_VS, fragmentShader: TR_FS, uniforms: u({ uCol: { value: this.color }, uHot: { value: this.hot } }) }, common)));
+    this.flow = new T.Mesh(mkGeo(3, 2), new T.ShaderMaterial(Object.assign({ vertexShader: TF_VS, fragmentShader: TF_FS, uniforms: u({ uCol: { value: this.color } }) }, common)));
+    [this.wall, this.flow].forEach((m) => { m.frustumCulled = false; m.renderOrder = 3; scene.add(m); }); this.n = 0;
   }
-  // pts, liste de {x,z,y,tk}. head, position de la moto. age, pas courant de référence. life, durée en pas.
+  // pts, liste de {x,z,y,tk}. head, position de la moto. now, pas courant. life, durée en pas.
   Trail.prototype.update = function (pts, head, now, life) {
-    const fade = 90; let n = 0; const c = this.color, h = this.hot;
-    const wr = (m, grow, k) => {
-      const pa = m.geometry.attributes.position.array, ca = m.geometry.attributes.color.array; let q = 0;
-      const push = (x, y, z, f) => {
-        const th = P.TH * f * grow; pa[q * 6] = x; pa[q * 6 + 1] = y + 0.04; pa[q * 6 + 2] = z; pa[q * 6 + 3] = x; pa[q * 6 + 4] = y + 0.04 + th; pa[q * 6 + 5] = z;
-        ca[q * 6] = c.r * k; ca[q * 6 + 1] = c.g * k; ca[q * 6 + 2] = c.b * k; ca[q * 6 + 3] = h.r * k; ca[q * 6 + 4] = h.g * k; ca[q * 6 + 5] = h.b * k; q++;
-      };
-      for (let i = 0; i < pts.length && q < MAXPTS - 2; i++) { const p = pts[i]; const left = life - (now - p.tk); if (left <= 0) continue; push(p.x, p.y, p.z, Math.min(1, left / fade)); }
-      if (head && pts.length) push(head.x, head.y, head.z, 1);
-      m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.color.needsUpdate = true; m.geometry.setDrawRange(0, Math.max(0, q - 1) * 6); n = q;
+    const fade = 100; let q = 0, s = 0, px = 0, pz = 0, first = true; const hw = 1.5;
+    const wp = this.wall.geometry.attributes.position.array, wt = this.wall.geometry.attributes.aT.array, fp = this.flow.geometry.attributes.position.array, ft = this.flow.geometry.attributes.aT.array;
+    const push = (x, y, z, f, dx, dz) => {
+      if (q >= MAXPTS) return; if (!first) s += Math.hypot(x - px, z - pz); first = false; px = x; pz = z; const h = P.TH * (0.25 + 0.75 * f); const o = q * 9, o2 = q * 6;
+      wp[o] = x; wp[o + 1] = y + 0.05; wp[o + 2] = z; wp[o + 3] = x; wp[o + 4] = y + 0.05 + h * 0.5; wp[o + 5] = z; wp[o + 6] = x; wp[o + 7] = y + 0.05 + h; wp[o + 8] = z;
+      wt[o] = s; wt[o + 1] = 0; wt[o + 2] = f; wt[o + 3] = s; wt[o + 4] = 0.5; wt[o + 5] = f; wt[o + 6] = s; wt[o + 7] = 1; wt[o + 8] = f;
+      const nx = -dz, nz = dx; const k = q * 9; const yy = y + 0.04;
+      fp[k] = x + nx * hw; fp[k + 1] = yy; fp[k + 2] = z + nz * hw; fp[k + 3] = x; fp[k + 4] = yy; fp[k + 5] = z; fp[k + 6] = x - nx * hw; fp[k + 7] = yy; fp[k + 8] = z - nz * hw;
+      ft[o2] = -1; ft[o2 + 1] = f; ft[o2 + 2] = 0; ft[o2 + 3] = f; ft[o2 + 4] = 1; ft[o2 + 5] = f; q++;
     };
-    wr(this.core, 1, 1); wr(this.halo, 1.35, 0.9); this.n = n;
-  };
-  Trail.prototype.dispose = function (scene) { [this.core, this.halo].forEach((m) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); };
-
-  // ---------- particules, explosions et étincelles ----------
-  function FX(scene) {
-    this.scene = scene; this.n = 480; const g = new T.BufferGeometry();
-    this.pos = new Float32Array(this.n * 3); this.col = new Float32Array(this.n * 3); this.vel = new Float32Array(this.n * 3); this.life = new Float32Array(this.n); this.max = new Float32Array(this.n);
-    g.setAttribute("position", new T.BufferAttribute(this.pos, 3)); g.setAttribute("color", new T.BufferAttribute(this.col, 3));
-    this.pts = new T.Points(g, new T.PointsMaterial({ size: 0.9, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); this.pts.frustumCulled = false; scene.add(this.pts); this.head = 0;
-    for (let i = 0; i < this.n; i++) this.pos[i * 3 + 1] = -999;
-    this.rings = [];
-  }
-  FX.prototype.burst = function (x, y, z, hex, count, speed) {
-    const c = new T.Color(hex);
-    for (let k = 0; k < count; k++) {
-      const i = this.head; this.head = (this.head + 1) % this.n;
-      const a = Math.random() * Math.PI * 2, e = Math.random() * 1.2, s = speed * (0.35 + Math.random() * 0.85);
-      this.pos[i * 3] = x; this.pos[i * 3 + 1] = y + 0.6; this.pos[i * 3 + 2] = z;
-      this.vel[i * 3] = Math.cos(a) * Math.cos(e) * s; this.vel[i * 3 + 1] = Math.sin(e) * s * 0.9 + 3; this.vel[i * 3 + 2] = Math.sin(a) * Math.cos(e) * s;
-      const w = Math.random() < 0.3 ? 1 : 0; this.col[i * 3] = c.r + (1 - c.r) * w; this.col[i * 3 + 1] = c.g + (1 - c.g) * w; this.col[i * 3 + 2] = c.b + (1 - c.b) * w;
-      this.life[i] = this.max[i] = 0.6 + Math.random() * 0.9;
+    let ldx = 1, ldz = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]; const left = life - (now - p.tk); if (left <= 0) continue; const nx = pts[i + 1] || head; if (nx) { const dx = nx.x - p.x, dz = nx.z - p.z, l = Math.hypot(dx, dz) || 1; ldx = dx / l; ldz = dz / l; }
+      push(p.x, p.y, p.z, Math.min(1, left / fade), ldx, ldz);
     }
-    // un anneau qui s'étend
-    const ring = new T.Mesh(new T.RingGeometry(0.6, 1, 32), new T.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(x, Math.max(0.1, y + 0.2), z); this.scene.add(ring); this.rings.push({ m: ring, t: 0 });
+    if (head && pts.length) push(head.x, head.y, head.z, 1, ldx, ldz);
+    this.wall.geometry.attributes.position.needsUpdate = true; this.wall.geometry.attributes.aT.needsUpdate = true; this.flow.geometry.attributes.position.needsUpdate = true; this.flow.geometry.attributes.aT.needsUpdate = true;
+    const dr = Math.max(0, q - 1) * 12; this.wall.geometry.setDrawRange(0, dr); this.flow.geometry.setDrawRange(0, dr); this.n = q;
   };
-  FX.prototype.sparks = function (x, y, z, hex) { this.burst(x, y, z, hex, 6, 7); const r = this.rings.pop(); if (r) { this.scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); } };
-  FX.prototype.update = function (dt) {
-    for (let i = 0; i < this.n; i++) {
-      if (this.life[i] <= 0) { this.pos[i * 3 + 1] = -999; continue; }
-      this.life[i] -= dt; this.vel[i * 3 + 1] -= 16 * dt;
-      this.pos[i * 3] += this.vel[i * 3] * dt; this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt; this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
-      if (this.pos[i * 3 + 1] < 0.05) { this.pos[i * 3 + 1] = 0.05; this.vel[i * 3 + 1] *= -0.35; }
-      const k = Math.max(0, this.life[i] / this.max[i]); this.col[i * 3] *= 0.985; this.col[i * 3 + 1] *= 0.985; this.col[i * 3 + 2] *= 0.985; void k;
-    }
-    this.pts.geometry.attributes.position.needsUpdate = true; this.pts.geometry.attributes.color.needsUpdate = true;
-    for (let i = this.rings.length - 1; i >= 0; i--) { const r = this.rings[i]; r.t += dt; const k = r.t / 0.7; r.m.scale.setScalar(1 + k * 16); r.m.material.opacity = Math.max(0, 0.9 * (1 - k)); if (k >= 1) { this.scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); this.rings.splice(i, 1); } }
-  };
-  FX.prototype.dispose = function () { this.scene.remove(this.pts); this.pts.geometry.dispose(); this.pts.material.dispose(); this.rings.forEach((r) => { this.scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); }); this.rings = []; };
+  Trail.prototype.dispose = function (scene) { [this.wall, this.flow].forEach((m) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); };
 
-  window.DLBike = { Bike, Trail, FX };
+  window.DLBike = { Bike, Trail, radialTex };
 })();

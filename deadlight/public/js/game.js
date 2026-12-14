@@ -3,7 +3,7 @@
 // ============================================================
 (function () {
   const { el, $, store } = Kit;
-  const T = THREE, S = DLSim, Ar = DLArenas, Rules = DLRules, Net = DLNet, B = DLBike, SC = DLScene;
+  const T = THREE, S = DLSim, Ar = DLArenas, Rules = DLRules, Net = DLNet, B = DLBike, SC = DLScene, GLX = DLGL, FXM = DLFX, MM = DLMini;
   const COLORS = [
     { name: "Cyan", hex: "#18e6ff" }, { name: "Rose", hex: "#ff2ea8" }, { name: "Vert", hex: "#4dff6a" }, { name: "Orange", hex: "#ff8a1f" },
     { name: "Violet", hex: "#a35bff" }, { name: "Jaune", hex: "#ffe53d" }, { name: "Rouge", hex: "#ff3b3b" }, { name: "Blanc", hex: "#e8f0ff" },
@@ -17,9 +17,9 @@
 
   const G = {
     cl: null, round: null, ar: null, mineId: null, quality: store.get("dl.quality", isTouch ? "medium" : "high"), keys: { l: false, r: false }, latchJ: false, latchB: false, touchS: 0,
-    bikes: [], trails: [], disp: [], scene: null, arenaObj: null, fx: null, cam: { x: 0, y: 8, z: 0, yaw: 0, fov: 62, init: false }, shake: 0,
+    bikes: [], trails: [], disp: [], scene: null, arenaObj: null, fx: null, cam: { x: 0, y: 8, z: 0, yaw: 0, fov: 58, init: false, bo: 0, roll: 0 }, shake: 0,
     alive: [], scores: [], feed: [], phase: "none", spec: -1, endShown: false, lastBanner: -9, over: null, sndOn: store.get("dl.snd", "1") !== "0", vol: +store.get("dl.vol", "0.7"),
-    last: 0, started: false, deadMine: false, pingAt: 0,
+    last: 0, started: false, deadMine: false, pingAt: 0, airPrev: [], bk: 0, dk: 0, flash: 0, bloomBase: 0.9, pxScale: 600,
   };
   let R = null, canvas, hud;
   window.__dl = G; // lecture seule pour les tests automatiques
@@ -36,7 +36,7 @@
   }
   const sfx = {
     beep(hi) { tone(hi ? 880 : 440, hi ? 0.35 : 0.16, "square", 0.08); }, jump() { tone(220, 0.25, "triangle", 0.12, 0, 640); }, land() { noise(0.12, 0.12, 600); }, boost() { tone(180, 0.7, "sawtooth", 0.1, 0, 900); noise(0.5, 0.1, 3000); },
-    boom() { noise(0.9, 0.5, 900); tone(120, 0.6, "sawtooth", 0.18, 0, 30); }, win() { [520, 660, 880, 1040].forEach((f, i) => tone(f, 0.18, "triangle", 0.1, i * 0.1)); }, lose() { tone(300, 0.4, "sawtooth", 0.08, 0, 100); }, warn() { tone(660, 0.08, "square", 0.06); },
+    boom(dist) { const k = Math.max(0.25, 1 - (dist || 0) / 160); noise(1.0, 0.5 * k, 700 + 600 * k); tone(110, 0.7, "sawtooth", 0.2 * k, 0, 28); tone(60, 0.9, "sine", 0.25 * k, 0, 24); }, win() { [520, 660, 880, 1040].forEach((f, i) => tone(f, 0.18, "triangle", 0.1, i * 0.1)); }, lose() { tone(300, 0.4, "sawtooth", 0.08, 0, 100); }, warn() { tone(660, 0.08, "square", 0.06); },
   };
   function engine(on, sp) {
     const c = SND.ensure(); if (!c) return;
@@ -50,11 +50,13 @@
     canvas = el("canvas", { id: "dl-canvas" }); sc.appendChild(canvas);
     hud = el("div", { class: "dl-hud" });
     hud.innerHTML = `<div class="dl-board" id="dl-board"></div>
-      <div class="dl-top"><div class="dl-pill" id="dl-round"></div></div>
+      <div class="dl-top"><div class="dl-pill" id="dl-round"></div><div class="dl-pill sm" id="dl-alive"></div></div>
       <div class="dl-feed" id="dl-feed"></div>
+      <div class="dl-mini" id="dl-mini"></div>
       <div class="dl-btns"><button class="dl-btn" id="dl-snd" title="Son">🔊</button><button class="dl-btn" id="dl-menu" title="Menu">⚙️</button></div>
       <div class="dl-banner" id="dl-banner"></div><div class="dl-warn" id="dl-warn">Tu es bloqué, bouge vite</div>
-      <div class="dl-gauges"><div class="dl-g ready" id="dl-gj">SAUT<i><s></s></i></div><div class="dl-g boost ready" id="dl-gb">BOOST<i><s></s></i></div></div>
+      <div class="dl-speed" id="dl-speed"><b id="dl-kmh">0</b><span>km/h</span><i><s id="dl-spbar"></s></i></div>
+      <div class="dl-gauges"><div class="dl-g ready" id="dl-gj"><em>Espace</em>SAUT<i><s></s></i></div><div class="dl-g boost ready" id="dl-gb"><em>Maj</em>BOOST<i><s></s></i></div></div>
       <div class="dl-touch" id="dl-touch"><div id="dl-tl">◀</div><div id="dl-tr">▶</div></div><div class="dl-tbtn j" id="dl-tj">SAUT</div><div class="dl-tbtn b" id="dl-tb">BOOST</div>
       <div class="dl-keys" id="dl-keys">Flèches pour tourner · Espace pour sauter · Maj pour le boost</div>
       <div class="dl-ov" id="dl-end"></div><div class="dl-ov" id="dl-over"></div><div class="dl-ov" id="dl-pause"></div>`;
@@ -66,14 +68,20 @@
   function initRender() {
     if (R) return true; let renderer;
     try { renderer = PicuiteGL.create(T, canvas, G.quality === "low" ? "low" : "high"); } catch (e) { return false; }
-    renderer.setClearColor(0x03050f, 1); if (T.sRGBEncoding) renderer.outputEncoding = T.sRGBEncoding;
-    const scene = new T.Scene(); scene.fog = new T.FogExp2(0x07112b, 0.0042);
-    scene.add(new T.AmbientLight(0xffffff, 0.34)); const dl = new T.DirectionalLight(0xbfd8ff, 0.55); dl.position.set(0.4, 1, 0.6); scene.add(dl);
-    const cam = new T.PerspectiveCamera(62, 1, 0.3, 1200);
-    R = { renderer, scene, cam }; G.scene = scene; PicuiteGL.watch(canvas, () => resize()); window.addEventListener("resize", resize); resize();
+    renderer.setClearColor(0x03050f, 1); renderer.outputEncoding = T.LinearEncoding;
+    const scene = new T.Scene(); scene.fog = new T.FogExp2(0x07112b, 0.0034);
+    const amb = new T.AmbientLight(0x8fa0d8, 0.95); const key = new T.DirectionalLight(0xdde8ff, 0.8); key.position.set(0.3, 1, 0.5); const rim = new T.DirectionalLight(0xff55cc, 0.55); rim.position.set(-0.6, 0.4, -0.8);
+    scene.add(amb, key, rim);
+    const cam = new T.PerspectiveCamera(62, 1, 0.4, 2600);
+    const post = new GLX.Post(renderer, G.quality); if (G.quality === "low") post.ok = false;
+    R = { renderer, scene, cam, post, rim, key }; G.scene = scene; PicuiteGL.watch(canvas, () => resize()); window.addEventListener("resize", resize); resize();
     G.last = performance.now(); if (G.round) buildArena(); frame(); return true;
   }
-  function resize() { if (!R) return; const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight; const pr = Math.min(window.devicePixelRatio || 1, G.quality === "high" ? 1.75 : G.quality === "medium" ? 1.25 : 1); R.renderer.setPixelRatio(pr); R.renderer.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix(); }
+  function pixelRatio() { return Math.min(window.devicePixelRatio || 1, G.quality === "high" ? 1.75 : G.quality === "medium" ? 1.25 : 1); }
+  function resize() {
+    if (!R) return; const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight; const pr = pixelRatio(); R.renderer.setPixelRatio(pr); R.renderer.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
+    R.post.resize(w, h, R.renderer.getPixelRatio()); G.pxScale = h * R.renderer.getPixelRatio() * 0.5 / Math.tan(R.cam.fov * Math.PI / 360);
+  }
 
   // ---------- entrées ----------
   function bindInput() {
@@ -115,20 +123,23 @@
   }
   function onRound(r) {
     const me = Kit.me(); G.mineId = me ? me.id : null; ensureClient(); G.round = r; G.ar = Ar.byId(r.arena); G.endShown = false; $("#dl-end").classList.remove("show"); $("#dl-over").classList.remove("show");
-    G.cl.reset(r, G.mineId); G.deadMine = false; G.spec = -1; G.alive = r.players.map(() => true); G.scores = r.scores.slice(); G.feed = []; $("#dl-feed").innerHTML = ""; G.lastBanner = -9;
+    G.cl.reset(r, G.mineId); G.deadMine = false; G.spec = -1; G.airPrev = []; G.alive = r.players.map(() => true); G.scores = r.scores.slice(); G.feed = []; $("#dl-feed").innerHTML = ""; G.lastBanner = -9;
     buildArena(); G.cam.init = false; G.cdN = 4; G.phaseNow = "intro"; G.wasAir = false; G.wasBoost = false;
     banner(G.ar.name, "Manche " + (r.i + 1) + " sur " + r.total + (r.double ? ", points doubles" : ""), 2200);
     renderBoard(); $("#dl-round").innerHTML = `Manche <b>${r.i + 1}</b> sur <b>${r.total}</b>`;
   }
   function buildArena() {
     if (!R) return; disposeArena();
-    const ar = G.ar; G.arenaObj = SC.build(ar, G.quality); R.scene.add(G.arenaObj.group); R.scene.fog.color.setHex(ar.pal.fog); R.renderer.setClearColor(ar.pal.sky, 1); R.scene.fog.density = G.quality === "low" ? 0.0058 : 0.0042;
-    G.fx = new B.FX(R.scene);
+    const ar = G.ar, pal = ar.pal; G.arenaObj = SC.build(ar, G.quality); R.scene.add(G.arenaObj.group); R.scene.fog.color.setHex(pal.fog); R.scene.fog.density = 0.0034; R.renderer.setClearColor(pal.sky1, 1);
+    R.rim.color.setHex(pal.accent); R.key.color.setHex(0xdde8ff);
+    G.fx = new FXM.FX(R.scene);
     G.bikes = G.round.players.map((p) => new B.Bike(R.scene, COLORS[p.color % 8].hex)); G.trails = G.round.players.map((p) => new B.Trail(R.scene, COLORS[p.color % 8].hex)); G.disp = G.round.players.map(() => null);
+    G.mini = MM.make(ar, G.round.players.map((p) => COLORS[p.color % 8].hex)); const mm = $("#dl-mini"); if (mm) { mm.innerHTML = ""; mm.appendChild(G.mini.canvas); }
+    const bl = G.quality === "high" ? 0.8 : G.quality === "medium" ? 0.7 : 0.6; R.post.par.bloom = R.post.ok ? bl : 0; R.post.par.thr = 0.66; G.bloomBase = bl;
   }
   function disposeArena() {
     if (!R) return; if (G.arenaObj) { R.scene.remove(G.arenaObj.group); SC.dispose(G.arenaObj); G.arenaObj = null; }
-    G.bikes.forEach((b) => b.dispose(R.scene)); G.trails.forEach((t) => t.dispose(R.scene)); G.bikes = []; G.trails = []; if (G.fx) { G.fx.dispose(); G.fx = null; }
+    G.bikes.forEach((b) => b.dispose(R.scene)); G.trails.forEach((t) => t.dispose(R.scene)); G.bikes = []; G.trails = []; if (G.fx) { G.fx.dispose(); G.fx = null; } G.mini = null;
   }
   function leaveGame() { disposeArena(); G.round = null; G.cl = null; G.over = null; engine(false, 0); $("#dl-end").classList.remove("show"); $("#dl-over").classList.remove("show"); }
 
@@ -143,12 +154,12 @@
   function onEvent(e) {
     if (e.e !== "die") return;
     (G.log = G.log || []).push([G.round.i, e.i, e.tk, e.why, e.by]);
-    if (G.fx) G.fx.burst(e.x, e.y, e.z, colOf(e.i), 70, 20);
-    const m = G.cl.mine; const d = G.disp[e.i]; void d;
-    const near = G.disp[m] ? Math.hypot(G.disp[m].x - e.x, G.disp[m].z - e.z) : 99; if (near < 90) { sfx.boom(); G.shake = Math.max(G.shake, near < 25 ? 1 : 0.4); }
+    if (G.fx) G.fx.explode(e.x, e.y, e.z, colOf(e.i), e.i === G.cl.mine);
+    const m = G.cl.mine; const d = G.disp[m];
+    const near = d ? Math.hypot(d.x - e.x, d.z - e.z) : 99; if (near < 140) { sfx.boom(near); G.shake = Math.max(G.shake, near < 30 ? 1 : near < 70 ? 0.5 : 0.2); }
     let t; if (e.why === "stuck") t = nameOf(e.i) + " a explosé contre un mur"; else if (e.by === e.i) t = nameOf(e.i) + " a percuté sa propre traînée"; else t = nameOf(e.i) + " a touché la traînée de " + nameOf(e.by);
     feed(t, colOf(e.i));
-    if (e.i === m) { G.deadMine = true; G.spec = -1; sfx.lose(); banner("Éliminé", e.why === "stuck" ? "Bloqué contre un mur" : "Tu as touché une traînée", 1800); cycleSpec(true); }
+    if (e.i === m) { G.deadMine = true; G.spec = -1; G.flash = 0.9; sfx.lose(); banner("Éliminé", e.why === "stuck" ? "Bloqué contre un mur" : "Tu as touché une traînée", 1800); cycleSpec(true); }
     else if (G.deadMine && G.spec === e.i) cycleSpec(true);
   }
   function feed(t, c) { const f = $("#dl-feed"); const d = el("div", { text: t }); d.style.borderRightColor = c; f.appendChild(d); while (f.children.length > 5) f.removeChild(f.firstChild); setTimeout(() => d.remove(), 5200); }
@@ -192,7 +203,7 @@
       <label>Qualité de l'image<select id="dl-q"><option value="low">Légère</option><option value="medium">Équilibrée</option><option value="high">Belle</option></select></label>
       <div class="dl-btnrow"><button class="dl-b" id="dl-resume">Reprendre</button><button class="dl-b g" id="dl-leave">Quitter la partie</button></div></div>`;
     ov.classList.add("show"); $("#dl-q").value = G.quality; $("#dl-vol").oninput = (e) => { G.vol = e.target.value / 100; store.set("dl.vol", String(G.vol)); };
-    $("#dl-q").onchange = (e) => { G.quality = e.target.value; store.set("dl.quality", G.quality); resize(); if (G.round) { const r = G.round; buildArena(); void r; } };
+    $("#dl-q").onchange = (e) => { G.quality = e.target.value; store.set("dl.quality", G.quality); if (R) { R.post.dispose(); R.post = new GLX.Post(R.renderer, G.quality); if (G.quality === "low") R.post.ok = false; } resize(); if (G.round) buildArena(); };
     $("#dl-resume").onclick = () => ov.classList.remove("show"); $("#dl-leave").onclick = () => Kit.confirm("Quitter la partie en cours ?", () => { ov.classList.remove("show"); Kit.leave(); });
   }
 
@@ -201,55 +212,99 @@
     requestAnimationFrame(frame); const now = performance.now(); const dt = Math.min(0.05, (now - G.last) / 1000); G.last = now;
     if (document.body.dataset.screen !== "game" || !R) return;
     if (now - G.pingAt > 1000 && G.cl) { G.pingAt = now; G.cl.ping(); }
-    PicuiteGL.frame(() => { update(dt); R.renderer.render(R.scene, R.cam); });
+    PicuiteGL.frame(() => { GLX.U.uTime.value = (now / 1000) % 3600; update(dt); R.post.render(R.scene, R.cam, (now / 1000) % 100); G.nf = (G.nf || 0) + 1; if (R.post.ok && (G.nf === 40 || G.nf === 120 || G.nf === 300)) checkBlank(); });
   }
   function update(dt) {
     const cl = G.cl, r = G.round; if (!cl || !r || !cl.round || !G.bikes.length) return;
     // phase de la manche d'après l'horloge du serveur
-    const st = cl.srvTick(); const go = r.go; let ph = G.phaseNow;
+    const st = cl.srvTick(); const go = r.go; let ph = G.phaseNow; G.st = st;
     if (ph !== "end") ph = st < go - 180 ? "intro" : st < go ? "count" : "play"; if (ph !== G.phaseNow && G.phaseNow !== "end") { G.phaseNow = ph; if (ph === "play") { banner("GO", "", 800); sfx.beep(true); } }
     if (ph === "count") { const n = Math.ceil((go - st) / 60); if (n !== G.cdN && n >= 1 && n <= 3) { G.cdN = n; banner(String(n), "", 900); sfx.beep(false); } }
     cl.advance(getCode);
     const me = cl.L.bike; const mi = cl.mine;
     // décroissance de l'écart visuel après une correction
     const vo = cl.visOff; const dk = Math.exp(-dt * 14); vo.x *= dk; vo.z *= dk; vo.y *= dk;
+    let alive = 0;
     for (let i = 0; i < r.players.length; i++) {
       let s; if (i === mi && me) { s = S.cloneBike(me); s.x += vo.x; s.z += vo.z; s.y += vo.y; } else s = cl.remote(i);
       if (!s) continue; let d = G.disp[i];
-      if (!d) d = G.disp[i] = S.cloneBike(s); else if (i !== mi) { const k = Math.min(1, dt * 22); d.x += (s.x - d.x) * k; d.z += (s.z - d.z) * k; d.y += (s.y - d.y) * k; d.h += wrap(s.h - d.h) * k; d.w = s.w; d.sp = s.sp; d.vy = s.vy; d.vyg = s.vyg; d.air = s.air; d.bst = s.bst; } else S.copyBike(s, d);
-      d.alive = i === mi ? !G.deadMine : G.alive[i]; const vis = d.alive; G.bikes[i].set(d, dt, vis);
+      if (!d) d = G.disp[i] = S.cloneBike(s); else if (i !== mi) { const k = Math.min(1, dt * 22); d.x += (s.x - d.x) * k; d.z += (s.z - d.z) * k; d.y += (s.y - d.y) * k; d.h += wrap(s.h - d.h) * k; d.w = s.w; d.sp = s.sp; d.vy = s.vy; d.vyg = s.vyg; d.air = s.air; d.bst = s.bst; d.stuck = s.stuck; } else S.copyBike(s, d);
+      d.alive = i === mi ? !G.deadMine : G.alive[i]; const vis = d.alive; if (vis) alive++; G.bikes[i].set(d, dt, vis);
       const pts = cl.trail(i); G.trails[i].update(pts, vis ? { x: d.x, y: d.y, z: d.z } : null, st, cl.life);
-      // étincelles d'un boost
-      if (vis && d.bst > 0 && G.fx && Math.random() < 0.6) G.fx.sparks(d.x - Math.cos(d.h) * 1.1, d.y, d.z - Math.sin(d.h) * 1.1, COLORS[r.players[i].color % 8].hex);
+      const hex = COLORS[r.players[i].color % 8].hex;
+      if (vis && G.fx) {
+        const fx = Math.cos(d.h), fz = Math.sin(d.h);
+        if (d.bst > 0 && Math.random() < 0.9) G.fx.sparks(d.x - fx * 1.9, d.y, d.z - fz * 1.9, hex, -fx, -fz);
+        if (d.stuck > 0.06 && Math.random() < 0.8) G.fx.sparks(d.x + fx * 0.8, d.y, d.z + fz * 0.8, "#ffd070", 0, 0);
+        if (G.airPrev[i] && !d.air) G.fx.dust(d.x, d.y, d.z, hex);
+      }
+      G.airPrev[i] = !!d.air;
     }
     cl.cleanup(st);
-    if (G.fx) G.fx.update(dt);
+    const pxs = G.pxScale || 600; if (G.fx) G.fx.update(dt, pxs * 0.9);
     // jauges et alertes, pour ma propre moto
+    let kmh = 0;
     if (me && !G.deadMine) {
+      kmh = me.sp * 5.8;
       const jr = clamp(1 - me.jcd / S.P.JCD, 0, 1), br = r.boost ? clamp(me.bst > 0 ? me.bst / S.P.BDUR : 1 - me.bcd / S.P.BCD, 0, 1) : 0;
       const gj = $("#dl-gj"), gb = $("#dl-gb"); gj.classList.toggle("ready", jr >= 1 && !me.air); gj.querySelector("s").style.width = jr * 100 + "%"; gb.style.display = r.boost ? "" : "none"; gb.classList.toggle("ready", me.bcd <= 0); gb.querySelector("s").style.width = br * 100 + "%";
       const warn = $("#dl-warn"); const w = me.stuck > 1.2 && G.phaseNow === "play"; warn.style.opacity = w ? 1 : 0; if (w) { warn.textContent = "Bloqué, explosion dans " + Math.max(0, Math.ceil(S.P.STUCK - me.stuck)) + " s"; if (Math.floor(me.stuck * 4) !== G.lastWarn) { G.lastWarn = Math.floor(me.stuck * 4); sfx.warn(); } }
       if (me.air && !G.wasAir) sfx.jump(); if (!me.air && G.wasAir) sfx.land(); G.wasAir = me.air; if (me.bst > 0 && !G.wasBoost) sfx.boost(); G.wasBoost = me.bst > 0;
       engine(G.phaseNow === "play", me.sp);
     } else { engine(false, 0); const w = $("#dl-warn"); if (w) w.style.opacity = 0; }
-    camera(dt, mi);
+    const km = $("#dl-kmh"); if (km && (G.kmhShown | 0) !== (kmh | 0)) { G.kmhShown = kmh; km.textContent = Math.round(kmh); $("#dl-spbar").style.width = clamp((kmh - 150) / 160, 0, 1) * 100 + "%"; }
+    const al = $("#dl-alive"); if (al && G.aliveShown !== alive) { G.aliveShown = alive; al.innerHTML = "<b>" + alive + "</b> en vie"; }
+    camera(dt, mi, st);
+    // effets d'image
+    const P = R.post.par; const bo = me && !G.deadMine && me.bst > 0 ? 1 : 0; G.bk += (bo - G.bk) * Math.min(1, dt * 6); G.dk += ((G.deadMine ? 0.5 : 0) - G.dk) * Math.min(1, dt * 3); G.flash = Math.max(0, G.flash - dt * 2.2);
+    P.rad = G.bk * 0.9; P.ab = 0.006 + G.bk * 0.02 + G.shake * 0.012; P.dead = G.dk; P.flash = G.flash * 0.5; P.vig = 0.38 + G.bk * 0.12; P.bloom = R.post.ok ? G.bloomBase * (1 + G.bk * 0.25 + G.flash * 0.5) : 0;
+    if (G.mini && (G.miniT = (G.miniT || 0) + dt) > 0.05) { G.miniT = 0; G.mini.draw(G.disp, cl, st, G.mineId === null ? -1 : mi, G.alive, G.deadMine); }
   }
-  function camera(dt, mi) {
-    const C = G.cam; const r = G.round; let tgt = G.deadMine ? (G.spec >= 0 ? G.spec : -1) : mi; let d = tgt >= 0 ? G.disp[tgt] : null;
-    if (!d || (tgt !== mi && !G.alive[tgt] && G.deadMine)) { // personne à suivre, vue d'ensemble de l'arène
-      const ar = G.ar; const t = performance.now() / 6000; C.x += (Math.cos(t) * ar.hx * 0.9 - C.x) * dt; C.z += (Math.sin(t) * ar.hz * 0.9 - C.z) * dt; C.y += (ar.hx * 0.7 - C.y) * dt;
-      R.cam.position.set(C.x, C.y, C.z); R.cam.lookAt(0, 0, 0); R.cam.fov = 60; R.cam.updateProjectionMatrix(); return;
+  // si l'image finale est vide alors que le post-traitement est actif, on revient à l'affichage direct
+  function checkBlank() {
+    try {
+      const gl = R.renderer.getContext(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; const px = new Uint8Array(4); let first = null, diff = 0, bright = 0;
+      for (let i = 1; i <= 9; i++) for (let j = 1; j <= 6; j++) { gl.readPixels(Math.floor(w * i / 10), Math.floor(h * j / 7), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const c = [px[0], px[1], px[2]]; bright += c[0] + c[1] + c[2]; if (!first) first = c; else diff = Math.max(diff, Math.abs(c[0] - first[0]), Math.abs(c[1] - first[1]), Math.abs(c[2] - first[2])); }
+      if (diff < 3 || bright < 6) { R.post.ok = false; R.post.par.bloom = 0; if (window.console) console.warn("Deadlight, halo désactivé, image vide"); }
+    } catch (e) { /* lecture impossible */ }
+  }
+  // fraction du trait de l'objectif à la caméra qui reste dégagée, les blocs pleins cachent la vue
+  function occlude(ar, ox, oy, oz, cx, cy, cz) {
+    let best = 1; const dx = cx - ox, dz = cz - oz;
+    for (let i = 0; i < ar.surfaces.length; i++) {
+      const s = ar.surfaces[i]; if (s.t !== "box") continue; const x0 = s.x - s.w / 2 - 0.6, x1 = s.x + s.w / 2 + 0.6, z0 = s.z - s.d / 2 - 0.6, z1 = s.z + s.d / 2 + 0.6;
+      if (ox > x0 && ox < x1 && oz > z0 && oz < z1) continue;
+      let t0 = -1e9, t1 = 1e9;
+      if (Math.abs(dx) > 1e-6) { const a = (x0 - ox) / dx, b = (x1 - ox) / dx; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } else if (ox < x0 || ox > x1) continue;
+      if (Math.abs(dz) > 1e-6) { const a = (z0 - oz) / dz, b = (z1 - oz) / dz; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } else if (oz < z0 || oz > z1) continue;
+      if (t1 < t0 || t0 <= 0 || t0 >= best) continue;
+      const y = oy + (cy - oy) * t0; if (y > s.bot - 0.4 && y < s.top + 0.5) best = t0;
     }
-    if (!C.init) { C.yaw = d.h; C.x = d.x; C.z = d.z; C.y = d.y + 5; C.init = true; }
-    C.yaw += wrap(d.h - C.yaw) * Math.min(1, dt * 4.6);
-    const dist = 9.6 + (d.sp - 26) * 0.12, h = 4.5 + d.y * 0.55;
-    const px = d.x - Math.cos(C.yaw) * dist, pz = d.z - Math.sin(C.yaw) * dist, py = d.y * 0.6 + h;
-    C.x += (px - C.x) * Math.min(1, dt * 12); C.z += (pz - C.z) * Math.min(1, dt * 12); C.y += (py - C.y) * Math.min(1, dt * 8);
-    G.shake = Math.max(0, G.shake - dt * 2); const sh = G.shake * 0.5;
+    return best;
+  }
+  const ease = (u) => u * u * (3 - 2 * u);
+  function camera(dt, mi, st) {
+    const C = G.cam; const r = G.round; const ar = G.ar; let tgt = G.deadMine ? (G.spec >= 0 ? G.spec : -1) : mi; let d = tgt >= 0 ? G.disp[tgt] : null;
+    if (!d || (tgt !== mi && !G.alive[tgt] && G.deadMine)) { // personne à suivre, vue d'ensemble de l'arène
+      const t = performance.now() / 9000; const rr = Math.max(ar.hx, ar.hz) * 0.75; C.x += (Math.cos(t) * rr - C.x) * Math.min(1, dt * 1.2); C.z += (Math.sin(t) * rr * 0.8 - C.z) * Math.min(1, dt * 1.2); C.y += (rr * 0.5 - C.y) * Math.min(1, dt * 1.2);
+      R.cam.position.set(C.x, C.y, C.z); R.cam.lookAt(0, 4, 0); R.cam.fov = 56; R.cam.updateProjectionMatrix(); GLX.U.uFocus.value.set(0, 0, 0); return;
+    }
+    if (!C.init) { C.yaw = d.h; C.x = d.x - Math.cos(d.h) * 60; C.z = d.z - Math.sin(d.h) * 60; C.y = 38; C.init = true; C.bo = 0; C.roll = 0; }
+    C.yaw += wrap(d.h - C.yaw) * Math.min(1, dt * 4.4);
+    C.bo += ((d.bst > 0 ? 1 : 0) - C.bo) * Math.min(1, dt * 4);
+    const dist = 11.5 + (d.sp - 32) * 0.1 + C.bo * 2.4, h = 4.9 + d.y * 0.55 + C.bo * 0.4; const fx = Math.cos(C.yaw), fz = Math.sin(C.yaw);
+    // plan d'ouverture, la caméra tourne autour de la moto avant de se poser derrière
+    let u = 1; if (G.phaseNow === "intro" && tgt === mi) u = clamp((st - (r.go - 330)) / 150, 0, 1);
+    const e = ease(u); const ang = C.yaw + Math.PI * (1 - e) * 0.85; const rad = dist + (66 - dist) * (1 - e), ht = h + (36 - h) * (1 - e);
+    let px = d.x - Math.cos(ang) * rad, pz = d.z - Math.sin(ang) * rad, py = d.y * 0.6 + ht;
+    const oy = d.y + 1.5; if (u >= 1) { const f = occlude(ar, d.x, oy, d.z, px, py, pz); const k = clamp(f * 0.9, 0.3, 1); px = d.x + (px - d.x) * k; pz = d.z + (pz - d.z) * k; py = oy + (py - oy) * k + (1 - k) * 4; }
+    const rate = u < 1 ? 5 : 12; C.x += (px - C.x) * Math.min(1, dt * rate); C.z += (pz - C.z) * Math.min(1, dt * rate); C.y += (py - C.y) * Math.min(1, dt * (u < 1 ? 5 : 8));
+    G.shake = Math.max(0, G.shake - dt * 1.6); const sh = G.shake * 0.7;
     R.cam.position.set(C.x + (Math.random() - 0.5) * sh, C.y + (Math.random() - 0.5) * sh, C.z + (Math.random() - 0.5) * sh);
-    R.cam.lookAt(d.x + Math.cos(C.yaw) * 7, d.y * 0.5 + 1.4, d.z + Math.sin(C.yaw) * 7);
-    const tf = 60 + (d.sp - 26) * 0.9 + clamp(Math.abs(d.w) * 2.2, 0, 4); C.fov += (tf - C.fov) * Math.min(1, dt * 5); if (Math.abs(R.cam.fov - C.fov) > 0.05) { R.cam.fov = C.fov; R.cam.updateProjectionMatrix(); }
-    void r;
+    const la = 9 * e; R.cam.lookAt(d.x + fx * la, d.y * 0.5 + 1.5 + (1 - e) * 1.5, d.z + fz * la);
+    const roll = clamp(-d.w * 0.022, -0.07, 0.07) * (u >= 1 ? 1 : 0); C.roll += (roll - C.roll) * Math.min(1, dt * 5); R.cam.rotateZ(C.roll);
+    const tf = 58 + (d.sp - 32) * 0.7 + C.bo * 7 + clamp(Math.abs(d.w) * 1.6, 0, 3) - (1 - e) * 8; C.fov += (tf - C.fov) * Math.min(1, dt * 5); if (Math.abs(R.cam.fov - C.fov) > 0.05) { R.cam.fov = C.fov; R.cam.updateProjectionMatrix(); G.pxScale = R.renderer.domElement.height * 0.5 / Math.tan(C.fov * Math.PI / 360); }
+    GLX.U.uFocus.value.set(d.x, d.y, d.z);
   }
 
   // ---------- salon ----------

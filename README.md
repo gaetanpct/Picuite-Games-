@@ -1834,3 +1834,34 @@ Un nouveau dossier à la racine, deadlight, avec son game.json, son server.js et
 
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier deadlight en entier, le fichier public/logos/deadlight.svg et le fichier README.md. Il n'y a rien à supprimer.
+
+
+## Soixante-cinquième mise à jour, Deadlight refait en grand
+
+Le dossier deadlight est entièrement repris, avec des arènes beaucoup plus grandes et un rendu graphique refait de zéro. Le serveur, le réseau et la synchronisation ne changent pas.
+
+### Les arènes
+- Les six arènes sont redessinées et plusieurs fois plus vastes. Le port fait 300 sur 216, les toits 264 sur 264, le désert 352 sur 236, l'usine 284 sur 204, l'autoroute 384 sur 160 et le parc 296 sur 236.
+- Chacune a ses grandes zones ouvertes, ses couloirs étroits, ses rampes, ses ponts qu'on passe dessus ou dessous et ses plateformes. Les ponts des toits forment une boucle dans les airs, l'autoroute a une chaussée surélevée et un échangeur, le désert a une mesa, des dunes et deux canyons, l'usine a deux rangées de murs décalées et un réacteur central, le parc a un plateau et une passerelle haute.
+- La physique est réglée pour ces tailles. La moto va plus vite (vitesse de base 32, boost 50), tourne un peu plus large et saute un peu plus haut.
+- La durée de vie des traînées passe à huit, douze ou vingt secondes, pour que les manches ne s'éternisent pas dans de grands espaces.
+- Les pilotes automatiques voient plus loin et anticipent plus tôt pour s'adapter aux grandes cartes.
+
+### Le rendu
+- Nouveau moteur de rendu sur mesure. Sol en grille lumineuse avec ombres de contact, ciel propre à chaque arène, skyline lointaine (ville, grues du port, cheminées d'usine, dômes du parc, crêtes du désert), blocs sombres aux arêtes néon, rampes à chevrons animés, murs d'énergie sur les bords.
+- Halo lumineux, vignettage, flou de vitesse au boost, fondu au gris à l'élimination. Si la carte graphique ne sait pas faire ce halo, le jeu s'affiche sans lui.
+- Moto entièrement redessinée avec pilote, roues qui tournent, phare, flamme de boost. Traînée en ruban lumineux avec impulsions. Explosions avec onde de choc, éclats et étincelles.
+- Mini-carte en bas à gauche avec les traînées et les motos, compteur de vitesse, jauges de saut et de boost avec leur touche, caméra d'introduction qui tourne autour de l'arène avant le départ.
+- Trois niveaux de qualité dans les réglages. Sur téléphone, les boutons et jauges sont déplacés pour libérer les pouces.
+
+### Vérifications faites
+- Toutes les arènes ont été contrôlées par un programme, un seul sol connecté, huit départs sur du sol libre, aucun recouvrement involontaire.
+- Parties automatiques entre pilotes de tous niveaux, sans erreur. Avec huit pilotes, une manche dure en médiane entre quinze et quarante-six secondes selon la durée des traînées.
+- Simulation réseau, avec 40 millisecondes de latence aucune correction n'est nécessaire, avec 120 millisecondes et des pics de retard quelques petites corrections d'au plus 0,32 unité sur la moto du joueur.
+- Quatre vrais navigateurs en parallèle avec retard artificiel, les éliminations et les classements finaux sont identiques sur les quatre pages. Un rechargement en pleine manche retrouve la manche.
+- Parties jouées en navigateur sur ordinateur et en émulation de téléphone, aux qualités moyenne et basse, sans erreur.
+- Non vérifié, une vraie partie à plusieurs joueurs humains sur Internet, la sensation de conduite et l'équilibre réel, la fluidité sur une vraie carte graphique ou un vrai téléphone (les essais ont été faits avec un rendu logiciel), et le déploiement sur Render.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier deadlight en entier et le fichier README.md. Il n'y a rien à supprimer.
+

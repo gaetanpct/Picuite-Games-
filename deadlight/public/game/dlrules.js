@@ -6,14 +6,14 @@
   else root.DLRules = factory(root.DLArenas);
 })(typeof window !== "undefined" ? window : globalThis, function (Ar) {
   const LEVELS = [{ id: "debutant", label: "Apprenti" }, { id: "moyen", label: "Habitué" }, { id: "champion", label: "Champion" }, { id: "prodige", label: "Prodige" }];
-  const LIFE = { court: 9, normal: 14, long: 22 };
+  const LIFE = { court: 8, normal: 12, long: 20 };
   const SCHEMA = [
     { category: "🏁 La partie", rules: [
       { id: "rounds", label: "Nombre de manches", type: "range", min: 1, max: 10, step: 1, default: 5, info: "Chaque manche se joue sur une arène tirée au sort parmi celles que tu as cochées. Les points s'additionnent, donc un joueur éliminé tôt peut remonter." },
       { id: "life", label: "Durée de vie des traînées", type: "cards", default: "normal", options: [
-        { value: "court", label: "Courtes", icon: "⚡", desc: "Neuf secondes. L'arène reste très ouverte, les manches sont nerveuses." },
-        { value: "normal", label: "Normales", icon: "✨", desc: "Quatorze secondes. L'équilibre entre pièges et liberté." },
-        { value: "long", label: "Longues", icon: "🌌", desc: "Vingt-deux secondes. L'arène se remplit, on se retrouve vite enfermé." },
+        { value: "court", label: "Courtes", icon: "⚡", desc: "Huit secondes. L'arène reste très ouverte, les manches sont nerveuses." },
+        { value: "normal", label: "Normales", icon: "✨", desc: "Douze secondes. L'équilibre entre pièges et liberté." },
+        { value: "long", label: "Longues", icon: "🌌", desc: "Vingt secondes. L'arène se remplit, on se retrouve vite enfermé." },
       ] },
       { id: "boost", label: "Boost", type: "bool", default: true, info: "Une touche donne une brève accélération, puis il faut attendre neuf secondes. Désactivé, la vitesse reste constante pour tout le monde." },
       { id: "finalDouble", label: "Dernière manche à points doubles", type: "bool", default: true, info: "Pour que tout se joue jusqu'au bout." },
