@@ -65,7 +65,7 @@
     others.forEach((o) => { if (!o.alive) return; const d = Math.hypot(o.x - me.x, o.z - me.z); if (d < td) { td = d; tgt = o; } });
     let best = null, bestScore = -1e9; const rng = B.rng;
     OPTS.forEach((o) => {
-      if (o.j && (me.jcd > 0 || me.air || rng() > lv.jump)) return;
+      if (o.j && (me.jcd > 0 || me.air || (opt && opt.jumps >= 0 && me.jn >= opt.jumps) || rng() > lv.jump)) return;
       const c = S.cloneBike(me); c.air = me.air; let alive = true, steps = 0, bad = 0;
       for (let k = 0; k < lv.horizon; k++) {
         const s = k < o.n ? o.s : 0; const px = c.x, pz = c.z;

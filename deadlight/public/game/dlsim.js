@@ -35,8 +35,8 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   // état d'une moto, tout ce qui fait avancer la physique
-  const FIELDS = ["x", "z", "y", "vy", "vyg", "h", "w", "sp", "jcd", "bcd", "bst", "stuck"];
-  function newBike(x, z, h) { return { x, z, y: 0, vy: 0, vyg: 0, h, w: 0, sp: P.V0, air: false, jcd: 0, bcd: 0, bst: 0, stuck: 0, alive: true }; }
+  const FIELDS = ["x", "z", "y", "vy", "vyg", "h", "w", "sp", "jcd", "bcd", "bst", "stuck", "jn"];
+  function newBike(x, z, h) { return { x, z, y: 0, vy: 0, vyg: 0, h, w: 0, sp: P.V0, air: false, jcd: 0, bcd: 0, bst: 0, stuck: 0, jn: 0, alive: true }; }
   function copyBike(a, b) { for (let i = 0; i < FIELDS.length; i++) b[FIELDS[i]] = a[FIELDS[i]]; b.air = a.air; b.alive = a.alive; return b; }
   function cloneBike(a) { return copyBike(a, {}); }
   // format compact pour le réseau
@@ -86,7 +86,7 @@
     return hit;
   }
 
-  // un pas de simulation pour une moto. opt.boost dit si le boost est permis. Retourne un point de traînée ou null.
+  // un pas de simulation pour une moto. opt.boost dit si le boost est permis, opt.jumps le nombre de sauts permis par manche, moins un pour illimité. Retourne un point de traînée ou null.
   function stepBike(b, inp, ar, tick, opt) {
     if (!b.alive) return null;
     if (b.jcd > 0) b.jcd = Math.max(0, b.jcd - DT);
@@ -103,7 +103,7 @@
     if (b.w < tw) b.w = Math.min(tw, b.w + rate); else if (b.w > tw) b.w = Math.max(tw, b.w - rate);
     b.h += b.w * DT;
     // saut
-    if (inp.j && !b.air && b.jcd <= 0) { b.air = true; b.vy = P.JV + Math.max(0, b.vyg); b.jcd = P.JCD; b.y += 0.001; }
+    if (inp.j && !b.air && b.jcd <= 0 && (!opt || !(opt.jumps >= 0) || b.jn < opt.jumps)) { b.jn++; b.air = true; b.vy = P.JV + Math.max(0, b.vyg); b.jcd = P.JCD; b.y += 0.001; }
     // déplacement
     const x0 = b.x, z0 = b.z;
     b.x += Math.cos(b.h) * b.sp * DT; b.z += Math.sin(b.h) * b.sp * DT;

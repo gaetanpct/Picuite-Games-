@@ -7,6 +7,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function (Ar) {
   const LEVELS = [{ id: "debutant", label: "Apprenti" }, { id: "moyen", label: "Habitué" }, { id: "champion", label: "Champion" }, { id: "prodige", label: "Prodige" }];
   const LIFE = { court: 11, normal: 17, long: 28 };
+  const JUMPS = { "0": 0, "1": 1, "2": 2, inf: -1 }; // sauts permis par manche, moins un pour illimité
   const SCHEMA = [
     { category: "🏁 La partie", rules: [
       { id: "rounds", label: "Nombre de manches", type: "range", min: 1, max: 10, step: 1, default: 5, info: "Chaque manche se joue sur une arène tirée au sort parmi celles que tu as cochées. Les points s'additionnent, donc un joueur éliminé tôt peut remonter." },
@@ -15,6 +16,12 @@
         { value: "normal", label: "Normales", icon: "✨", desc: "Dix-sept secondes. L'équilibre entre pièges et liberté." },
         { value: "long", label: "Longues", icon: "🌌", desc: "Vingt-huit secondes. L'arène se remplit, on se retrouve vite enfermé." },
       ] },
+      { id: "jumps", label: "Sauts par manche", type: "cards", default: "inf", options: [
+        { value: "0", label: "Aucun", icon: "🚫", desc: "Pas de saut. On reste au sol, les ponts et les rampes décident de tout." },
+        { value: "1", label: "Un seul", icon: "☝️", desc: "Un saut par manche, à garder pour le bon moment." },
+        { value: "2", label: "Deux", icon: "✌️", desc: "Deux sauts par manche." },
+        { value: "inf", label: "Illimités", icon: "♾️", desc: "Autant de sauts que tu veux, avec le délai habituel entre deux." },
+      ], info: "Une rampe lance toujours la moto en l'air, même sans saut. Le compte est remis à zéro à chaque manche." },
       { id: "boost", label: "Boost", type: "bool", default: true, info: "Une touche donne une brève accélération, puis il faut attendre neuf secondes. Désactivé, la vitesse reste constante pour tout le monde." },
       { id: "finalDouble", label: "Dernière manche à points doubles", type: "bool", default: true, info: "Pour que tout se joue jusqu'au bout." },
     ] },
@@ -38,5 +45,5 @@
     return out;
   }
   const placePoints = (n, place) => Math.max(0, n + 1 - place);
-  return { SCHEMA, LEVELS, LIFE, defaults, normalize, placePoints };
+  return { SCHEMA, LEVELS, LIFE, JUMPS, defaults, normalize, placePoints };
 });

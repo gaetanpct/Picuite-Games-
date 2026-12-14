@@ -1891,3 +1891,15 @@ Seul le dossier deadlight change.
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier deadlight en entier et le fichier README.md. Il n'y a rien à supprimer.
 
+
+
+## Soixante-septième mise à jour, sauts limités par manche dans Deadlight
+
+- Nouveau réglage du salon, Sauts par manche, avec quatre choix, aucun, un seul, deux ou illimités. Le choix par défaut reste illimité, comme avant.
+- Le compte est tenu par la physique partagée, donc le serveur et chaque navigateur comptent exactement pareil et un saut refusé est refusé partout. Le compte repart de zéro à chaque manche.
+- Une rampe lance toujours la moto en l'air, même quand il n'y a plus de saut, car ce n'est pas un saut du pilote.
+- À l'écran, la jauge de saut affiche le nombre de sauts restants. Avec aucun saut, la jauge et le bouton de saut sur téléphone disparaissent. Les pilotes automatiques respectent la limite.
+- Vérifié, la physique refuse bien les sauts au-delà de la limite pour chacun des quatre choix, des parties de pilotes automatiques tournent sans erreur avec un et zéro saut, la simulation réseau reste propre, et dans un navigateur la jauge passe de un à zéro après un saut. Non vérifié, une partie réelle à plusieurs humains.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier deadlight en entier et le fichier README.md. Il n'y a rien à supprimer.

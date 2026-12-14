@@ -56,7 +56,7 @@
       <div class="dl-btns"><button class="dl-btn" id="dl-snd" title="Son">🔊</button><button class="dl-btn" id="dl-menu" title="Menu">⚙️</button></div>
       <div class="dl-banner" id="dl-banner"></div><div class="dl-warn" id="dl-warn">Tu es bloqué, bouge vite</div>
       <div class="dl-speed" id="dl-speed"><b id="dl-kmh">0</b><span>km/h</span><i><s id="dl-spbar"></s></i></div>
-      <div class="dl-gauges"><div class="dl-g ready" id="dl-gj"><em>Espace</em>SAUT<i><s></s></i></div><div class="dl-g boost ready" id="dl-gb"><em>Maj</em>BOOST<i><s></s></i></div></div>
+      <div class="dl-gauges"><div class="dl-g ready" id="dl-gj"><em>Espace</em>SAUT<span id="dl-jl"></span><i><s></s></i></div><div class="dl-g boost ready" id="dl-gb"><em>Maj</em>BOOST<i><s></s></i></div></div>
       <div class="dl-touch" id="dl-touch"><div id="dl-tl">◀</div><div id="dl-tr">▶</div></div><div class="dl-tbtn a" id="dl-ta">VITESSE</div><div class="dl-tbtn j" id="dl-tj">SAUT</div><div class="dl-tbtn b" id="dl-tb">BOOST</div>
       <div class="dl-keys" id="dl-keys">Gauche et droite pour tourner · Haut pour accélérer · Espace pour sauter · Maj pour le boost</div>
       <div class="dl-ov" id="dl-end"></div><div class="dl-ov" id="dl-over"></div><div class="dl-ov" id="dl-pause"></div>`;
@@ -269,7 +269,7 @@
     if (me && !G.deadMine) {
       kmh = me.sp * S.P.KMH;
       const jr = clamp(1 - me.jcd / S.P.JCD, 0, 1), br = r.boost ? clamp(me.bst > 0 ? me.bst / S.P.BDUR : 1 - me.bcd / S.P.BCD, 0, 1) : 0;
-      const gj = $("#dl-gj"), gb = $("#dl-gb"); gj.classList.toggle("ready", jr >= 1 && !me.air); gj.querySelector("s").style.width = jr * 100 + "%"; gb.style.display = r.boost ? "" : "none"; gb.classList.toggle("ready", me.bcd <= 0); gb.querySelector("s").style.width = br * 100 + "%";
+      const lim = typeof r.jumps === "number" ? r.jumps : -1, left = lim < 0 ? 99 : Math.max(0, lim - (me.jn || 0)); const jr2 = left > 0 ? jr : 0; const gj = $("#dl-gj"), gb = $("#dl-gb"); gj.style.display = lim === 0 ? "none" : ""; const tj = $("#dl-tj"); if (tj) tj.style.display = lim === 0 ? "none" : ""; const jl = $("#dl-jl"); if (jl) jl.textContent = lim > 0 ? " ×" + left : ""; gj.classList.toggle("ready", jr2 >= 1 && !me.air); gj.querySelector("s").style.width = jr2 * 100 + "%"; gb.style.display = r.boost ? "" : "none"; gb.classList.toggle("ready", me.bcd <= 0); gb.querySelector("s").style.width = br * 100 + "%";
       const warn = $("#dl-warn"); const w = me.stuck > 1.2 && G.phaseNow === "play"; warn.style.opacity = w ? 1 : 0; if (w) { warn.textContent = "Bloqué, explosion dans " + Math.max(0, Math.ceil(S.P.STUCK - me.stuck)) + " s"; if (Math.floor(me.stuck * 4) !== G.lastWarn) { G.lastWarn = Math.floor(me.stuck * 4); sfx.warn(); } }
       if (me.air && !G.wasAir) sfx.jump(); if (!me.air && G.wasAir) sfx.land(); G.wasAir = me.air; if (me.bst > 0 && !G.wasBoost) sfx.boost(); G.wasBoost = me.bst > 0;
       engine(G.phaseNow === "play", me.sp);
@@ -352,7 +352,7 @@
       { title: "Le but", text: "Ta moto avance toute seule et laisse derrière elle un mur de lumière. Si tu touches une traînée, la tienne comme celle des autres, ta moto explose. Le dernier pilote en vie remporte la manche et les points vont aux derniers à tomber." },
       { title: "Tourner", text: "Flèches gauche et droite. La moto a du poids, elle tourne progressivement et ne s'arrête jamais. Sur téléphone, touche la moitié gauche ou droite de l'écran." },
       { title: "La vitesse", text: "Ta moto avance toujours à vitesse automatique, assez tranquille. Maintiens la flèche haut pour accélérer jusqu'à un palier, le même pour tout le monde, et relâche pour revenir à la vitesse automatique. Plus on va vite, plus la moto tourne large." },
-      { title: "Sauter", text: "Espace fait sauter la moto. En l'air, la traînée que tu laisses reste en hauteur, donc on peut passer dessous, et toi tu peux survoler celles du sol. Il y a un long délai avant le saut suivant, donc réfléchis." },
+      { title: "Sauter", text: "Espace fait sauter la moto, dans la limite fixée dans les réglages du salon, aucun, un, deux ou illimité. En l'air, la traînée que tu laisses reste en hauteur, donc on peut passer dessous, et toi tu peux survoler celles du sol. Il y a un long délai avant le saut suivant, donc réfléchis." },
       { title: "Ta propre traînée", text: "Elle devient dangereuse pour toi après une fraction de seconde. Ne te piège pas tout seul. Les traînées disparaissent peu à peu, de la plus ancienne à la plus récente." },
       { title: "Le boost", text: "Maj donne une courte accélération, puis une longue recharge. Il peut être désactivé dans les réglages du salon." },
       { title: "Les murs", text: "Rester bloqué plus de cinq secondes contre un mur ou un obstacle fait exploser ta moto, pour éviter de se cacher dans un coin." },
