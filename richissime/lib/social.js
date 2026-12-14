@@ -6,6 +6,8 @@
 // ============================================================
 const R = require("./rules");
 const C = require("./core");
+const GF = require("./gifts");
+const PERSO = require("./persona");
 const FX = require("./fx");
 const { pick, POOLS } = require("./pools");
 
@@ -457,7 +459,7 @@ function doSteal(g, p, t, a) {
   const loot = Math.floor(t.cash * pct);
   if (loot < 50) { p.yearLog.push("🦹 " + t.name + " n'avait presque rien à voler."); return; }
   let pr = 0.5 + (p.stats.intel - t.stats.intel) / 220 + (p.traits.courage - 50) / 300 - (t.traits.prudent - 50) / 250 - { petit: 0, moyen: 0.08, gros: 0.18 }[a.tier];
-  if (p.flags.bagout) pr += 0.05;
+  pr += 0.05 * !!p.flags.bagout + GF.mod(p, "social");
   pr = C.clamp(pr, 0.12, 0.88);
   if (g.rng() < pr) {
     t.cash -= loot; p.cash += loot; g._loot = loot;
@@ -479,7 +481,7 @@ function doSteal(g, p, t, a) {
   }
 }
 function doRumor(g, p, t) {
-  let pr = 0.68 + (p.flags.bagout ? 0.1 : 0) + (p.stats.charme - 50) / 400;
+  let pr = 0.68 + (p.flags.bagout ? 0.1 : 0) + GF.mod(p, "social") + (p.stats.charme - 50) / 400;
   if (g.rng() < pr) {
     t.stats.repute = C.clamp(t.stats.repute - 12, 0, 100); t.stats.bonheur = C.clamp(t.stats.bonheur - 5, 0, 100);
     p.traits.bonte = C.clamp(p.traits.bonte - 3, 0, 100); p.traits.honnete = C.clamp(p.traits.honnete - 3, 0, 100);
@@ -542,10 +544,10 @@ function botRespond(g, o) {
   else if (a.kind === "faire_la_paix" || a.kind === "derniere_reconciliation") {
     // la rancune s'use, chaque refus rend l'acceptation suivante plus probable, et un caractère sage pardonne plus volontiers
     const kind = (t.traits.bonte || 50) / 400 + (t.traits.honnete || 50) / 600;
-    const p = Math.max(0.5, Math.min(0.95, 0.88 - bd.riv / 260 + bd.aff / 400 + (bd.peaceNo || 0) * 0.1 + kind - (g.settings.aiStyle === "enfer" ? 0.12 : 0)));
+    const p = Math.max(0.5, Math.min(0.95, 0.88 - bd.riv / 260 + bd.aff / 400 + (bd.peaceNo || 0) * 0.1 + kind - (g.settings.aiStyle === "enfer" ? 0.12 : 0) + PERSO.f(t, "forgive", 0)));
     yes = r < p; bd.peaceNo = yes ? 0 : (bd.peaceNo || 0) + 1;
   }
-  else yes = r < 0.55 + bd.aff / 250 - bd.riv / 150;
+  else yes = r < 0.55 + bd.aff / 250 - bd.riv / 150 + PERSO.f(t, "accept", 0);
   applyOffer(g, o, yes, yes && a.kind === "ask" && g.rng() < 0.4 ? "half" : yes ? "yes" : "no");
 }
 function botAction(g, p, peaceful) {
@@ -554,12 +556,12 @@ function botAction(g, p, peaceful) {
   // un robot rancunier frappe plus souvent, surtout si on lui a fait du mal ou s'il a un rival déclaré
   const heat = (o) => Math.max.apply(null, o.targets.map((s) => SK.bond(g, p.seat, s).riv));
   const mean = peaceful && !(p.traits.honnete < 35 && (p.hab ? p.hab.risk / Math.max(1, p.hab.n) : 0) >= 1.5);
-  const ws = offer.map((o) => { const sp = SK.byId[o.id]; if (mean && sp.hostile) return 0; return (sp.hostile ? (g.settings.aiStyle === "sage" ? 0.08 : g.settings.aiStyle === "enfer" ? 0.9 : 0.5) * (1 + heat(o) / 12) * (o.id === "contrat_tueur" ? 0.35 : 1) : 1) * (sp.prio > 0 ? 2 : 1) * (sp.grp === "reaction" ? 3 : 1); });
+  const ws = offer.map((o) => { const sp = SK.byId[o.id]; if (mean && sp.hostile) return 0; return (sp.hostile ? (g.settings.aiStyle === "sage" ? 0.08 : g.settings.aiStyle === "enfer" ? 0.9 : 0.5) * PERSO.f(p, "hostile", 1) * (1 + heat(o) / (PERSO.f(p, "grudge", false) ? 5 : 12)) * (o.id === "contrat_tueur" ? 0.35 : 1) : 1) * (sp.prio > 0 ? 2 : 1) * (sp.grp === "reaction" ? 3 : 1); });
   const tot = ws.reduce((x, y) => x + y, 0);
   if (tot <= 0) return null;
   let r = g.rng() * tot, o = offer[offer.length - 1];
   for (let i = 0; i < offer.length; i++) { r -= ws[i]; if (r <= 0) { o = offer[i]; break; } }
-  const t = g.players[pick(g.rng, o.targets)];
+  const t = g.players[PERSO.f(p, "grudge", false) ? o.targets.reduce((b, s2) => (SK.bond(g, p.seat, s2).riv > SK.bond(g, p.seat, b).riv ? s2 : b), o.targets[0]) : pick(g.rng, o.targets)];
   const v = validate(g, p, { kind: o.id, target: t.seat, amount: Math.max(100, Math.floor(p.cash * 0.1)), tier: "petit", game: duelsFor(p, t)[0], rate: 8, years: 3 });
   return v.ok ? v.action : null;
 }
@@ -802,7 +804,8 @@ function planGroup(g) {
     peu: [0.16, 0.12, 0.15, 0.22, 0.35, 0.6, 0.85],
     rare: [0.08, 0.07, 0.09, 0.13, 0.2, 0.4, 0.7],
   }[g.settings.social] || [0.28, 0.24, 0.3, 0.42, 0.62, 0.85, 1];
-  const freq = gap >= 7 ? 1 : H[gap];
+  // en mode deux ans par deux ans la scène n'est tentée qu'une année sur deux, la chance est relevée pour garder le même rythme
+  const freq = gap >= 7 ? 1 : Math.min(1, H[gap] * (g.step > 1 ? 1.6 : 1));
   if (g.rng() >= freq) return false;
   g.lastGroup = g.round;
   const age = g.age;

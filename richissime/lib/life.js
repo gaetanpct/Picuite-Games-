@@ -8,7 +8,6 @@
 const IN = require("./interests");
 const C = require("./core");
 const kit = require("./lifekit");
-const GOALS = require("./goals");
 require("./choices");
 
 const LIST = kit.LIST;
@@ -129,7 +128,7 @@ function offer(g, p) {
       const fit = pr.fit ? pr.fit(p, g) : 1;
       let lf = 1;
       if (pr.tag === "loufoque") lf = C.lerp([0, 0.4, 1, 2.2], p.cfg.loufoque) || 1;
-      return base * fit * lf * GOALS.boost(p, pr) * freshness(p, g, pr) * (0.65 + rng() * 0.7);
+      return base * fit * lf * freshness(p, g, pr) * (0.65 + rng() * 0.7);
     });
     const total = ws.reduce((a, b) => a + b, 0);
     if (total <= 0) break;
@@ -173,7 +172,7 @@ function offerPro(g, p) {
         const cap = Math.max(2, Math.ceil(n / 2));
         if ((used[pr.grp] || 0) >= cap) return 0;
         const mainBoost = Array.isArray(pr.ctx) && pr.ctx.includes(main) ? 1.5 : 1;
-        return base * fit * lf * mainBoost * GOALS.boost(p, pr) * freshness(p, g, pr) * (0.65 + rng() * 0.7);
+        return base * fit * lf * mainBoost * freshness(p, g, pr) * (0.65 + rng() * 0.7);
       });
       const total = ws.reduce((a, b) => a + b, 0);
       if (total <= 0) break;

@@ -19,15 +19,8 @@ const TRAITS = {
   prudent: { l: "Prudence", ic: "🛡️" },
 };
 
-// Dons de naissance, choisis à la création du personnage
-const GIFTS = {
-  cerveau: { l: "Petit génie", ic: "🧠", d: "+20 Intelligence. Les études te seront plus faciles.", stats: { intel: 20 } },
-  charme: { l: "Beau gosse", ic: "✨", d: "+20 Charme et +5 Réputation. Tout le monde t'adore.", stats: { charme: 20, repute: 5 } },
-  sante: { l: "Santé de fer", ic: "💪", d: "+15 Santé et +10 Forme. Tu vivras probablement plus longtemps.", stats: { sante: 15, sport: 10 } },
-  chance: { l: "Ange gardien", ic: "😇", d: "Tu survis à une mort certaine, une fois dans ta vie.", flags: ["ange_gardien"] },
-  famille: { l: "Fonds fiduciaire", ic: "🏦", d: "Une tante riche te lègue 8 000 € à tes 18 ans.", flags: ["fiducie"] },
-  bagout: { l: "Grande gueule", ic: "🗣️", d: "+10 Charme, +15 Sociabilité. Tes actions envers les autres joueurs réussissent plus souvent.", stats: { charme: 10 }, traits: { sociable: 15 }, flags: ["bagout"] },
-};
+// Dons de naissance, définis dans gifts.js
+const GIFTS = require("./gifts").GIFTS;
 
 // Tranches d'âge
 function stageOf(age) {
@@ -39,13 +32,30 @@ function stageOf(age) {
 }
 const STAGE_LABEL = { enfance: "Enfance", ado: "Adolescence", jeune: "Jeunesse", adulte: "Âge adulte", senior: "Sagesse" };
 
-// Niveaux de vie, choisis librement. Le coût multiplie les dépenses courantes.
+// Niveaux de vie, choisis librement. Les dépenses se calculent ainsi
+// dépenses = 14 500 x needs + comfort x confort(revenu net propre), plus wealth x fortune propre au dessus de 200 000.
+// Les facteurs sont réglables ici. short est la ligne toujours visible, d est le détail caché derrière un bouton.
 const LIFESTYLES = {
-  frugal: { l: "Sobre", ic: "🥔", cost: 0.7, bonheur: -1, d: "Dépenses réduites de 30 pour cent. Tu es plus prudent et tu gardes de la marge, mais tu sors moins, tu rencontres moins de monde et ton moral baisse un peu." },
-  normal: { l: "Normal", ic: "🏠", cost: 1, bonheur: 0, d: "Un train de vie tranquille. Aucun bonus, aucun risque particulier." },
-  luxe: { l: "Luxueux", ic: "🥂", cost: 2.2, bonheur: 2, d: "Dépenses multipliées par 2,2. Plus de bonheur, de charme et de réputation, un réseau qui s'élargit et des rencontres utiles pour tes projets. En contrepartie, des dépenses qui dérapent parfois et des jaloux." },
-  folie: { l: "Démesuré", ic: "🛥️", cost: 4, bonheur: 3, d: "Dépenses multipliées par 4. Yachts, caviar, paparazzis. Beaucoup de bonheur, de réputation et de contacts de haut vol, mais la santé en pâtit, les scandales guettent et la facture est lourde." },
+  frugal: { l: "Sobre", ic: "🥔", cost: 0.7, needs: 0.8, comfort: 0.6, wealth: 0, bonheur: -1,
+    short: "Tu dépenses peu et tu gardes de la marge. Moins de sorties et de rencontres.",
+    d: "Le besoin et le confort sont réduits, environ un tiers du salaire part en dépenses. Tu gardes de la marge, ton argent travaille un peu mieux (un petit bonus d'épargne), ta santé tient. En contrepartie tu sors moins, tu rencontres moins de monde, ton réseau et ton moral baissent un peu, et les occasions mondaines passent sans toi." },
+  normal: { l: "Normal", ic: "🏠", cost: 1, needs: 1, comfort: 1, wealth: 0, bonheur: 0,
+    short: "Un train de vie tranquille, sans bonus ni risque particulier.",
+    d: "Un train de vie tranquille. À petit salaire environ deux tiers du revenu part en dépenses, puis la part diminue quand le revenu monte. Aucun bonus, aucun risque particulier." },
+  luxe: { l: "Luxueux", ic: "🥂", cost: 2.2, needs: 1.15, comfort: 1.5, wealth: 0.003, bonheur: 2,
+    short: "Plus de confort, de réseau et de réputation. Les dépenses suivent, et les scandales rôdent.",
+    d: "Les dépenses montent nettement, environ les trois quarts d'un salaire de cent mille euros, avec en plus une charge sur ta fortune (résidences, personnel). Tu gagnes du bonheur, du charme, de la réputation et un réseau qui s'élargit. De nouveaux choix mondains apparaissent (clubs privés, galas, voyages haut de gamme). En contrepartie, des dépenses imprévues et des scandales légers. Si ton argent ne suit plus pendant deux ans, tu redescends d'un cran." },
+  folie: { l: "Démesuré", ic: "🛥️", cost: 4, needs: 1.3, comfort: 2.2, wealth: 0.01, bonheur: 3,
+    short: "Yachts, caviar, paparazzis. Contacts de haut vol, santé qui en pâtit, ruine possible.",
+    d: "Presque tout ton salaire y passe jusqu'à des revenus très élevés, et une part de ta fortune s'envole chaque année (yacht, équipage, résidences). Beaucoup de bonheur, de réputation et de contacts de haut vol, accès aux grandes affaires. Mais la santé en pâtit, les scandales sont fréquents et un salaire modeste ne suffit pas. Si ton argent ne suit plus pendant deux ans, tu redescends d'un cran avec fracas." },
 };
+// Part du revenu net propre qui devient du confort, par tranche (taux marginaux). Réglable.
+const COMFORT_BRACKETS = [[22000, 80000, 0.55], [80000, 300000, 0.35], [300000, 2000000, 0.18], [2000000, 1e12, 0.06]];
+function comfortOf(income) {
+  let t = 0;
+  COMFORT_BRACKETS.forEach(([lo, hi, r]) => { t += Math.max(0, Math.min(income, hi) - lo) * r; });
+  return t;
+}
 
 // Diplômes. rank = niveau d'études.
 const DIPLOMAS = {
@@ -88,6 +98,7 @@ const TRACKS = {
 
 Object.assign(TRACKS, require("./tracks_extra"));
 Object.assign(TRACKS, require("./tracks_more"));
+Object.assign(TRACKS, require("./tracks_exceptionnelles"));
 // Équilibre des carrières. Les métiers savants (médecin, ingénieur, financier, avocat) rapportent plus haut dans l'échelle,
 // et certains reçoivent des primes ou des honoraires variables, pour qu'ils bâtissent une belle fortune sans coup de chance.
 {
@@ -120,9 +131,8 @@ const ASSET_KINDS = {
   voiture: { l: "Voiture", ic: "🚗", g: -0.12, v: 0.03, liquid: false, risk: 0 },
   entreprise: { l: "Entreprise", ic: "🏭", g: 0.04, v: 0.4, liquid: false, risk: 4 },
   art: { l: "Œuvre d'art", ic: "🖼️", g: 0.03, v: 0.28, liquid: false, risk: 3 },
+  venture: { l: "Placement concret", ic: "🏪", g: 0.0, v: 0.0, liquid: false, risk: 3 },
   loufoque: { l: "Trésor farfelu", ic: "🦄", g: 0.0, v: 0.2, liquid: false, risk: 3 },
-  // ---- parts de destin, on mise sur une personne (voir destin.js). Elles ne suivent pas les marchés ----
-  destin: { l: "Parts de destin", ic: "🎯", g: 0, v: 0, liquid: false, risk: 3 },
 };
 // Placements disponibles dans le menu Finance (investissement libre), du plus sûr au plus risqué
 const INVEST_KINDS = ["livret", "obligations", "or", "pierre", "etf", "actions", "matieres", "crypto", "startup", "levier"];
@@ -140,7 +150,7 @@ function baseMortality(age) {
 const TIMERS = { none: 0, fast: 25, normal: 45, slow: 90 };
 
 module.exports = {
-  STATS, TRAITS, GIFTS, stageOf, STAGE_LABEL, LIFESTYLES, DIPLOMAS, TRACKS, ASSET_KINDS, INVEST_KINDS, baseMortality, TIMERS,
+  STATS, TRAITS, GIFTS, stageOf, STAGE_LABEL, LIFESTYLES, COMFORT_BRACKETS, comfortOf, DIPLOMAS, TRACKS, ASSET_KINDS, INVEST_KINDS, baseMortality, TIMERS,
   // les choix de vie vivent dans life.js (chargé à la demande pour éviter un cycle de dépendances)
   get PROJECTS() { return require("./life").LIST; },
 };

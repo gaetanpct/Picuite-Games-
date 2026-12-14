@@ -173,7 +173,7 @@ function check(p, need, g, x) {
       case "chance": if (!((g ? g.rng() : Math.random()) < v)) return false; break;
       case "fn": if (!v(p, g, x)) return false; break;
       case "kind": break;
-      default: throw new Error("condition inconnue : " + k);
+      default: throw new Error("condition inconnue " + k);
     }
   }
   return true;

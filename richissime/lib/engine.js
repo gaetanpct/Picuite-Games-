@@ -10,12 +10,15 @@ const kit = require("./content");
 const { POOLS, pick, firstName } = require("./pools");
 const settingsLib = require("./settings");
 const social = require("./social");
-const DES = require("./destin");
 const sys = require("./sys");
 const life = require("./life");
 const EXP = require("./experience");
 const JU = require("./justice");
 const PROCHE = require("./proche");
+const GF = require("./gifts");
+const PERSO = require("./persona");
+const PL = require("./placements");
+const QU = require("./quests");
 
 const HABITS = {
   sport: { key: "sport", stat: "sport", spill: { charme: 1, sante: 1, courage: 0.4 }, ic: "💪", flag: "athletique", milestone: ["Trois ans de régularité. Ton corps change, ton allure aussi, et les regards avec.", "Six ans à t'entretenir. Ta silhouette et ta confiance te précèdent dans toutes les pièces.", "Dix ans de discipline. Tu es devenu(e) quelqu'un qu'on remarque dès l'entrée."], click: "Un déclic à la salle. Tu repousses tes limites, et ton charme grimpe avec ta forme." },
@@ -80,6 +83,14 @@ const isKey = (e, level) => stakes(e) >= THRESHOLDS[Math.min(level || 0, 2)];
 
 return { stakes, isKey, THRESHOLDS };
 })();
+// Les caps de l'année accélérée. Chaque cap pousse certains groupes de choix pour le pilote automatique, g est la liste des groupes, w le poids
+const CAPS = {
+  carriere: { l: "Carrière", ic: "💼", d: "Études, travail, promotions", g: /^(travail|emploi|etudes|carriere|pro_)/, w: 2.2 },
+  argent: { l: "Argent", ic: "💰", d: "Placements, affaires, richesse", g: /^(argent|casino)/, w: 2.2 },
+  amour: { l: "Amour et famille", ic: "💞", d: "Couple, enfants, proches", g: /^(amour|famille|social)/, w: 2.2 },
+  aventure: { l: "Aventure", ic: "🧭", d: "Voyages, sport, arts, folies", g: /^(voyage|sport|arts|lunaire|parcours|loisir)/, w: 2 },
+  calme: { l: "Tranquillité", ic: "🌿", d: "Santé, repos, routine", g: /^(sante|culture|loisir)/, w: 1.6, routine: 3, avoid: /^(louche|casino|prison)/ },
+};
 const SHADY = ["magouille", "contrebande", "faux_diplome", "detournement", "sabotage_collegue", "incendie_assurance", "casse_bande", "evasion", "fausse_maladie", "fausses_montres", "pari_clandestin", "soiree_clandestine"];
 const PROJECT_FLAGS = ["cherche_amour", "en_voyage", "fete_annee", "magouille_annee", "side_annee", "travail_acharne", "famille_annee", "formation_annee", "epargne_annee", "sport_annee", "soin_annee"];
 
@@ -107,6 +118,7 @@ class Game {
     this.players = [];
     this.gazette = [];
     this.offers = [];
+    this.mailbox = [];
     this.loans = [];
     this.companies = [];
     this.bonds = {};
@@ -119,11 +131,45 @@ class Game {
     this.chat = [];
     this.history = [];
     this.startAge = 8;
-    this.step = this.settings.pace === "quinquennal" ? 3 : 1;
-    this.keyCount = Number(this.settings.keyCount) || 3;
+    this.step = (this.settings.pace === "biennal" || this.settings.pace === "quinquennal") ? 2 : 1;
+    this.keyCount = Number(this.settings.keyCount) || 2;
     this.age = this.startAge;
     this.endedReason = null;
     (opts.players || []).forEach((info, seat) => this.players.push(this._newChar(info, seat)));
+  }
+
+  // ---------- compatibilité avec les anciennes parties sauvegardées ----------
+  // Appelée à la restauration d'une partie. Elle met l'état à niveau sans jamais planter, chaque ajout de mise à jour y déclare sa conversion.
+  migrateState() {
+    const out = [];
+    (this.players || []).forEach((p) => {
+      if (!p) return;
+      if (p.gift && !R.GIFTS[p.gift]) p.gift = GF.fix(p.gift);
+      if (p.bot && !p.persona) p.persona = PERSO.roll(this.rng);
+      // Miser sur quelqu'un n'existe plus, les parts sont rachetées à leur valeur actuelle
+      if (Array.isArray(p.assets)) {
+        const old = p.assets.filter((a) => a && a.destin);
+        if (old.length) {
+          const v = Math.round(old.reduce((t, a) => t + (Number(a.value) || 0), 0));
+          p.cash = (Number(p.cash) || 0) + v;
+          p.assets = p.assets.filter((a) => a && !a.destin);
+          if (v > 0) (p.yearLog = p.yearLog || []).push("🎯 Miser sur quelqu'un n'existe plus, tes parts ont été rachetées pour " + C.fmt(v) + ".");
+        }
+      }
+      delete p.goal;
+      if (p.mem) delete p.mem.destinBets;
+      if (Array.isArray(p.queue)) p.queue = p.queue.filter((q) => q && !/^destin_proche/.test(q.id) && (q.id.indexOf("sys:") === 0 || kit.byId[q.id]));
+      if (Array.isArray(p.forced)) p.forced = p.forced.filter((f) => f && !/^destin_proche/.test(f.id));
+    });
+    if (!Array.isArray(this.mailbox)) this.mailbox = [];
+    if (this.settings) {
+      if (this.settings.pace === "quinquennal") this.settings.pace = "biennal";
+      this.step = this.settings.pace === "biennal" ? 2 : 1;
+      this.keyCount = Math.max(1, Math.min(4, Number(this.settings.keyCount) || 2));
+      delete this.settings.goals;
+      if (this.settings.ending === "objectif") this.settings.ending = "vote";
+    }
+    return out;
   }
 
   // ---------- création ----------
@@ -131,7 +177,7 @@ class Game {
     const rng = this.rng;
     const gender = info.gender === "f" ? "f" : "m";
     const giftIds = Object.keys(R.GIFTS);
-    const gift = this.settings.giftMode === "chaos" ? giftIds[Math.floor(rng() * giftIds.length)] : (R.GIFTS[info.gift] ? info.gift : "cerveau");
+    const gift = this.settings.giftMode === "chaos" ? giftIds[Math.floor(rng() * giftIds.length)] : GF.fix(info.gift);
     const chaos = (v, opts) => (v === "chaos" ? opts[Math.floor(rng() * opts.length)] : v);
     const cfg = {
       startClass: chaos(this.settings.startClass, ["modeste", "moyenne", "aisee"]),
@@ -140,7 +186,7 @@ class Game {
     };
     const j = () => Math.floor(rng() * 7) - 3;
     const p = {
-      seat, name: info.name, gender, bot: !!info.bot, auto: false, gift, cfg,
+      seat, name: info.name, gender, bot: !!info.bot, auto: false, gift, cfg, persona: info.bot ? PERSO.roll(rng) : null,
       life: { income: 0, expenses: 0, gains: 0, losses: 0 },
       avatar: info.avatar || { acc: "🎩", color: "#c9a13b" },
       age: this.age, alive: true, death: null, dying: null,
@@ -157,11 +203,7 @@ class Game {
       botAt: 0, missed: 0, pendingEvents: [],
       mem: { peakNet: 0, richYears: 0, poorYears: 0, bigLossAt: null, ruinedAt: null, divorces: 0, kidsLost: 0, jailYears: 0, fired: 0, tracksTried: {} }, arcs: {}, forced: [], lifeSeen: {}, lifeDone: {}, lifeOffer: [], socialOffer: [], project: null,
     };
-    require("./goals").assign(this, p, info.goal);
-    const G = R.GIFTS[gift];
-    if (G.stats) Object.keys(G.stats).forEach((k) => { p.stats[k] += G.stats[k]; });
-    if (G.traits) Object.keys(G.traits).forEach((k) => { p.traits[k] += G.traits[k]; });
-    if (G.flags) G.flags.forEach((f) => { p.flags[f] = 1; });
+    GF.applyStart(p);
     const cls = cfg.startClass;
     p.cash = cls === "aisee" ? 500 : cls === "modeste" ? 40 : 150;
     p.flags["classe_" + cls] = 1;
@@ -240,6 +282,7 @@ class Game {
       this._rollFate(p);
       p.lifeOffer = life.offer(this, p);
       p.proOffer = life.offerPro(this, p);
+      if (!p.bot && p.age >= 18) PL.ensureOffers(this, p);
       p.socialOffer = this.alivePlayers().length > 1 && social.offerActions ? social.offerActions(this, p) : [];
     });
     this.offers = [];
@@ -308,7 +351,6 @@ class Game {
     if (nw >= 0) m.inRuin = false;
     if (p.prison) m.jailYears++;
     if (p.job) m.tracksTried[p.job.track] = (m.tracksTried[p.job.track] || 0) + 1;
-    require("./goals").track(p);
     const kids = p.npcs.filter((n) => n.kind === "child" && !n.alive).length;
     m.kidsLost = Math.max(m.kidsLost, kids);
   }
@@ -437,7 +479,9 @@ class Game {
       const v = PROCHE.validate(this, p, plan.proche);
       if (v.ok) proche = v.sel; else if (strict) return { ok: false, error: v.error || "Action impossible." };
     }
-    return { ok: true, plan: { project: project.id, social: act, pro, proche } };
+    const cap = CAPS[plan.cap] ? plan.cap : (p.cap || null);
+    if (cap) p.cap = cap;
+    return { ok: true, plan: { project: project.id, social: act, pro, proche, cap } };
   }
 
   submitAgenda(seat, plan) {
@@ -482,6 +526,14 @@ class Game {
   _piloted(p) { return !p.bot && (this.turbo || p.auto); }
 
   // Gère l'argent à sa place, avec des placements dans ses habitudes
+  // les robots blanchissent une partie de leur liquide caché quand il devient gros
+  _botLaunder(p) {
+    const d = JU.dirty(p);
+    if (d < 8000 || this.rng() < 0.35) return;
+    const ch = this.rng() < 0.5 ? "resto" : this.rng() < 0.6 ? "immo" : "facade";
+    const r = this.finance(p.seat, { op: "launder", channel: ch, amount: Math.round(d * 0.5) });
+    if (!r.ok && ch !== "resto") this.finance(p.seat, { op: "launder", channel: "resto", amount: Math.round(d * 0.5) });
+  }
   _pilotFinance(p) {
     const h = p.hab;
     const cost = Math.max(6000, (p.lastNetSalary || 0) * 0.5);
@@ -498,29 +550,33 @@ class Game {
       const kind = used || (risk >= 1.8 ? "actions" : risk >= 1 ? "etf" : "livret");
       this.finance(p.seat, { op: "invest", kind, amount: Math.floor(spare * (risk >= 1.8 ? 0.5 : 0.35)) });
     }
-    // qui a déjà misé sur des gens continue de le faire
-    if (p.mem.destinBets && this.rng() < 0.5) DES.bot(this, p, true);
   }
 
   _botAgenda(p, silent) {
     const rng = this.rng;
     const careful = (!!silent || this._piloted(p)) && !p.bot;
     const AI = this.settings.aiStyle === "sage" ? { shady: 0.3, ill: 0.3 } : this.settings.aiStyle === "enfer" ? { shady: 4, ill: 3.5 } : { shady: 2.5, ill: 2 };
+    AI.shady *= PERSO.f(p, "shady", 1); AI.ill *= PERSO.f(p, "ill", 1);
     const riskOk = careful && this._habRisk(p) >= 2 ? 0.12 : 0;
     const avail = this.availableProjects(p).filter((x) => !SHADY.includes(x.id) || (!careful && rng() < Math.min(0.85, 0.15 * AI.shady)) || rng() < riskOk);
     // les robots aiment avancer dans leur parcours (examen, rendez-vous, candidature)
     const H = careful ? p.hab : null;
     const habW = (x) => { if (!H) return 1; const gsum = Math.max(1, Object.values(H.grp).reduce((a, b) => a + b, 0)); return 1 + Math.min(3, (H.proj[x.id] || 0) * 0.8) + 3 * ((H.grp[x.grp] || 0) / gsum); };
-    const ws = avail.map((x) => habW(x) * (x.step ? 3 : 1) * (/mafia|monter_en_grade|prendre_la_tete|cartel_|pari_fou/.test(x.id) ? AI.ill * 1.5 : 1) * (x.id === "routine" ? 0.3 : 1) * (x.cost && x.cost > p.cash * 0.5 ? 0.3 : 1));
+    const CP = silent ? CAPS[p.cap] : null;
+    const capW = (x) => (!CP ? 1 : (CP.g.test(x.grp || "") ? CP.w : 1) * (CP.avoid && CP.avoid.test(x.grp || "") ? 0.3 : 1) * (CP.routine && x.id === "routine" ? CP.routine : 1));
+    const ws = avail.map((x) => capW(x) * habW(x) * PERSO.grpWeight(p, x.grp) * (x.step ? 3 : 1) * (/mafia|monter_en_grade|prendre_la_tete|cartel_|pari_fou/.test(x.id) ? AI.ill * 1.5 : 1) * (x.id === "routine" ? 0.3 : 1) * (x.cost && x.cost > p.cash * 0.5 ? 0.3 : 1));
     let r = rng() * ws.reduce((a, b) => a + b, 0), pr = avail[avail.length - 1];
     for (let i = 0; i < avail.length; i++) { r -= ws[i]; if (r <= 0) { pr = avail[i]; break; } }
     // pendant les années silencieuses, on garde le cap choisi par le joueur quand c'est encore possible
     const keep = (silent || careful) && p.lastPick && p.lastPick.project ? avail.find((x) => x.id === p.lastPick.project && x.id !== "routine") : null;
     if (keep && rng() < 0.6) pr = keep;
     // le bot gère un peu son argent
-    if (careful) this._pilotFinance(p); else { if (p.cash > 8000 && rng() < 0.4) social.botFinance(this, p); DES.bot(this, p, false); }
+    this._botLaunder(p);
+    if (p.bot) PL.botPlay(this, p);
+    if (p.bot && p.persona && p.age >= 18) { const ls = PERSO.lifestyleFor(p, p.lastNetSalary || 0); if (ls && R.LIFESTYLES[ls] && p.lifestyle !== ls && !(p.mem && p.mem.strain)) p.lifestyle = ls; }
+    if (careful) this._pilotFinance(p); else { if (p.cash > 8000 && rng() < 0.4) social.botFinance(this, p); }
     let act = null;
-    if (!silent && this.alivePlayers().length > 1 && rng() < (careful ? 0.45 : social.botActChance(this, p))) act = social.botAction(this, p, careful);
+    if ((!silent || p.bot) && this.alivePlayers().length > 1 && rng() < (careful ? 0.45 : social.botActChance(this, p)) * PERSO.f(p, "act", 1)) act = social.botAction(this, p, careful);
     // et une option professionnelle dans la plupart des années
     let pro = null;
     const opts = this.availablePro(p).filter((x) => (!SHADY.includes(x.id) || (!careful && rng() < Math.min(0.85, 0.2 * AI.shady))) && !(careful && x.ill) && !(x.cost && x.cost > p.cash * 0.6));
@@ -561,6 +617,9 @@ class Game {
     });
     if (this.step > 1) alive.forEach((p) => { if (p.plan) p.lastPick = { project: p.plan.project, pro: p.plan.pro }; });
     social.resolveActions(this);
+    // le courrier reçu pendant l'année accélérée arrive avec les propositions de cette année
+    (this.mailbox || []).forEach((m) => { const f = this.players[m.from], t = this.players[m.to]; if (f && t && f.alive && t.alive) this.offers.push({ id: 1000 + this.offers.length, from: m.from, to: m.to, a: m.a, status: "pending", mail: true }); });
+    this.mailbox = [];
     const pend = this.offers.some((o) => o.status === "pending");
     if (pend) {
       this.phase = "respond";
@@ -646,7 +705,7 @@ class Game {
       }
       case "sell": {
         const a = p.assets.find((x) => x.id === op.id);
-        if (!a || a.pool || a.destin) return { ok: false, error: "Bien introuvable." };
+        if (!a || a.pool) return { ok: false, error: "Bien introuvable." };
         if (a.partnerCompany) return { ok: false, error: "Une entreprise commune se liquide autrement." };
         p.cash += Math.round(a.value * 0.9);
         p.assets = p.assets.filter((x) => x !== a);
@@ -659,13 +718,19 @@ class Game {
         p.cash -= amt; p.debt -= amt;
         return { ok: true };
       }
-      case "stake": return DES.stake(this, p, op.target, op.amount);
-      case "unstake": return DES.sell(this, p, op.id);
-      case "buyback": return DES.buyback(this, p, op.seat, op.id);
       case "lifestyle": {
         if (!R.LIFESTYLES[op.value]) return { ok: false };
         p.lifestyle = op.value; return { ok: true };
       }
+      case "venture": return PL.buy(this, p, op);
+      case "venturemgr": return PL.setManager(this, p, op);
+      case "venturesell": { const a = p.assets.find((x) => x.id === op.id && x.venture); if (!a) return { ok: false, error: "Placement introuvable." }; return PL.sell(this, p, a); }
+      case "drill": return PL.drill(this, p, op);
+      case "blacklend": return PL.blackLend(this, p, op);
+      case "blackborrow": return p.bankrupt ? { ok: false, error: "Tu es en faillite personnelle." } : PL.blackBorrow(this, p, op);
+      case "blackrepay": return PL.blackRepay(this, p, op);
+      case "launder": return JU.launderVia(this, p, op.amount, op.channel);
+      case "autolaunder": p.noAutoLaunder = !op.value; return { ok: true };
       case "heir": {
         if (op.seat === null || op.seat === undefined || op.seat === "") { p.heir = null; return { ok: true }; }
         const t = this.players[Number(op.seat)];
@@ -975,10 +1040,20 @@ class Game {
         this._rollFate(p);
         p.lifeOffer = life.offer(this, p);
         p.proOffer = life.offerPro(this, p);
-        p.socialOffer = [];
+      if (!p.bot && p.age >= 18) PL.ensureOffers(this, p);
+        p.socialOffer = p.bot && alive.length > 1 && social.offerActions ? social.offerActions(this, p) : [];
       });
       this.offers = []; this.group = null; this.minis = []; this.miniHold = 0;
       alive.forEach((p) => { this._botAgenda(p, true); this._startPlan(p); });
+      // les robots agissent aussi pendant l'année accélérée. Ce qui vise un humain attend dans son courrier, le reste se règle tout de suite
+      social.resolveActions(this);
+      this.mailbox = this.mailbox || [];
+      this.offers.filter((o) => o.status === "pending").forEach((o) => {
+        const tp = this.players[o.to];
+        if (this.controlled(tp)) social.botRespond(this, o);
+        else { this.mailbox.push({ from: o.from, to: o.to, a: o.a, round: this.round }); o.status = "mail"; }
+      });
+      this.offers = [];
       alive.forEach((p) => {
         // les décisions clés attendent la prochaine année de choix
         const keep = p.forced.filter((f) => f.id.indexOf("sys:") === 0 || (kit.byId[f.id] && KS.isKey(kit.byId[f.id], 1)));
@@ -1041,6 +1116,8 @@ class Game {
     this._schoolTick(p, rep);
     // vie professionnelle et argent
     this._money(p, rep);
+    GF.yearly(this, p, rep);
+    QU.yearly(this, p, rep);
     // vieillissement
     this._aging(p);
     // personnages secondaires
@@ -1225,6 +1302,7 @@ class Game {
 
   _money(p, rep) {
     const rng = this.rng;
+    p.dirtySpent = 0; p.launderedFacade = 0;
     // salaire ou pension
     if (p.job && !p.prison && R.TRACKS[p.job.track].maxAge && p.age > R.TRACKS[p.job.track].maxAge) {
       const T0 = R.TRACKS[p.job.track];
@@ -1238,14 +1316,16 @@ class Game {
       let sal = p.job.salary * (0.9 + p.job.perf / 500);
       if (T.variable) sal = p.job.salary * Math.max(0, 1 + T.variable * (rng() - 0.45) * 1.6);
       if (C.hasFlag(p, "travail_acharne")) sal *= 1.08;
+      sal *= 1 + GF.mod(p, "salary");
       // performance
       const statv = T.stat in p.traits ? p.traits[T.stat] : p.stats[T.stat];
       p.job.perf = C.clamp(p.job.perf + (statv - 50) * 0.06 + (rng() - 0.5) * 8, 0, 100);
       sal = Math.round(sal);
       const net = sal - incomeTax(sal);
-      if (T.illicit) JU.earn(p, net, 0.65); else p.cash += net;
+      let dirtyPart = 0;
+      if (T.illicit) dirtyPart = JU.earn(p, net, 0.7); else p.cash += net;
       rep.income += net; rep.tax = (rep.tax || 0) + (sal - net);
-      p.lastNetSalary = net;
+      p.lastNetSalary = net - dirtyPart;
       if (T.illicit && rng() < 0.08 + p.job.level * 0.03 - (p.stats.intel - 50) / 500 + require("./pro").state(p).heat / 700) {
         const jt = p.job.title;
         FX.applyFx(this, p, { prison: C.rint(rng, 1, 3 + p.job.level), repute: -15, bonheur: -8 }, null);
@@ -1292,7 +1372,7 @@ class Game {
     let assetDelta = 0;
     if (this.market && p.assets.some((a) => MARKET_BETA[a.kind] && !a.partnerCompany)) rep.lines.push(this.bigCrash ? "💥 GRAND KRACH mondial. Presque tout s'effondre, même les biens les plus solides." : this.market < 0 ? "📉 Krach sur les marchés cette année. Les placements en bourse prennent cher." : "📈 Belle année sur les marchés, les placements en bourse en profitent.");
     p.assets.forEach((a) => {
-      if (a.partnerCompany || a.destin) return;
+      if (a.partnerCompany) return;
       const K = R.ASSET_KINDS[a.kind];
       // qui a appris à lire les marchés subit un peu moins les secousses et gagne un peu mieux sa vie
       const vv = p.flags.analyste && (K.risk || 0) >= 2 && (K.risk || 0) <= 4 ? K.v * 0.8 : K.v; const gg = p.flags.analyste && (K.risk || 0) >= 2 && (K.risk || 0) <= 4 ? K.g + 0.006 : K.g;
@@ -1334,17 +1414,16 @@ class Game {
       if (a.upkeep) { p.cash -= a.upkeep; rep.expenses += a.upkeep; }
       if (a.kind === "immo" && a.rent) { p.cash += a.rent; rep.income += a.rent; }
     });
-    // parts de destin, elles suivent la vie des gens plutôt que les marchés
-    { const v0 = p.assets.filter((a) => a.destin).reduce((t, a) => t + a.value, 0); DES.yearly(this, p, rep); assetDelta += p.assets.filter((a) => a.destin).reduce((t, a) => t + a.value, 0) - v0; }
-    p.assets = p.assets.filter((a) => a.value > 0 || a.income || a.partnerCompany || (a.destin && !a.destin.end));
+    p.assets = p.assets.filter((a) => a.value > 0 || a.income || a.partnerCompany);
+    PL.yearly(this, p, rep);
     rep.assetDelta = assetDelta;
     // dépenses de vie
     let cost = 0;
     if (!p.prison && p.age >= 18) {
       const L = R.LIFESTYLES[p.lifestyle];
+      // le train de vie suit le revenu net propre, jamais l'argent sale
       const ns = p.lastNetSalary || 0;
-      const creep = Math.max(0, Math.min(ns, 80000) - 22000) * 0.55 + Math.max(0, ns - 80000) * 0.72;
-      let base = (14500 + creep) * L.cost;
+      let base = 14500 * (L.needs || 1) + R.comfortOf(ns) * (L.comfort || 1);
       const homeF = p.home === "parents" ? (p.age < 25 ? 0.7 : p.age < 30 ? 0.9 : 1) : p.home === "own" ? 0.85 : p.home === "street" ? 0.4 : 1;
       base *= homeF;
       if (p.home === "own") base += 0.012 * p.assets.filter((a) => a.kind === "immo").reduce((s, a) => s + a.value, 0);
@@ -1356,7 +1435,10 @@ class Game {
       base += pets * 500;
       if (C.studying(p)) base *= 0.8;
       if (p.retired) base *= 0.9;
+      base *= 1 + GF.mod(p, "expense");
       cost = Math.round(base);
+      // charge sur la fortune propre des trains de vie hauts (résidences, personnel, yacht)
+      if (L.wealth) cost += Math.round(L.wealth * Math.max(0, JU.cleanWorth(p) - 200000));
     } else if (p.age < 18) {
       // l'argent de poche
       const ap = p.flags.classe_aisee ? 400 : p.flags.classe_modeste ? 90 : 200;
@@ -1378,9 +1460,8 @@ class Game {
     p.stats.bonheur = C.clamp(p.stats.bonheur + R.LIFESTYLES[p.lifestyle].bonheur, 0, 100);
     this._lifestyleYear(p, rep);
     this._reputationYear(p, rep);
-    // découvert, d'abord couvert par l'argent sale passé par des circuits discrets
-    JU.coverDeficit(p, rep);
     // découvert, ensuite couvert par la vente d'actifs liquides
+    const strained = p.cash < 0;
     if (p.cash < 0) {
       const liq = p.assets.filter((a) => (R.ASSET_KINDS[a.kind] || {}).liquid && a.value > 0).sort((a, b) => b.value - a.value);
       let sold = 0; const names = [];
@@ -1392,6 +1473,18 @@ class Game {
       if (sold > 0) rep.lines.push("💳 Tes dépenses de l'année dépassaient ton argent disponible. Pour éviter un découvert, " + C.fmt(Math.round(sold)) + " de placements ont été vendus automatiquement (" + names.join(", ").toLowerCase() + "). Garde plus de liquidités pour l'éviter.");
       p.assets = p.assets.filter((a) => a.value > 0 || a.income || a.partnerCompany);
     }
+    // en dernier recours seulement, l'argent sale passe par des circuits discrets (avec une commission), sauf si le joueur l'a interdit
+    JU.coverDeficit(p, rep);
+    // un train de vie trop haut pour les moyens finit par céder, après deux années de suite à puiser dans ses réserves
+    if (p.lifestyle === "luxe" || p.lifestyle === "folie") {
+      p.mem.strain = (strained || p.cash < 0) ? (p.mem.strain || 0) + 1 : 0;
+      if (p.mem.strain >= 2) {
+        p.mem.strain = 0;
+        const was = p.lifestyle; p.lifestyle = was === "folie" ? "luxe" : "normal";
+        p.stats.repute = C.clamp(p.stats.repute - (was === "folie" ? 8 : 3), 0, 100); p.stats.bonheur = C.clamp(p.stats.bonheur - 4, 0, 100);
+        rep.lines.push(was === "folie" ? "🚪 Les huissiers frappent à la porte. Le yacht est vendu, les domestiques partent, tu redescends au train de vie luxueux sous les moqueries." : "🚪 Tes finances ne suivent plus. Tu reviens à un train de vie normal.");
+      }
+    } else p.mem.strain = 0;
     // découvert et intérêts
     if (p.cash < 0) { p.debt += Math.round(-p.cash); p.cash = 0; }
     if (p.debt > 0) {
@@ -1401,6 +1494,7 @@ class Game {
       const pay = Math.min(p.debt, Math.max(0, p.cash - 300));
       if (pay > 0 && p.age >= 18) { p.debt -= pay; p.cash -= pay; }
     }
+    PL.debtCheck(this, p, rep);
     p.debt = Math.round(p.debt); p.cash = Math.round(p.cash);
     // prêts entre joueurs
     social.loanTick(this, p, rep);
@@ -1417,12 +1511,13 @@ class Game {
     if (p.lifestyle === "folie") drift -= 0.8;
     if (p.stats.bonheur < 25) drift -= 1;
     if (p.stats.bonheur > 75) drift += 0.4;
-    drift += (rng() - 0.5) * 2;
+    drift += (rng() - 0.5) * 2 + GF.mod(p, "health");
+    p.stats.bonheur = C.clamp(p.stats.bonheur + GF.mod(p, "happy"), 0, 100);
     p.stats.sante = C.clamp(p.stats.sante + drift, 0, 100);
     // l'usure du corps
-    if (a > 25) p.stats.sport = C.clamp(p.stats.sport - 0.4 - (a > 50 ? 0.5 : 0), 0, 100);
-    if (a > 65) p.stats.charme = C.clamp(p.stats.charme - 0.6, 0, 100);
-    if (a > 75) p.stats.intel = C.clamp(p.stats.intel - 0.6, 0, 100);
+    if (a > 25 && !GF.mod(p, "sportKeep")) p.stats.sport = C.clamp(p.stats.sport - 0.4 - (a > 50 ? 0.5 : 0), 0, 100);
+    if (a > 65 && !GF.mod(p, "charmeKeep")) p.stats.charme = C.clamp(p.stats.charme - 0.6, 0, 100);
+    if (a > 75 && !GF.mod(p, "intelKeep")) p.stats.intel = C.clamp(p.stats.intel - 0.6, 0, 100);
     // le bonheur revient lentement vers 55
     p.stats.bonheur = C.clamp(p.stats.bonheur + (55 - p.stats.bonheur) * 0.06, 0, 100);
     if (p.stats.sante <= 0) p.dying = { cause: "d'épuisement total", final: false };
@@ -1498,7 +1593,6 @@ class Game {
     this.news(p, "☠️ " + p.name + " est mort" + (p.gender === "f" ? "e" : "") + " à " + p.age + " ans, " + cause + ".", "death");
     p.journal.push({ age: p.age, text: "Tu es mort" + (p.gender === "f" ? "e" : "") + " à " + p.age + " ans, " + cause + ".", ic: "⚰️", tag: "mort" });
     social.onDeath(this, p, net);
-    DES.onDeath(this, p, net);
     return { cause, age: p.age, net };
   }
 
@@ -1588,7 +1682,6 @@ class Game {
     sc += Math.min(1.4, wins / 30) * wAmb;
     // vie remplie
     sc += Math.min(1.0, t.journal.length / 160) * wAdv;
-    { const gs = require("./goals").summary(t); if (gs) sc += (gs.pct / 100 - 0.4) * 1.2; }
     sc += gauss(rng) * 0.7;
     this.rate(p.seat, C.clamp(Math.round(sc), 1, 10));
   }
@@ -1619,10 +1712,9 @@ class Game {
     const list = this.players.map((p) => {
       const rs = this.review ? Object.values(this.review.ratings[p.seat] || {}) : [];
       const avg = rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : null;
-      return { seat: p.seat, name: p.name, net: p.finalWorth !== undefined ? p.finalWorth : C.netWorth(p), age: p.death ? p.death.age : p.age, cause: p.death ? p.death.cause : "", survivor: !!(p.death && p.death.survivor), avg, votes: rs.length, goal: require("./goals").summary(p) };
+      return { seat: p.seat, name: p.name, net: p.finalWorth !== undefined ? p.finalWorth : C.netWorth(p), age: p.death ? p.death.age : p.age, cause: p.death ? p.death.cause : "", survivor: !!(p.death && p.death.survivor), avg, votes: rs.length };
     });
     if (this.settings.ending === "vote") list.sort((a, b) => ((b.avg === null ? 5 : b.avg) - (a.avg === null ? 5 : a.avg)) || (b.votes - a.votes) || (b.net - a.net));
-    else if (this.settings.ending === "objectif") list.sort((a, b) => ((b.goal ? b.goal.pct : -1) - (a.goal ? a.goal.pct : -1)) || (b.net - a.net));
     else list.sort((a, b) => b.net - a.net);
     return list;
   }

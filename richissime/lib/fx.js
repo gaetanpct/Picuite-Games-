@@ -257,7 +257,7 @@ function applyFx(g, p, fx, x) {
       case "exp": if (p.job) { p.exp[p.job.track] = (p.exp[p.job.track] || 0) + v; } break;
       case "text": break;
       case "keep": break;
-      default: throw new Error("effet inconnu : " + key);
+      default: throw new Error("effet inconnu " + key);
     }
   }
 }

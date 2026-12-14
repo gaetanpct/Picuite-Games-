@@ -2,28 +2,12 @@
 const fs = require("fs");
 const path = require("path");
 const FILES = [
-  "05_vie.js",
-  "06_metiers_fous.js",
-  "07_chocs.js",
-  "08_niveaux.js",
-  "100_noir.js",
-  "10_enfance.js",
-  "20_ecole.js",
-  "30_ado.js",
-  "40_jeune.js",
-  "50_adulte.js",
-  "60_senior.js",
-  "70_tous.js",
-  "80_metiers.js",
-  "85_crime.js",
-  "86_justice.js",
-  "87_carrefours.js",
-  "88_casino.js",
-  "90_amour.js",
-  "95_sante_maladies.js",
-  "97_monde.js",
-  "98_trash.js",
-  "99_sagas.js",
+  "10_vie_et_chocs.js",
+  "20_jeunesse_ecole.js",
+  "30_adulte_senior_metiers.js",
+  "40_crime_justice_casino.js",
+  "50_amour_sante_monde_sagas.js",
+  "60_carrieres_exceptionnelles.js",
 ];
 const kit = require("../kit");
 const { ev, flash, O, C, D } = kit;

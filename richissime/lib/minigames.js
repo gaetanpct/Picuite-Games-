@@ -57,7 +57,6 @@ function queue(g, f, t, game, amount) {
   }
   stageDeadline(g, m);
   g.minis.push(m);
-  [f, t].forEach((p) => p.yearLog.push(MINI_GAMES[game].ic + " " + (p === f ? "Tu t'assois" : "Tu t'assois") + " à la table de " + MINI_GAMES[game].l.toLowerCase() + " avec " + (p === f ? t : f).name + (amt ? ", mise de " + C.fmt(amt) + "." : ", pour l'honneur.")));
   return m;
 }
 
@@ -117,6 +116,7 @@ function finish(g, m, winnerSeat, stake, info) {
     pubText = A.name + " et " + B.name + " font match nul.";
     m.result = { winner: null, text: lines.a, pub: pubText, stake: 0 };
     A.stats.bonheur = C.clamp(A.stats.bonheur + 1, 0, 100); B.stats.bonheur = C.clamp(B.stats.bonheur + 1, 0, 100);
+    A.yearLog.push(ic + " " + MINI_GAMES[m.kind].l + " contre " + B.name + ", égalité."); B.yearLog.push(ic + " " + MINI_GAMES[m.kind].l + " contre " + A.name + ", égalité.");
   } else {
     const W = g.players[winnerSeat], L = g.players[other(m, winnerSeat)];
     const amt = Math.max(0, Math.min(stake, Math.floor(L.cash)));
@@ -127,8 +127,9 @@ function finish(g, m, winnerSeat, stake, info) {
     if (info && info.folded !== undefined) how = L.name + " s'est couché(e).";
     else how = W.name + " " + bjTotal(m.hands[W.seat]) + " contre " + (bjTotal(m.hands[L.seat]) > 21 ? "une main qui a sauté" : L.name + " " + bjTotal(m.hands[L.seat])) + ".";
     m.result = { winner: winnerSeat, text: how, pub: W.name + " bat " + L.name + (amt ? " et empoche " + C.fmt(amt) : "") + ".", stake: amt };
-    W.yearLog.push(ic + " Tu as battu " + L.name + " au " + MINI_GAMES[m.kind].l.toLowerCase() + (amt ? " et gagné " + C.fmt(amt) + "." : ".") + " " + how);
-    L.yearLog.push(ic + " Tu as perdu contre " + W.name + (amt ? " et laissé " + C.fmt(amt) + "." : ".") + " " + how);
+    const score = info && info.folded !== undefined ? " (" + L.name + " s'est couché)" : " (" + bjTotal(m.hands[W.seat]) + " contre " + (bjTotal(m.hands[L.seat]) > 21 ? "main sautée" : bjTotal(m.hands[L.seat])) + ")";
+    W.yearLog.push(ic + " " + MINI_GAMES[m.kind].l + " contre " + L.name + ", gagné" + (amt ? " " + C.fmt(amt) : "") + score + ".");
+    L.yearLog.push(ic + " " + MINI_GAMES[m.kind].l + " contre " + W.name + ", perdu" + (amt ? " " + C.fmt(amt) : "") + score + ".");
     social.recordLoss(g, L, W, m.kind, amt);
     SK.touch(g, W.seat, L.seat, { riv: amt > 0 ? 3 : 1, aff: 1 });
   }
@@ -159,6 +160,8 @@ function tick(g, t) {
   let changed = false;
   for (const m of (g.minis || [])) {
     if (m.state !== "play") continue;
+    // deux mains déjà terminées (par exemple deux blackjacks à la distribution), personne n'agira, on conclut tout de suite
+    if (m.stood[m.a] && m.stood[m.b]) { bjFinish(g, m); changed = true; continue; }
     const seats = [m.a, m.b].filter((s) => !m.stood[s]);
     const late = m.deadline && t >= m.deadline;
     for (const s of seats) {

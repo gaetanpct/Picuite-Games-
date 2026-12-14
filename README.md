@@ -2,7 +2,7 @@
 
 Le site qui réunit tous les jeux, avec une page d'accueil pour choisir.
 
-Jeux inclus pour l'instant, Gaeboub-up (jeu de plateau), Goliathicus (stratégie et bluff), Richissime Destiny (simulation de vie entre amis), Golfouille (golf en 3D sur des terrains générés) Zoomalou (courses de voitures sur des circuits générés) Mauvaises Langues (jeu de soirée de classements déplacés, pour adultes) Pagaille Party (party game de mini-jeux), Bouskaille (bagarre de bumpers en arène, 3D) et Vertigogo (ascension verticale en 3D).
+Jeux inclus pour l'instant, Gaeboub-up (jeu de plateau), Goliathicus (stratégie et bluff), Richissime Destiny (simulation de vie entre amis), Zoomalou (courses de voitures sur des circuits générés) Mauvaises Langues (jeu de soirée de classements déplacés, pour adultes) Pagaille Party (party game de mini-jeux), Bouskaille (bagarre de bumpers en arène, 3D) et Vertigogo (ascension verticale en 3D).
 
 ## Lancer en local
 
@@ -19,13 +19,13 @@ Puis ouvrir localhost, port 3000, dans le navigateur.
 4. Start Command, npm start.
 5. Render fournit la variable PORT tout seul.
 
-Une seule adresse sert tout le site. Les jeux sont sur /gaeboub-up, /goliathicus, /richissime, /golfouille, /zoomalou, /mauvaises-langues et /pagaille. La route /health répond quand le serveur est vivant.
+Une seule adresse sert tout le site. Les jeux sont sur /gaeboub-up, /goliathicus, /richissime, /zoomalou, /mauvaises-langues et /pagaille. La route /health répond quand le serveur est vivant.
 
 ## Organisation
 
 - server.js, le serveur du site, il découvre et monte automatiquement chaque jeu.
 - public/, la page d'accueil (index.html, style.css, app.js), les logos dans public/logos et le petit bouton de retour pg-back.js.
-- gaeboub-up/, goliathicus/, richissime/, golfouille/, zoomalou/, mauvaises-langues/, pagaille/, bouskaille/ et vertigogo/, un dossier par jeu directement à la racine, sans dossier games. Chaque dossier contient son server.js, son dossier public, ses éventuels dossiers lib, et un fichier game.json qui sert à la présentation sur l'accueil. Tout dossier de la racine qui contient un server.js et un game.json est reconnu comme un jeu (sauf public et node_modules).
+- gaeboub-up/, goliathicus/, richissime/, zoomalou/, mauvaises-langues/, pagaille/, bouskaille/ et vertigogo/, un dossier par jeu directement à la racine, sans dossier games. Chaque dossier contient son server.js, son dossier public, ses éventuels dossiers lib, et un fichier game.json qui sert à la présentation sur l'accueil. Tout dossier de la racine qui contient un server.js et un game.json est reconnu comme un jeu (sauf public et node_modules).
 
 Pour envoyer le projet sur GitHub, il suffit de déposer chaque dossier séparément (gaeboub-up, goliathicus, richissime, public), puis les fichiers de la racine. Chaque envoi reste sous la limite de 100 fichiers.
 
@@ -1736,3 +1736,61 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier grand-largue en entier, le fichier public/logos/grand-largue.svg dans le dossier public/logos du site, et le fichier README.md.
+
+## Soixante-troisième mise à jour, grande mise à jour de Richissime Destiny
+
+### Jeux retirés
+- Golfouille et Grand Largue sont retirés du site, avec leurs logos. Leurs anciennes sections plus haut restent comme archives. Le site compte maintenant onze jeux.
+
+### Base et sécurité
+- Un blocage de blackjack est corrigé. Quand deux blackjacks étaient distribués d'emblée, la partie restait ouverte pour toujours. Elle se conclut maintenant tout de suite. Le test outils/test-blackjack.js échoue sur l'ancien code et réussit sur le nouveau.
+- Les fichiers de contenu sont regroupés, le dossier du jeu passe de plus de cent fichiers à soixante-treize, sous la limite de cent. Les effectifs sont identiques à l'avant (scènes, choix de vie, actions sociales, événements de groupe).
+- Les anciennes sauvegardes se réparent à la reprise. Les anciens dons deviennent leurs équivalents, les parts de destin sont remboursées, les objectifs disparaissent et le rythme quinquennal devient biennal. Une partie ancienne reprise à 38 ans a été jouée jusqu'au bout sans erreur.
+
+### Ce qui disparaît
+- Les objectifs de vie et la mécanique Destin (miser sur un autre joueur) sont retirés, avec leurs réglages et leurs écrans. Un nouveau joueur est un homme par défaut.
+
+### Rythme biennal
+- Le rythme quinquennal est remplacé par un rythme biennal, deux ans par tour. Chaque joueur choisit un cap pour l'année accélérée (carrière, argent, amour, aventure ou calme), les joueurs automatiques agissent entre eux pendant cette année, et les offres adressées à un humain lui arrivent au tour suivant. Le nombre de scènes par tour va de un à quatre, deux par défaut.
+
+### Argent et dépenses
+- Les dépenses ne sont plus fixes. Elles suivent le salaire net et le train de vie. Pour un salaire net de vingt mille euros, le train de vie sobre dépense 58 pour cent, normal 73, luxueux 83 et démesuré 94. À cent mille euros, 35, 53, 75 et 104 pour cent. À un million, 15, 25, 37 et 54 pour cent. Les trains de vie luxueux ajoutent une charge sur la fortune propre au delà de deux cent mille euros.
+- Deux années de suite à puiser dans ses réserves font descendre d'un cran un train de vie luxueux ou démesuré.
+- L'argent sale se dépense en achats normaux jusqu'à quinze mille euros par an, et peut passer par quatre circuits de blanchiment (restaurant, immobilier, casino, façade d'entreprise) avec des frais différents. Il compte à cent pour cent dans la fortune finale. Le blanchiment automatique des découverts passe en tout dernier recours et peut être coupé.
+
+### Dons de naissance
+- Douze dons remplacent les six anciens. Chacun a un effet de départ, des effets durables et un défaut. Petit génie, Gueule d'ange, Corps d'athlète, Né sous une bonne étoile, Héritier, Bagou d'or, Flair des affaires, Mains d'or, Oreille absolue, Âme de chef, Sixième sens et Âme de baron. Vingt choix de vie sont liés à ces dons.
+- Une pastille avec le don s'affiche pour tout le monde pendant les trois premières années. Elle disparaît ensuite.
+- Âme de baron ouvre le milieu plus tôt, réduit la chaleur policière de quarante pour cent et le coût du blanchiment de trente-cinq pour cent. Son défaut est lourd et une vie honnête reste possible. Les sommets propres à ce don (empire mondial, prison de luxe et autres) ne sont pas réalisés dans cette version.
+
+### Joueurs automatiques
+- Douze personnalités (Requin, Comptable, Bagarreur, Séducteur, Parrain, Rêveur, Loyal, Flambeur, Vengeur, Opportuniste, Sage, Électron libre) pèsent sur leurs projets, leurs actions sociales, leurs réponses, leur train de vie et leur pardon. Le type et un adjectif s'affichent trois ans, comme le don.
+
+### Nouvelles carrières
+- Dix carrières exceptionnelles, acteur, créateur de contenu adulte (plateforme OnlyFanz), braqueur, pilote de course, joueur de poker, streamer et e-sport, faussaire d'art, mercenaire, cascadeur et archéologue sous-marin, avec six scènes chacune. Le détail est dans CARRIERES_EXCEPTIONNELLES.md.
+
+### Placements concrets
+- Un nouveau bloc du menu Mon argent propose chaque année des offres. Vingt-quatre commerces et franchises en quatre paliers, des forêts et des vignobles, des collections, de vrais clubs de football et de rugby, des mines et du pétrole (forage financé à crédit), et des prêts au noir. Chaque bien a sa fiche repliable, un gérant au choix (toi, honnête, brillant ou bon marché) et ses aléas, incendie, gel, grève, scandale, expertise douteuse, promotion ou relégation.
+- Les dettes trop lourdes mènent à la faillite personnelle de quatre à sept ans, avec prélèvement de trente pour cent du salaire et interdiction d'acheter ou d'emprunter. D'anciens créanciers peuvent revenir quand on redevient riche. Un prêt au noir grossit de trente-cinq pour cent par an et finit mal si on ne le rembourse pas.
+- Un mégaprojet et une cryptomonnaie personnelle sont proposés aux grandes fortunes, sans seuil fixe. Chaque joueur a son propre seuil et sa propre fenêtre d'invitation.
+- Les joueurs automatiques utilisent ces placements.
+
+### Noms réels
+- Les employeurs, franchises, clubs, vignobles et marques sont de vrais noms. Les scènes sensibles utilisent des jeux de mots à la manière de GTA, par exemple La Cosa Nostrilla, Lemon Brothers ou Enrone Energy. Les célébrités des scènes restent inventées.
+
+### Vie sociale et quêtes
+- Quatre gestes permanents avec les proches (prendre des nouvelles, passer du temps, demander conseil, faire un présent). Les proches perdus de vue n'apparaissent plus dans la liste.
+- Vingt quêtes secondaires, une à la fois, avec délai et récompense, affichées sous le nom du joueur.
+- Quatorze actions qui n'avaient presque aucun effet reçoivent des issues variées.
+
+### Bilan de l'année
+- Le bilan est regroupé par thèmes (justice, santé, proches, jeux, travail, argent, vie). Les quatre lignes les plus importantes de chaque thème restent visibles et le reste se déplie. Les doublons disparaissent et le blackjack tient en une ligne.
+
+### Vérifications faites
+- Cent cinquante parties automatiques en rythme annuel et cent en rythme biennal sans aucune erreur. Fortune finale médiane autour de trois millions, proche de l'ancienne version (2,7 millions), avec 1 à 2 pour cent de joueurs en négatif.
+- Le serveur démarre, la page se charge dans un navigateur, la création d'un salon, le départ et l'écran du menu Mon argent s'affichent sans erreur.
+- Non vérifié, une vraie partie à plusieurs humains, l'équilibre ressenti en jouant, et le déploiement sur Render.
+- Non réalisé dans cette version, la fusion complète des onglets en une seule interface Ma vie, les vingt variantes par événement récurrent, les trois ambiances secrètes de partie, les sommets propres à l'Âme de baron et les trois jauges de proches.
+
+### Ce qu'il faut déposer sur GitHub
+- Les dossiers richissime et common en entier, les fichiers package.json et README.md, et supprimer les dossiers golfouille et grand-largue ainsi que les fichiers public/logos/golfouille.svg et public/logos/grand-largue.svg.

@@ -20,7 +20,7 @@ const byId = Object.create(null);
 //  must             scène obligatoire (jalon de vie)
 //  once             false = peut revenir (avec cool années d'attente)
 function ev(id, spec) {
-  if (byId[id]) throw new Error("scène en double : " + id);
+  if (byId[id]) throw new Error("scène en double " + id);
   spec.id = id;
   if (spec.once === undefined) spec.once = true;
   // rar : niveau de rareté. Fixe le poids de tirage si w n'est pas donné.

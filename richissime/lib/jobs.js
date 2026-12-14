@@ -131,7 +131,7 @@ function offers(g, p, opts) {
     else if (exp > 0 || hist) why = "dans ta spécialité";
     else if (statOf(p, T.stat) >= 62) why = "qui colle à ton profil";
     else if (T.lunar) why = "pour le moins original";
-    out.push({ track: k, level, title: T.levels[level][0], salary, mulReal: salary / T.levels[level][1], boss: pick(rng, POOLS.boites), why });
+    out.push({ track: k, level, title: T.levels[level][0], salary, mulReal: salary / T.levels[level][1], boss: require("./entreprises").employer(rng, k, !!T.illicit), why });
   });
   return out;
 }

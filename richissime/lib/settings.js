@@ -14,12 +14,6 @@ const SCHEMA = [
       { id: "ending", label: "Comment se termine la partie", type: "choice", default: "vote", info: "Quand tous les joueurs sont morts, on peut désigner le gagnant de deux façons.", options: [
         { value: "vote", label: "Par vote", icon: "🗳️", desc: "Chaque vie défile une par une, les joueurs la notent, la meilleure moyenne gagne." },
         { value: "fortune", label: "À la fortune", icon: "💰", desc: "Le plus riche à sa mort gagne, sans vote." },
-        { value: "objectif", label: "À l'objectif de vie", icon: "🎯", desc: "Chacun a un objectif de vie. Le gagnant est celui qui l'a le mieux réussi, riche ou pas. Active automatiquement les objectifs." },
-      ] },
-      { id: "goals", label: "Objectifs de vie", type: "choice", default: "secret", info: "Un objectif donne un cap à ta vie. Il est suivi en pourcentage tout au long de la partie et compte pour de bon à la fin si tu choisis la fin à l'objectif de vie.", options: [
-        { value: "off", label: "Aucun", icon: "🚫", desc: "Pas d'objectif, comme avant." },
-        { value: "secret", label: "Secret et tiré au sort", icon: "🎲", desc: "Chacun reçoit un objectif au hasard que les autres ne voient pas. Il est dévoilé à la fin." },
-        { value: "choice", label: "Chacun choisit", icon: "🎯", desc: "Chacun choisit son objectif dans le salon, et tout le monde le voit." },
       ] },
       { id: "reviewTime", label: "Temps pour noter chaque vie", type: "choice", default: "none", info: "Utilisé seulement pour la fin par vote. Dès que tout le monde a noté, on passe à la vie suivante.", options: [
         { value: "45", label: "45 secondes", icon: "⚡", desc: "Une lecture rapide." },
@@ -27,15 +21,15 @@ const SCHEMA = [
         { value: "180", label: "3 minutes", icon: "🐢", desc: "Pour tout commenter à l'oral." },
         { value: "none", label: "Sans limite", icon: "♾️", desc: "On attend tous les votes." },
       ] },
-      { id: "pace", label: "Rythme de la partie", type: "choice", default: "annuel", info: "En mode année par année, tu décides de tout chaque année. En mode trois ans par trois ans, tu choisis ton cap puis deux années passent toutes seules, avec plus de scènes que d'habitude, et tu ne réponds qu'aux décisions clés qui changent vraiment une vie (amour, métier, argent, justice, famille). Les années intermédiaires suivent le cap que tu as choisi et le bilan les résume.", options: [
+      { id: "pace", label: "Rythme de la partie", type: "choice", default: "annuel", info: "En mode année par année, tu décides de tout chaque année. En mode deux ans par deux ans, tu fais tous tes choix une année sur deux, avec un cap pour l'année suivante, et l'année intermédiaire se joue en entier (argent, placements, santé, proches, événements marquants, quêtes) sans que tu aies à ouvrir les menus. Tu ne réponds qu'aux décisions clés qui changent vraiment une vie. Les propositions des autres joueurs reçues pendant l'année intermédiaire t'attendent dans ton courrier.", options: [
         { value: "annuel", label: "Année par année", icon: "📅", desc: "Tu joues chaque année, avec tous les choix de vie et toutes les scènes." },
-        { value: "quinquennal", label: "Trois ans par trois ans", icon: "⏩", desc: "Une année de choix tous les trois ans, deux années résumées entre les deux avec leurs scènes marquantes, et seulement des décisions clés." },
+        { value: "biennal", label: "Deux ans par deux ans", icon: "⏩", desc: "Une année de choix sur deux. L'année entre les deux se joue toute seule avec ton cap, mais toutes les mécaniques tournent. Seules les décisions clés te sont posées." },
       ] },
-      { id: "keyCount", label: "Décisions clés par étape", type: "choice", default: "3", info: "Utilisé seulement dans le mode trois ans par trois ans. Le nombre de grandes décisions qui t'attendent à chaque étape. S'il y en a moins de disponibles à ton âge, tu en reçois moins plutôt que des choix sans intérêt.", options: [
-        { value: "2", label: "2 décisions", icon: "⚡", desc: "Très rapide, uniquement l'essentiel." },
-        { value: "3", label: "3 décisions", icon: "⚖️", desc: "Le bon équilibre." },
-        { value: "4", label: "4 décisions", icon: "🧭", desc: "Davantage de moments forts à chaque étape." },
-        { value: "6", label: "6 décisions", icon: "🎢", desc: "Une étape bien remplie, parties plus longues." },
+      { id: "keyCount", label: "Décisions clés par étape", type: "choice", default: "2", info: "Utilisé seulement dans le mode deux ans par deux ans. Le nombre de grandes décisions qui t'attendent à chaque étape. S'il y en a moins de disponibles à ton âge, tu en reçois moins plutôt que des choix sans intérêt.", options: [
+        { value: "1", label: "1 décision", icon: "⚡", desc: "Uniquement l'essentiel." },
+        { value: "2", label: "2 décisions", icon: "⚖️", desc: "Le bon équilibre." },
+        { value: "3", label: "3 décisions", icon: "🧭", desc: "Davantage de moments forts à chaque étape." },
+        { value: "4", label: "4 décisions", icon: "🎢", desc: "Une étape bien remplie, parties plus longues." },
       ] },
       { id: "aiStyle", label: "Caractère des joueurs automatiques", type: "choice", default: "piquant", info: "Règle la façon dont les joueurs pilotés par l'ordinateur mènent leur vie et traitent les autres.", options: [
         { value: "sage", label: "Sages", icon: "😇", desc: "Ils vivent tranquillement, restent plutôt gentils et évitent les ennuis." },
@@ -111,6 +105,9 @@ function defaults() {
 }
 
 function normalize(input) {
+  // ancien identifiant du rythme, devenu deux ans par deux ans
+  if (input && (input.pace === "quinquennal")) input = Object.assign({}, input, { pace: "biennal" });
+  if (input && input.keyCount !== undefined && !["1", "2", "3", "4"].includes(String(input.keyCount))) input = Object.assign({}, input, { keyCount: String(Math.min(4, Math.max(1, Math.round(Number(input.keyCount) / 1.5) || 2))) });
   const base = defaults();
   const out = Object.assign({}, FIXED);
   if (OVERRIDABLE && input) Object.keys(FIXED).forEach((k) => { if (input[k] !== undefined) out[k] = input[k]; });
@@ -123,7 +120,6 @@ function normalize(input) {
     }
     out[i.id] = v;
   }));
-  if (out.ending === "objectif" && out.goals === "off") out.goals = "secret";
   return out;
 }
 

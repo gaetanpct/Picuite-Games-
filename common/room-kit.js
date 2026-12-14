@@ -1,5 +1,5 @@
 // ============================================================
-// Noyau de salons partagé par Golfouille et Zoomalou
+// Noyau de salons partagé par Zoomalou
 // Gère les salons, les joueurs, les bots, les réglages, le tchat,
 // la reconnexion et le départ en partie. Chaque jeu fournit ses règles.
 // ============================================================

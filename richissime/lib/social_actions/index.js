@@ -1,13 +1,6 @@
-require("./10_jeunesse");
-require("./20_jeunes_adultes");
-require("./30_adultes");
-require("./40_seniors");
-require("./50_rivalite_trash");
-require("./55_reactions");
-require("./70_conflits");
-require("./80_vendetta");
-require("./85_couple");
-require("./88_prison");
+require("./10_ages_de_la_vie");
+require("./20_rivalites_conflits");
+require("./30_vendetta_couple_prison");
 
 // Phrases affichées à la personne qui reçoit la proposition
 const { byId } = require("../socialkit");

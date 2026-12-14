@@ -1,3 +1,4 @@
+const GF = require("./gifts");
 // ============================================================
 // RICHISSIME DESTINY — Justice, prison, argent sale et organisations
 //  p.dirty        l'argent sale, en liquide. Il compte dans la fortune mais ne sert pas aux achats normaux. On le blanchit ou on le dépense dans l'ombre.
@@ -8,7 +9,7 @@ const C = require("./core");
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rint = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));
 
-const ORGS = ["Le Clan des Corbeaux", "La Famille Moretti", "Les Frères de la Cour", "Le Syndicat du Port", "La Main Noire", "Le Cercle des Ombres", "Les Loups du Bitume", "La Confrérie des Verrous", "Le Réseau Santini", "Les Cousins du Sud"];
+const ORGS = require("./entreprises").ORGS;
 const RANKS = ["Recrue", "Homme de main", "Chef d'équipe", "Lieutenant", "Bras droit", "Parrain"];
 
 function dirty(p) { return Math.max(0, Math.round(p.dirty || 0)); }
@@ -22,12 +23,41 @@ function earn(p, amount, shareDirty) {
   return d;
 }
 
-// les dépenses de l'ombre se paient d'abord avec l'argent sale
-function canPay(p, cost, ill) { return p.cash + (ill ? dirty(p) : 0) >= cost; }
+// Les dépenses de l'ombre se paient d'abord avec l'argent sale. Les achats normaux peuvent aussi en utiliser,
+// mais seulement jusqu'à DIRTY_SPEND_CAP par an, au delà ça se verrait (p.dirtySpent est remis à zéro chaque année).
+const DIRTY_SPEND_CAP = 15000;
+const spendableDirty = (p) => Math.max(0, Math.min(dirty(p), DIRTY_SPEND_CAP - (p.dirtySpent || 0)));
+function canPay(p, cost, ill) { return p.cash + (ill ? dirty(p) : spendableDirty(p)) >= cost; }
 function pay(p, cost, ill) {
   let rest = cost;
-  if (ill) { const d = Math.min(dirty(p), rest); addDirty(p, -d); rest -= d; }
+  const room = ill ? dirty(p) : spendableDirty(p);
+  const d = Math.min(room, rest);
+  if (d > 0) { addDirty(p, -d); rest -= d; if (!ill) p.dirtySpent = (p.dirtySpent || 0) + d; }
   p.cash -= rest;
+}
+
+// Les canaux de blanchiment. fee est la part perdue, cap le plafond annuel (0 pour aucun plafond), façade demande une entreprise
+const CHANNELS = {
+  resto: { l: "Restaurant prête-nom", ic: "🍝", fee: 0.12, cap: 0, d: "Un restaurant ami gonfle ses recettes. Frais de 12 pour cent, sans plafond." },
+  immo: { l: "Immobilier", ic: "🏘️", fee: 0.15, cap: 0, d: "Tu achètes et revends à prix truqué. Frais de 15 pour cent, sans plafond." },
+  casino: { l: "Casino", ic: "🎰", fee: 0.2, cap: 0, d: "Tu changes tes billets en jetons puis tu encaisses. Frais de 20 pour cent." },
+  facade: { l: "Entreprise en façade", ic: "🏭", fee: 0.08, cap: 80000, d: "Tes recettes passent par une vraie entreprise que tu possèdes. Frais de 8 pour cent, 80 000 euros par an au plus, et il faut une entreprise." },
+};
+function feeFactor(p) { return Math.max(0.2, 1 - (p.launderDiscount || 0)); }
+function launderVia(g, p, amount, channel) {
+  const ch = CHANNELS[channel];
+  if (!ch) return { ok: false, error: "Canal inconnu." };
+  let a = Math.min(dirty(p), Math.max(0, Math.floor(Number(amount) || 0)));
+  if (a < 500) return { ok: false, error: "Montant minimal 500 euros." };
+  if (channel === "facade") {
+    if (!p.assets.some((x) => x.kind === "entreprise" && !x.partnerCompany && x.value > 0)) return { ok: false, error: "Il faut posséder une entreprise." };
+    a = Math.min(a, Math.max(0, ch.cap - (p.launderedFacade || 0)));
+    if (a < 500) return { ok: false, error: "Plafond annuel atteint pour la façade." };
+    p.launderedFacade = (p.launderedFacade || 0) + a;
+  }
+  const r = launder(g, p, a, ch.fee * feeFactor(p));
+  try { const PS = require("./pro").state(p); PS.heat = Math.min(100, (PS.heat || 0) + Math.min(6, a / 60000) * (1 - GF.mod(p, "heat"))); } catch (e) { /* jauge absente */ }
+  return { ok: true, used: r.used, net: r.net, channel: ch.l };
 }
 
 const MARKERS = ["milieu_contact", "illicite", "voleur", "fugitif", "mafia", "parrain", "cartel_1", "cartel_2", "cartel_3", "trafic"];
@@ -201,7 +231,7 @@ function yearly(g, p, rep) {
 
 // couverture automatique d'un découvert avec l'argent sale (au prix d'une commission)
 function coverDeficit(p, rep) {
-  if (p.cash >= 0 || dirty(p) <= 0) return;
+  if (p.cash >= 0 || dirty(p) <= 0 || p.noAutoLaunder) return;
   const need = -p.cash;
   const usable = Math.min(dirty(p), Math.ceil(need / 0.7));
   const got = Math.round(usable * 0.7);
@@ -233,4 +263,4 @@ function rankLabel(p) {
 }
 function orgName(g) { return ORGS[Math.floor(g.rng() * ORGS.length)]; }
 
-module.exports = { ORGS, RANKS, dirty, addDirty, earn, canPay, pay, isDirtyFx, dirtify, seize, pris, onSentence, prisonYear, onRelease, yearly, coverDeficit, launder, cleanWorth, rankLabel, orgName };
+module.exports = { feeFactor, CHANNELS, DIRTY_SPEND_CAP, spendableDirty, launderVia, ORGS, RANKS, dirty, addDirty, earn, canPay, pay, isDirtyFx, dirtify, seize, pris, onSentence, prisonYear, onRelease, yearly, coverDeficit, launder, cleanWorth, rankLabel, orgName };

@@ -1,5 +1,5 @@
 // ============================================================
-// Noyau d'interface partagé par Golfouille et Zoomalou
+// Noyau d'interface partagé par Zoomalou
 // Accueil, salon, réglages automatiques depuis un schéma, tchat, sons, reconnexion.
 // ============================================================
 (function () {
