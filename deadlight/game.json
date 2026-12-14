@@ -1,0 +1,16 @@
+{
+ "name": "Deadlight",
+ "order": 9,
+ "tagline": "La dernière moto lumineuse encore en vie.",
+ "pitch": "Une course-poursuite néon en 3D pour deux à huit pilotes. Ta moto avance toute seule et laisse derrière elle un mur de lumière mortel. Chaque virage a du poids et de l'inertie, le saut permet de survoler les traînées, et ta propre traînée peut t'attraper aussi. Six arènes avec rampes, ponts, plateformes et passages étroits, des manches courtes et nerveuses, un boost en option, et des pilotes automatiques de quatre niveaux. Le serveur est le seul juge, donc tout le monde voit les mêmes éliminations.",
+ "tags": ["2 à 8 joueurs", "Manches de 1 à 3 minutes", "Course-poursuite en 3D"],
+ "steps": [
+  "Tourne avec les flèches gauche et droite, ta moto n'arrête jamais d'avancer.",
+  "Espace fait sauter la moto par-dessus une traînée, avec un délai avant de pouvoir recommencer.",
+  "Piège les autres avec ta traînée. Le dernier pilote en vie remporte la manche."
+ ],
+ "for": "Pour celles et ceux qui adorent piéger leurs amis dans un mur de lumière.",
+ "colors": ["#18e6ff", "#2a0a4a"],
+ "cta": "Jouer à Deadlight",
+ "logo": "logos/deadlight.svg"
+}

@@ -1797,3 +1797,40 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 
 ### Ce qu'il faut déposer sur GitHub
 - Les dossiers richissime et common en entier, les fichiers package.json et README.md, et supprimer les dossiers golfouille et grand-largue ainsi que les fichiers public/logos/golfouille.svg et public/logos/grand-largue.svg.
+
+
+## Soixante-quatrième mise à jour, nouveau jeu 3D Deadlight
+
+Un nouveau dossier à la racine, deadlight, avec son game.json, son server.js et son dossier public. Il est monté tout seul, comme les autres jeux, sur /deadlight. Il utilise le même socle de salons (common/room-kit.js) et le three.js déjà fourni par le site, aucune dépendance de plus.
+
+### Le jeu, 2 à 8 pilotes
+- Course-poursuite néon en 3D à la troisième personne. La moto avance toute seule, sans jamais s'arrêter ni descendre sous une vitesse minimale, et laisse derrière elle une traînée lumineuse mortelle. Le dernier pilote en vie gagne la manche. Les points vont aux derniers à tomber, avec points doubles à la dernière manche si le réglage est coché.
+- Commandes, flèches gauche et droite pour tourner, Espace pour sauter, Maj pour le boost. Sur téléphone, la moitié gauche ou droite de l'écran tourne et deux boutons font sauter et accélérer.
+- La direction est progressive. Le guidon s'engage et revient avec de l'inertie, et la moto tourne moins vite quand elle va plus vite. En l'air, le contrôle tombe à trente pour cent.
+- Le saut a une vraie trajectoire, montée, vol, réception, avec un long délai de presque trois secondes entre deux sauts. Une rampe lance la moto selon sa pente.
+- La traînée suit le saut. Là où la moto est en l'air, le ruban reste en hauteur, donc on passe dessous, et on peut survoler une traînée posée au sol si on saute au bon moment. Sa propre traînée devient mortelle après six dixièmes de seconde. Une traînée adverse est mortelle presque tout de suite.
+- Les traînées disparaissent de la plus ancienne à la plus récente. La durée est un réglage, neuf, quatorze ou vingt-deux secondes.
+- Rester bloqué plus de cinq secondes contre un mur ou un obstacle fait exploser la moto. Un avertissement compte les secondes à l'écran.
+- Le boost est un réglage, activé par défaut. Une courte accélération, puis neuf secondes de recharge.
+- Six arènes avec des rampes, des ponts qu'on traverse dessus ou dessous, des plateformes, des obstacles, des passages étroits et des zones d'élan, le port, les toits, le désert néon, l'usine, l'autoroute et le parc. Chacune a ses couleurs et son décor lointain. Le départ se fait en tourbillon pour éviter les chocs de face dès les premières secondes.
+- Quatre niveaux de pilotes automatiques, Apprenti, Habitué, Champion et Prodige. Ils simulent leurs options avec la vraie physique, évitent les traînées, cherchent les grands espaces, sautent par-dessus les pièges et tentent de couper les trajectoires. Un joueur déconnecté est remplacé par un pilote automatique, et reprend la main en revenant.
+
+### La synchronisation
+- Le serveur est le seul juge. Il fait tourner la physique à soixante pas par seconde, décide seul des collisions et des éliminations et envoie l'état vingt fois par seconde. Aucun navigateur ne peut tuer une moto ni se dire vivant. Tout le monde voit donc les mêmes éliminations, au même pas de simulation.
+- Un seul fichier de physique, public/game/dlsim.js, est utilisé par le serveur et par les navigateurs. Les bots et la prédiction utilisent aussi ce fichier.
+- Chaque navigateur cale son horloge sur celle du serveur par des échanges de ping. Il joue sa propre moto légèrement en avance, selon sa latence, et envoie chaque entrée étiquetée par le numéro de pas pour lequel elle est faite. Le serveur l'applique à ce pas exact. Si une entrée arrive en retard, le serveur garde la direction tenue, sans jamais inventer de saut ni de boost, et le navigateur augmente sa marge. Quand le serveur répond un état différent, le navigateur rejoue ses entrées depuis cet état et lisse la correction.
+- Les autres motos sont reconstruites à partir des états reçus, interpolées entre deux messages et prolongées avec la même physique quand un message tarde. Les traînées viennent uniquement du serveur, donc tout le monde voit les mêmes traînées aux mêmes endroits.
+- Le départ de manche est calé sur l'horloge du serveur. Le compte à rebours et le premier pas de simulation sont les mêmes pour tous.
+- Un joueur qui recharge la page retrouve la manche en cours, ses traînées et sa moto.
+
+### Vérifications faites
+- Simulation réseau avec un vrai serveur de jeu et quatre joueurs à latence variable, quatre manches chacun. Avec 15 ou 40 millisecondes de latence, aucune correction n'a été nécessaire et l'écart maximal entre la moto prédite et celle du serveur est de 0,004 unité. Avec 80 millisecondes, jusqu'à 5 petites corrections de 0,17 unité au plus. Avec 150 millisecondes de latence et des pics de retard, jusqu'à 16 corrections de 0,32 unité au plus. L'écart entre l'endroit où un joueur voit une autre moto et sa vraie position serveur est de 0,05 à 0,4 unité en médiane, et de 0,5 unité à 4,8 unités au pire des cas à 95 pour cent selon la qualité du réseau.
+- Quatre vrais navigateurs en parallèle, avec un retard artificiel de 10 à 160 millisecondes dans les deux sens, deux manches complètes avec quatre bots. Les éliminations reçues sont identiques sur les quatre pages et les classements finaux aussi.
+- Trente parties automatiques de deux à huit pilotes, de tous niveaux, sans erreur. Une manche dure en médiane onze secondes, vingt et une secondes pour neuf manches sur dix, et quarante et une secondes au maximum. Ce sont des manches courtes et nerveuses, un peu plus longues avec peu de joueurs.
+- Un pilote automatique Champion seul dans l'arène survit souvent deux minutes. Un pilote Habitué tombe en vingt à trente secondes.
+- Le serveur démarre depuis un dossier propre, le site liste douze jeux, la page se charge, un salon se crée, la partie démarre, un rechargement de page en pleine manche retrouve la manche, sans erreur dans le navigateur.
+- Non vérifié, une vraie partie à plusieurs joueurs humains sur Internet, la sensation de conduite et le réglage fin de la maniabilité, et le déploiement sur Render. Les couleurs et les effets ont été vus sur capture d'écran avec un rendu logiciel, donc la fluidité réelle sur un ordinateur ou un téléphone n'est pas mesurée.
+- Le dossier deadlight contient treize fichiers, sous la limite des cent.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier deadlight en entier, le fichier public/logos/deadlight.svg et le fichier README.md. Il n'y a rien à supprimer.

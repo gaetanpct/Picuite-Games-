@@ -1,0 +1,193 @@
+// ============================================================
+// DEADLIGHT — Déroulé d'une partie côté serveur. Le serveur est le seul juge.
+// Il fait tourner la physique à soixante pas par seconde, applique les entrées des joueurs au pas
+// pour lequel elles ont été envoyées, décide seul des collisions et des éliminations, et renvoie l'état
+// vingt fois par seconde. Aucun navigateur ne peut tuer une moto, ni se déclarer vivant.
+// ============================================================
+const S = require("./public/game/dlsim.js");
+const Ar = require("./public/game/dlarenas.js");
+const Rules = require("./public/game/dlrules.js");
+const Bot = require("./public/game/dlbot.js");
+
+const TICK_MS = 1000 / 60;
+const INTRO = 150, COUNT = 180, ENDWAIT = 270, MAXROUND = 60 * 150, SNAP = 3;
+
+function toAll(room, ev, data) { room.g.api.emitAll(room, ev, data); }
+function sendTo(room, p, ev, data) { if (!p.isBot && p.socketId && room.g) room.g.api.io.to(p.socketId).emit(ev, data); }
+const humans = (room) => room.players.filter((p) => !p.isBot && !p.left);
+function rngOf(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+class Match {
+  constructor(room, opts) {
+    this.room = room; this.s = room.settings; this.rng = rngOf(opts && opts.seed ? opts.seed : Math.floor(Math.random() * 1e9));
+    this.T = 0; this.phase = "idle"; this.i = -1; this.total = this.s.rounds; this.over = false;
+    this.life = Rules.LIFE[this.s.life] || 14; this.opt = { boost: !!this.s.boost };
+    this.bikes = room.players.map((p, idx) => ({
+      id: p.id, idx, p, name: p.name, color: p.color, isBot: p.isBot, level: p.level || "moyen",
+      bike: S.newBike(0, 0, 0), alive: false, place: 0, ring: new Array(256).fill(null), lastCode: 1, lastTick: -1, late: 0, lateSent: 0, auto: false, bot: null,
+      pts: [], total: 0, wins: 0, kills: 0, deaths: [],
+    }));
+    this.bikes.forEach((B) => { if (B.isBot) B.bot = Bot.make(B.level, this.rng, B.idx); });
+    this.trails = new S.Trails(this.life); this.pending = []; this.ev = []; this.history = []; this.res = null; this.endAt = 0; this.go = 0;
+  }
+  humansLeft() { return this.bikes.filter((B) => !B.isBot && !B.p.left).length; }
+  startRound() {
+    this.i++; this.arena = Ar.byId(this.pickArena()); this.trails.clear(); this.pending = []; this.ev = [];
+    const sp = Ar.spawns(this.arena, this.bikes.length);
+    const order = this.bikes.map((_, k) => k); for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(this.rng() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
+    this.bikes.forEach((B, k) => {
+      const s = sp[order[k]]; B.bike = S.newBike(s.x, s.z, s.h); B.alive = true; B.place = 0; B.pts = []; B.ring.fill(null); B.lastCode = 1; B.late = 0; B.lateSent = 0; B.deathTick = 0;
+      if (B.bot) { B.bot.opt = null; B.bot.nextAt = 0; }
+      if (B.p && !B.isBot && !B.p.connected) B.auto = true;
+    });
+    this.go = this.T + INTRO + COUNT; this.phase = "intro"; this.res = null;
+    this.bikes.forEach((B) => { if (!B.bot && B.auto) B.bot = Bot.make("moyen", this.rng, B.idx); });
+    toAll(this.room, "dl:round", this.roundMsg());
+  }
+  pickArena() {
+    const ids = this.s.arenas.filter((a) => Ar.IDS.includes(a)); const pool = ids.length ? ids : Ar.IDS;
+    let id = pool[Math.floor(this.rng() * pool.length)]; if (pool.length > 1 && id === this.lastArena) id = pool[(pool.indexOf(id) + 1) % pool.length]; this.lastArena = id; return id;
+  }
+  roundMsg() {
+    return { i: this.i, total: this.total, arena: this.arena.id, go: this.go, T: this.T, ms: Date.now(), life: this.life, boost: !!this.s.boost, double: !!(this.s.finalDouble && this.i === this.total - 1 && this.total > 1),
+      players: this.bikes.map((B) => ({ id: B.id, idx: B.idx, name: B.name, color: B.color, isBot: B.isBot, st: S.packBike(B.bike) })), scores: this.bikes.map((B) => B.total) };
+  }
+  getCode(B) {
+    const e = B.ring[this.T & 255];
+    if (e && e.t === this.T) { B.lastCode = e.c & 3; return e.c; }
+    return B.lastCode & 3; // sans nouvelle entrée, la direction tenue continue, jamais de saut ni de boost fantôme
+  }
+  // une entrée reçue d'un joueur, pour les pas t0, t0+1, ...
+  input(B, t0, codes) {
+    if (!Array.isArray(codes) || codes.length < 1 || codes.length > 40) return;
+    const before = B.lastTick; let wasLate = false;
+    for (let k = 0; k < codes.length; k++) {
+      const t = t0 + k, c = codes[k] | 0; if (c < 0 || c > 15) continue;
+      if (t < this.T) { wasLate = true; continue; }
+      if (t > this.T + 120) continue;
+      B.ring[t & 255] = { t, c };
+    }
+    if (wasLate) B.late++;
+    const last = t0 + codes.length - 1; if (last > B.lastTick) B.lastTick = last;
+    // si tout est arrivé en retard, la direction la plus récente reste en vigueur
+    if (last < this.T && last > before) B.lastCode = codes[codes.length - 1] & 3;
+  }
+  tick() {
+    this.T++;
+    if (this.phase === "idle") return;
+    if (this.phase === "intro" && this.T >= this.go - COUNT) this.phase = "count";
+    if (this.phase === "count" && this.T >= this.go) { this.phase = "play"; }
+    if (this.phase === "play") this.simulate();
+    else if (this.phase === "end" && this.T >= this.endAt) { if (this.i + 1 >= this.total || !humansAlive(this)) this.finish(); else this.startRound(); }
+    if (this.T % SNAP === 0) this.sendSnaps();
+  }
+  simulate() {
+    const T = this.T, A = this.arena; const live = this.bikes.filter((B) => B.alive);
+    const view = this.bikes.map((B) => ({ x: B.bike.x, z: B.bike.z, h: B.bike.h, alive: B.alive }));
+    const prev = {};
+    live.forEach((B) => {
+      let c;
+      if (B.bot && (B.isBot || B.auto)) c = Bot.decide(B.bot, B.bike, A, this.trails, T, view.filter((_, k) => k !== B.idx), this.opt);
+      else c = this.getCode(B);
+      if (!this.opt.boost) c &= 7;
+      prev[B.idx] = [B.bike.x, B.bike.z];
+      const pt = S.stepBike(B.bike, S.decode(c), A, T, this.opt);
+      if (pt) { this.trails.add(B.idx, pt); B.pts.push(pt); this.pending.push([B.idx, round3(pt.x), round3(pt.z), round3(pt.y), pt.tk]); }
+    });
+    const dying = [];
+    live.forEach((B) => {
+      const s = this.trails.hit(B.idx, prev[B.idx][0], prev[B.idx][1], B.bike, T);
+      if (s) dying.push({ B, why: "trail", by: s.o });
+      else if (B.bike.stuck >= S.P.STUCK) dying.push({ B, why: "stuck", by: -1 });
+    });
+    if (dying.length) {
+      const aliveBefore = live.length; const place = Math.max(1, aliveBefore - dying.length + 1);
+      dying.forEach((d) => {
+        const B = d.B; B.alive = false; B.bike.alive = false; B.place = place; B.deathTick = T; this.trails.cut(B.idx);
+        this.ev.push({ e: "die", i: B.idx, x: round3(B.bike.x), z: round3(B.bike.z), y: round3(B.bike.y), why: d.why, by: d.by, tk: T });
+        if (d.by >= 0 && d.by !== B.idx && this.bikes[d.by]) this.bikes[d.by].kills++;
+      });
+    }
+    const left = this.bikes.filter((B) => B.alive);
+    if (left.length <= 1 && (dying.length)) this.endRound(left);
+    else if (T - this.go > MAXROUND) this.endRound(left, true);
+  }
+  endRound(left, timeout) {
+    const n = this.bikes.length; const dbl = this.s.finalDouble && this.i === this.total - 1 && this.total > 1 ? 2 : 1;
+    left.forEach((B) => { B.place = 1; });
+    const res = this.bikes.map((B) => {
+      const pts = Rules.placePoints(n, B.place) * dbl; B.total += pts; if (B.place === 1) B.wins++;
+      return { id: B.id, idx: B.idx, name: B.name, place: B.place, pts, total: B.total, kills: B.kills };
+    }).sort((a, b) => a.place - b.place || a.idx - b.idx);
+    this.res = { res, standings: this.standings(), i: this.i, total: this.total, double: dbl === 2, timeout: !!timeout };
+    this.history.push({ i: this.i, arena: this.arena.id, res: res.map((r) => ({ id: r.id, place: r.place, pts: r.pts })) });
+    this.phase = "end"; this.endAt = this.T + ENDWAIT;
+    this.sendSnaps(true);
+    toAll(this.room, "dl:end", this.res);
+  }
+  standings() {
+    const arr = this.bikes.map((B) => ({ id: B.id, idx: B.idx, name: B.name, color: B.color, pts: B.total, wins: B.wins, kills: B.kills }));
+    arr.sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.idx - b.idx);
+    let pl = 0; arr.forEach((r, k) => { if (k === 0 || r.pts !== arr[k - 1].pts || r.wins !== arr[k - 1].wins) pl = k + 1; r.place = pl; });
+    return arr;
+  }
+  finish() { this.over = true; this.phase = "over"; toAll(this.room, "dl:over", { standings: this.standings(), history: this.history }); }
+  snapFor(B) {
+    const bikes = this.bikes.map((x) => S.packBike(x.bike));
+    const o = { T: this.T, ms: Date.now(), b: bikes, tp: this.pending, ev: this.ev, ph: this.phase };
+    if (B) { o.ack = B.lastTick; o.late = B.late; }
+    return o;
+  }
+  sendSnaps(force) {
+    const base = this.snapFor(null);
+    this.bikes.forEach((B) => {
+      if (B.isBot || !B.p.socketId || B.p.left) return;
+      const o = Object.assign({}, base, { ack: B.lastTick, late: B.late });
+      this.room.g.api.io.to(B.p.socketId).emit("dl:snap", o);
+    });
+    this.pending = []; this.ev = [];
+  }
+  trailsMsg() { return { pts: this.bikes.map((B) => B.pts.filter((p) => this.T - p.tk <= this.trails.life + 6).map((p) => [round3(p.x), round3(p.z), round3(p.y), p.tk])) }; }
+}
+const round3 = (v) => Math.round(v * 1000) / 1000;
+function humansAlive() { return true; }
+
+// ---------- lien avec les salons ----------
+function start(room, api) {
+  const m = new Match(room, {});
+  room.g = { api, m, last: Date.now(), acc: 0, timer: null };
+  room.g.timer = setInterval(() => { try { loop(room); } catch (e) { console.error("deadlight loop", e); } }, 8);
+  if (room.g.timer.unref) room.g.timer.unref();
+  m.T = 0; setTimeout(() => { if (room.g && room.g.m === m) m.startRound(); }, 400);
+}
+function onDestroy(room) { if (room.g && room.g.timer) { clearInterval(room.g.timer); room.g.timer = null; } }
+function loop(room) {
+  const g = room.g; if (!g || !g.timer) return;
+  const now = Date.now(); g.acc += Math.min(100, now - g.last); g.last = now;
+  let n = 0; while (g.acc >= TICK_MS && n < 6) { g.acc -= TICK_MS; n++; g.m.tick(); }
+}
+function bike(room, p) { return room.g && room.g.m.bikes.find((B) => B.id === p.id); }
+function bind(socket, h, api) {
+  const { ctx, me, safe } = h;
+  const inGame = () => ctx.room && ctx.room.g && ctx.room.status === "game";
+  let nIn = 0, tIn = 0;
+  socket.on("dl:in", safe((d) => {
+    if (!inGame() || !d) return; const now = Date.now(); if (now - tIn > 1000) { tIn = now; nIn = 0; } if (++nIn > 80) return;
+    const p = me(); if (!p) return; const B = bike(ctx.room, p); if (!B) return;
+    ctx.room.g.m.input(B, d.t | 0, d.c);
+    if (B.auto) { B.auto = false; B.bot = null; }
+  }));
+  socket.on("dl:ping", safe((d) => { const g = ctx.room && ctx.room.g; if (!g) return; socket.emit("dl:pong", { c: d && d.c, T: g.m.T, ms: Date.now() }); }));
+  socket.on("dl:hello", safe(() => { const p = me(); if (ctx.room && ctx.room.g && p) syncTo(ctx.room, p); }));
+}
+function syncTo(room, p) {
+  const m = room.g.m; if (m.i < 0) return;
+  sendTo(room, p, "dl:round", m.roundMsg());
+  sendTo(room, p, "dl:trails", m.trailsMsg());
+  if (m.res) sendTo(room, p, "dl:end", m.res);
+  if (m.over) sendTo(room, p, "dl:over", { standings: m.standings(), history: m.history });
+}
+function onReconnect(room, p) { const g = room.g; if (!g) return; const B = bike(room, p); if (B) { B.auto = false; B.bot = null; } syncTo(room, p); }
+function onDisconnect(room, p) { const g = room.g; if (!g) return; const B = bike(room, p); if (B && !B.isBot) { B.auto = true; B.bot = Bot.make("moyen", g.m.rng, B.idx); } }
+function onLeave(room, p) { const g = room.g; if (!g) return; onDisconnect(room, p); if (!room.players.some((x) => !x.isBot && !x.left)) onDestroy(room); }
+module.exports = { start, bind, onDestroy, onReconnect, onDisconnect, onLeave, canReturn: (room) => !!(room.g && room.g.m.over), Match };

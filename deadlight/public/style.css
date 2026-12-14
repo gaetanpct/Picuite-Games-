@@ -1,0 +1,57 @@
+/* DEADLIGHT — interface de jeu */
+:root { --dl-a: #18e6ff; --dl-b: #ff2ea8; --hud: rgba(6, 8, 22, 0.72); }
+#screen-game { position: fixed; inset: 0; background: #03050f; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#dl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dl-hud { position: absolute; inset: 0; pointer-events: none; font-family: "Fredoka", system-ui, sans-serif; color: #fff; }
+.dl-top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+.dl-pill { background: var(--hud); border: 1px solid rgba(24, 230, 255, 0.35); border-radius: 999px; padding: 5px 16px; font-weight: 600; box-shadow: 0 0 14px rgba(24, 230, 255, 0.18); backdrop-filter: blur(4px); }
+.dl-pill b { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; letter-spacing: 0.03em; color: var(--dl-a); }
+.dl-board { position: absolute; top: 10px; left: 10px; width: 210px; display: flex; flex-direction: column; gap: 4px; }
+.dl-row { background: var(--hud); border-left: 4px solid #fff; border-radius: 8px; padding: 4px 10px; display: flex; gap: 8px; align-items: center; font-size: 0.92rem; transition: opacity 0.3s; }
+.dl-row.dead { opacity: 0.45; text-decoration: line-through; }
+.dl-row.me { outline: 2px solid #ffe53d; }
+.dl-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-row .sc { font-family: "Lilita One", sans-serif; }
+.dl-feed { position: absolute; top: 56px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 48vw; }
+.dl-feed div { background: var(--hud); border-radius: 8px; padding: 4px 10px; font-size: 0.92rem; animation: dl-in 0.25s ease-out, dl-out 0.5s 4.5s forwards; border-right: 3px solid var(--dl-b); }
+@keyframes dl-in { from { transform: translateX(30px); opacity: 0; } }
+@keyframes dl-out { to { opacity: 0; } }
+.dl-gauges { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 12px; align-items: flex-end; }
+.dl-g { width: 120px; background: var(--hud); border-radius: 10px; padding: 5px 10px 7px; text-align: center; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.14); }
+.dl-g i { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; position: relative; }
+.dl-g i s { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--dl-a); border-radius: 3px; }
+.dl-g.boost i s { background: var(--dl-b); }
+.dl-g.ready { border-color: rgba(24, 230, 255, 0.7); box-shadow: 0 0 12px rgba(24, 230, 255, 0.3); }
+.dl-g.boost.ready { border-color: rgba(255, 46, 168, 0.7); box-shadow: 0 0 12px rgba(255, 46, 168, 0.35); }
+.dl-banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-family: "Lilita One", sans-serif; font-size: clamp(2.4rem, 9vw, 5.2rem); text-shadow: 0 0 22px var(--dl-a), 0 0 4px #000; letter-spacing: 0.04em; opacity: 0; }
+.dl-banner small { display: block; font-family: "Fredoka", sans-serif; font-size: clamp(1rem, 2.6vw, 1.5rem); letter-spacing: 0.02em; text-shadow: 0 0 8px #000; margin-top: 6px; }
+.dl-banner.show { animation: dl-pop 0.9s ease-out forwards; }
+.dl-banner.hold { opacity: 1; }
+@keyframes dl-pop { 0% { transform: scale(0.6); opacity: 0; } 20% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+.dl-warn { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-weight: 700; font-size: 1.3rem; color: #ff5c5c; text-shadow: 0 0 12px #f00; opacity: 0; transition: opacity 0.15s; }
+.dl-btns { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; pointer-events: auto; }
+.dl-btn { background: var(--hud); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; border-radius: 10px; padding: 6px 10px; font-size: 1rem; cursor: pointer; }
+.dl-ov { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(2, 4, 14, 0.62); pointer-events: auto; padding: 14px; overflow: auto; }
+.dl-ov.show { display: flex; }
+.dl-card { background: rgba(8, 12, 32, 0.94); border: 1px solid rgba(24, 230, 255, 0.45); border-radius: 18px; padding: 18px 22px; max-width: 520px; width: 100%; box-shadow: 0 0 40px rgba(24, 230, 255, 0.2); }
+.dl-card h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.7rem; color: var(--dl-a); }
+.dl-card .sm { opacity: 0.8; font-size: 0.92rem; margin-bottom: 10px; }
+.dl-card table { width: 100%; border-collapse: collapse; }
+.dl-card td, .dl-card th { padding: 4px 6px; text-align: left; font-size: 0.95rem; }
+.dl-card th { opacity: 0.6; font-weight: 500; font-size: 0.8rem; }
+.dl-card td.n { text-align: right; font-family: "Lilita One", sans-serif; }
+.dl-card .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+.dl-btnrow { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+.dl-b { background: linear-gradient(180deg, #18e6ff, #0a8aa8); color: #02131a; border: 0; border-radius: 12px; padding: 9px 18px; font-weight: 700; font-size: 1rem; cursor: pointer; font-family: inherit; }
+.dl-b.g { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.dl-set label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0; }
+.dl-touch { position: absolute; inset: 0; display: none; pointer-events: auto; }
+.touch .dl-touch { display: flex; }
+.dl-touch > div { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 90px; font-size: 3.4rem; opacity: 0.22; }
+.dl-tbtn { position: absolute; bottom: 20px; width: 84px; height: 84px; border-radius: 50%; background: rgba(24, 230, 255, 0.18); border: 2px solid rgba(24, 230, 255, 0.55); display: none; align-items: center; justify-content: center; font-weight: 700; pointer-events: auto; }
+.touch .dl-tbtn { display: flex; }
+.dl-tbtn.j { right: 20px; } .dl-tbtn.b { right: 116px; border-color: rgba(255, 46, 168, 0.6); background: rgba(255, 46, 168, 0.16); }
+.dl-keys { position: absolute; left: 12px; bottom: 14px; font-size: 0.8rem; opacity: 0.7; background: var(--hud); padding: 4px 10px; border-radius: 8px; }
+.touch .dl-keys { display: none; }
+.dl-arenas div { margin: 4px 0; font-size: 0.9rem; } .dl-arenas b { display: block; }
+@media (max-width: 640px) { .dl-board { width: 150px; } .dl-row { font-size: 0.8rem; padding: 2px 8px; } .dl-gauges { bottom: 120px; } }

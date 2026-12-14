@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Logo Deadlight">
+<circle cx="80" cy="80" r="70" fill="#070b1e" stroke="#18e6ff" stroke-width="6"/>
+<path d="M20 112 L52 112 L52 92 L84 92 L84 112" fill="none" stroke="#ff2ea8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20 112 L52 112 L52 92 L84 92 L84 112" fill="none" stroke="#ffd0ec" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="108" cy="104" rx="16" ry="16" fill="none" stroke="#18e6ff" stroke-width="5"/>
+<ellipse cx="62" cy="104" rx="0" ry="0" fill="none"/>
+<path d="M84 112 L96 88 L124 88 L132 104" fill="none" stroke="#18e6ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="92" cy="112" r="15" fill="none" stroke="#18e6ff" stroke-width="5"/>
+<circle cx="108" cy="72" r="9" fill="#18e6ff"/>
+<path d="M99 80 L112 88 L106 98" fill="none" stroke="#18e6ff" stroke-width="5" stroke-linecap="round"/>
+</svg>
