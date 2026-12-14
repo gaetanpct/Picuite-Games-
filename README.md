@@ -1761,7 +1761,7 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 ### Dons de naissance
 - Douze dons remplacent les six anciens. Chacun a un effet de départ, des effets durables et un défaut. Petit génie, Gueule d'ange, Corps d'athlète, Né sous une bonne étoile, Héritier, Bagou d'or, Flair des affaires, Mains d'or, Oreille absolue, Âme de chef, Sixième sens et Âme de baron. Vingt choix de vie sont liés à ces dons.
 - Une pastille avec le don s'affiche pour tout le monde pendant les trois premières années. Elle disparaît ensuite.
-- Âme de baron ouvre le milieu plus tôt, réduit la chaleur policière de quarante pour cent et le coût du blanchiment de trente-cinq pour cent. Son défaut est lourd et une vie honnête reste possible. Les sommets propres à ce don (empire mondial, prison de luxe et autres) ne sont pas réalisés dans cette version.
+- Âme de baron ouvre le milieu plus tôt, réduit la chaleur policière de quarante pour cent et le coût du blanchiment de trente-cinq pour cent. Son défaut est lourd et une vie honnête reste possible. Cinq sommets s'ouvrent après le troisième cartel, empire mondial, prison de luxe (peines réduites de moitié), rachat de la dette d'un petit pays, police d'une ville achetée (moins d'arrestations) et barils de billets enterrés qui perdent deux pour cent par an.
 
 ### Joueurs automatiques
 - Douze personnalités (Requin, Comptable, Bagarreur, Séducteur, Parrain, Rêveur, Loyal, Flambeur, Vengeur, Opportuniste, Sage, Électron libre) pèsent sur leurs projets, leurs actions sociales, leurs réponses, leur train de vie et leur pardon. Le type et un adjectif s'affichent trois ans, comme le don.
@@ -1776,7 +1776,7 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 - Les joueurs automatiques utilisent ces placements.
 
 ### Noms réels
-- Les employeurs, franchises, clubs, vignobles et marques sont de vrais noms. Les scènes sensibles utilisent des jeux de mots à la manière de GTA, par exemple La Cosa Nostrilla, Lemon Brothers ou Enrone Energy. Les célébrités des scènes restent inventées.
+- Les employeurs, franchises, clubs, vignobles et marques sont de vrais noms. Les scènes sensibles utilisent des jeux de mots à la manière de GTA, par exemple La Cosa Nostrilla, Lemon Brothers ou Enrone Energy. Les célébrités des scènes sont de vrais noms légèrement parodiés, comme Taylor Swiftie, et les villes inventées laissent place à trente vraies villes. La liste de lib/stars.js n'a pas changé.
 
 ### Vie sociale et quêtes
 - Quatre gestes permanents avec les proches (prendre des nouvelles, passer du temps, demander conseil, faire un présent). Les proches perdus de vue n'apparaissent plus dans la liste.
@@ -1790,7 +1790,11 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 - Cent cinquante parties automatiques en rythme annuel et cent en rythme biennal sans aucune erreur. Fortune finale médiane autour de trois millions, proche de l'ancienne version (2,7 millions), avec 1 à 2 pour cent de joueurs en négatif.
 - Le serveur démarre, la page se charge dans un navigateur, la création d'un salon, le départ et l'écran du menu Mon argent s'affichent sans erreur.
 - Non vérifié, une vraie partie à plusieurs humains, l'équilibre ressenti en jouant, et le déploiement sur Render.
-- Non réalisé dans cette version, la fusion complète des onglets en une seule interface Ma vie, les vingt variantes par événement récurrent, les trois ambiances secrètes de partie, les sommets propres à l'Âme de baron et les trois jauges de proches.
+- Interface Ma vie fusionnée. Les quatre onglets Vie, Proches, Biens et Carrière deviennent une seule page avec quatre sections repliables. Le journal et les proches sont ouverts par défaut, les biens et la carrière se déplient d'un clic.
+- Variantes des événements récurrents. Un événement peut maintenant porter plusieurs textes d'introduction, le moteur tire au hasard entre l'original et les variantes, sans toucher aux choix ni aux effets. Trente-quatre événements récurrents reçoivent quatre variantes chacun, soit cent trente-six textes, dans lib/content/70_variantes_evenements.js.
+- Trois jauges par proche, confiance, complicité et respect. Elles partent du lien général, bougent avec les quatre gestes permanents (nouvelles, temps ensemble, conseil, présent) et s'affichent sous chaque proche.
+- Ambiances secrètes. Le réglage Ambiance secrète (surprise par défaut, ou aucune) tire au sort au début de la partie une ambiance connue du seul destin. Vaches maigres avec des placements qui rendent moins et plus de krachs, âge d'or avec l'inverse, monde du soupçon avec une pression policière plus forte. Une partie sur quatre reste neutre. L'ambiance est révélée à l'écran final.
+- Ce qui n'a pas pu être vérifié, une vraie partie à plusieurs humains, le ressenti de l'équilibre sur le long terme et le déploiement sur Render. Les contrôles faits, cent vingt parties simulées sans échec, test du blackjack, ancienne sauvegarde migrée, départ du serveur depuis un dossier propre et page chargée dans un vrai navigateur sans erreur.
 
 ### Ce qu'il faut déposer sur GitHub
 - Les dossiers richissime et common en entier, les fichiers package.json et README.md, et supprimer les dossiers golfouille et grand-largue ainsi que les fichiers public/logos/golfouille.svg et public/logos/grand-largue.svg.

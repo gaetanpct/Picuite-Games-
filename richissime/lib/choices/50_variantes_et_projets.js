@@ -47,3 +47,33 @@ reg({ id: "mega_crypto", grp: "argent", l: "Lancer ta propre cryptomonnaie", ic:
     out(0.4, "La communauté s'essouffle et le cours s'effondre doucement.", { bonheur: -3 }),
     out(0.25, "Le jeton plonge en une nuit et les investisseurs hurlent. Ta réputation en prend un coup.", { argent: (p) => -pct(p, 0.03), repute: -9, bonheur: -6 }),
   ] });
+
+// ---- sommets de l'Âme de baron. Ils s'ouvrent après le troisième cartel, et seulement pour ce don.
+const baron = (p) => (p.gift === "baron" ? 1 : 0);
+const top = { ages: [30, 95], flag: "cartel_3", noprison: true, nostudy: true };
+reg({ id: "baron_empire", grp: "louche", l: "Bâtir un empire mondial", ic: "🌍", d: "Des ports, des banques et des politiques dans ta poche. Le plus grand empire du milieu.", need: top, cool: 10, w: 5, fit: baron, cost: (p) => Math.round(Math.max(0, net(p)) * 0.1),
+  outs: [out(0.45, "Ton empire s'étend sur trois continents. Les journaux parlent d'un fantôme que personne n'a vu.", { argent: (p) => Math.round(Math.max(0, net(p)) * 0.3), repute: -6, bonheur: 6 }, true), out(0.35, "L'expansion coûte cher et se heurte à des rivaux. Tu tiens.", { argent: (p) => Math.round(Math.max(0, net(p)) * 0.04), bonheur: 1 }), out(0.2, "Une coalition de polices internationales te met sous pression.", { argent: (p) => -Math.round(Math.max(0, net(p)) * 0.12), repute: -10, bonheur: -6 })] });
+reg({ id: "baron_prison_luxe", grp: "louche", l: "Négocier une prison de luxe", ic: "🏝️", d: "Si la justice te rattrape un jour, mieux vaut préparer une cellule avec vue sur la mer.", need: top, cool: 15, w: 3, fit: baron, cost: (p) => Math.round(Math.max(0, net(p)) * 0.03),
+  outs: [out(0.6, "Les arrangements sont signés. En cas de chute, tu purgeras ta peine dans une résidence surveillée.", { flag: "prison_luxe", prudent: 2, bonheur: 3 }), out(0.4, "Un greffier honnête ébruite l'arrangement. Il faut tout recommencer.", { repute: -6, bonheur: -3 })] });
+reg({ id: "baron_dette_pays", grp: "louche", l: "Racheter la dette d'un petit pays", ic: "🏛️", d: "Un pays au bord de la faillite, des ministres compréhensifs et une dette à racheter avec ton argent sale.", need: Object.assign({}, top, { ages: [40, 95] }), cool: 25, w: 2, fit: (p) => (baron(p) && net(p) > 20000000 ? 1 : 0), cost: (p) => Math.round(Math.max(0, net(p)) * 0.2),
+  outs: [out(0.5, "Le pays te remercie par une plaque d'immatriculation en or et un passeport diplomatique.", { argent: (p) => Math.round(Math.max(0, net(p)) * 0.4), repute: -3, bonheur: 8 }, true), out(0.5, "Le gouvernement tombe, la dette est annulée. Tu perds une fortune.", { argent: (p) => -Math.round(Math.max(0, net(p)) * 0.1), bonheur: -8 })] });
+reg({ id: "baron_police_ville", grp: "louche", l: "Tenir la police d'une ville", ic: "🚓", d: "Un commissaire, trois juges, un maire. La ville dort tranquille, pour toi.", need: top, cool: 12, w: 4, fit: baron, cost: (p) => Math.round(Math.max(0, net(p)) * 0.02),
+  outs: [out(0.65, "La ville ne te dérange plus. Les arrestations disparaissent pendant des années.", { flag: "ville_achetee", bonheur: 3, repute: -2 }), out(0.35, "Un journaliste têtu publie un dossier. Il faut calmer l'affaire à grands frais.", { argent: (p) => -Math.round(Math.max(0, net(p)) * 0.03), repute: -8, bonheur: -3 })] });
+reg({ id: "baron_barils", grp: "louche", l: "Enterrer des barils de billets", ic: "🛢️", d: "Du liquide à l'abri dans des barils, au fond de ta propriété. L'humidité grignote deux pour cent par an.", need: top, cool: 6, w: 4, fit: baron,
+  outs: [out(1, "Tu enterres le liquide. Il perd un peu de valeur chaque année, mais personne ne le trouvera.", { argent: (p) => -Math.round((p.dirty || 0) * 0.02), bonheur: 2 })] });
+
+// ---- petites nouvelles liées aux nouveaux systèmes
+const { flash } = require("../kit");
+const J = (need) => ({ need });
+flash("Ton gérant t'envoie un bilan trimestriel en trois pages. Tu comprends à peu près la moitié, mais les chiffres ont l'air contents.", { bonheur: 1 }, J({ ages: [22, 95], money: [50000, null] }));
+flash("Un client de ton commerce te laisse un avis cinq étoiles et un gâteau fait maison.", { bonheur: 2, repute: 1 }, J({ ages: [20, 95], money: [30000, null] }));
+flash("Une vieille connaissance te propose de racheter une boulangerie. Tu lui réponds que tu y réfléchis, comme tout le monde.", { bonheur: 1 }, J({ ages: [25, 70], money: [60000, null] }));
+flash("Un expert estime ta collection plus haut que prévu. Tu fais encadrer le certificat.", { bonheur: 2 }, J({ ages: [25, 95], money: [100000, null] }));
+flash("Un cousin éloigné découvre que tu possèdes des vignes. Il arrive le week-end avec une glacière et beaucoup d'espoir.", { bonheur: 1, argent: -80 }, J({ ages: [30, 95], money: [300000, null] }));
+flash("Tu te surprends à lire les pages économie du journal avant les pages sport. Tu vieillis, ou tu t'enrichis.", { intel: 1 }, J({ ages: [25, 95], money: [100000, null] }));
+flash("Un banquier t'invite à déjeuner et commande le plus petit plat de la carte. Tu devines qu'il veut quelque chose.", { prudent: 1 }, J({ ages: [28, 95], money: [200000, null] }));
+flash("Ton comptable te regarde avec le sourire fatigué de ceux qui ont tout vu. Tu décides de payer ses honoraires sans discuter.", { repute: 1 }, J({ ages: [28, 95], money: [100000, null] }));
+flash("Un ami te demande conseil pour placer ses économies. Tu lui réponds avec un air grave qui ne rassure personne.", { repute: 1 }, J({ ages: [25, 95], money: [30000, null] }));
+flash("Une année sans dette. Tu te sens plus léger, tu dors mieux et tu te surprends à chanter sous la douche.", { bonheur: 3, sante: 1 }, J({ ages: [22, 95], money: [20000, null] }));
+flash("Un ancien camarade te reconnaît dans la rue et te lance, tu as réussi, non ? Tu dis oui sans trop savoir à quoi.", { bonheur: 1 }, J({ ages: [28, 95] }));
+flash("Tu notes tes résolutions de l'année sur un carnet neuf. À la page trois, tu les as déjà oubliées.", { prudent: -1, bonheur: 1 }, J({ ages: [16, 95] }));

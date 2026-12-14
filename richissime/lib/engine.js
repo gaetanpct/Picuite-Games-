@@ -301,7 +301,12 @@ class Game {
     const e = this.eco = this.eco || { zero: 0, recession: 0 };
     const rng = this.rng;
     this.bigCrash = false; this.bubblePop = false; this.cryptoShift = 0;
-    const mr = rng();
+    if (this.flavor === undefined) {
+      const FL = ["maigres", "dor", "soupcon", null];
+      this.flavor = this.settings.ambiance === "aucune" ? null : FL[Math.floor(rng() * FL.length)];
+    }
+    this.players.forEach((q) => { q._flv = this.flavor; });
+    const mr = rng() - (this.flavor === "maigres" ? 0.03 : this.flavor === "dor" ? -0.02 : 0);
     this.market = mr < 0.05 ? -(0.22 + rng() * 0.25) : 0;
     if (this.market < 0) this.news(null, "📉 Krach boursier. Les marchés plongent pour tout le monde.", "eco");
     // grand krach, très rare, puis récession
@@ -890,7 +895,7 @@ class Game {
     const dl = this.timerMs(1);
     p.scene = {
       id: e.id, ev: e, x, state: "choose", ic: e.ic || "🎲", tags: e.tags || [], title: e.title ? C.render(e.title, p, x) : null,
-      text: C.render(typeof e.t === "function" ? e.t(p, x, this) : e.t, p, x), choices, because: picked.because || null,
+      text: C.render(typeof e.t === "function" ? e.t(p, x, this) : (e.alt && e.alt.length && this.rng() < 0.75 ? e.alt[Math.floor(this.rng() * e.alt.length)] : e.t), p, x), choices, because: picked.because || null,
       deadline: dl ? this.now() + dl : 0, result: null, depth: prevCtx ? (p.sceneDepth || 0) + 1 : 0,
     };
     p.sceneDepth = p.scene.depth;
@@ -1326,7 +1331,7 @@ class Game {
       if (T.illicit) dirtyPart = JU.earn(p, net, 0.7); else p.cash += net;
       rep.income += net; rep.tax = (rep.tax || 0) + (sal - net);
       p.lastNetSalary = net - dirtyPart;
-      if (T.illicit && rng() < 0.08 + p.job.level * 0.03 - (p.stats.intel - 50) / 500 + require("./pro").state(p).heat / 700) {
+      if (T.illicit && rng() < 0.08 + p.job.level * 0.03 - (p.flags.ville_achetee ? 0.05 : 0) + (this.flavor === "soupcon" ? 0.03 : 0) - (p.stats.intel - 50) / 500 + require("./pro").state(p).heat / 700) {
         const jt = p.job.title;
         FX.applyFx(this, p, { prison: C.rint(rng, 1, 3 + p.job.level), repute: -15, bonheur: -8 }, null);
         rep.lines.push("🚔 Ton activité illégale a été découverte, tu es arrêté(e).");
@@ -1379,6 +1384,7 @@ class Game {
       let rate = gg + vv * gauss(rng);
       if (a.rate !== undefined) rate = a.rate + vv * gauss(rng);
       if (this.market && MARKET_BETA[a.kind]) rate += this.market * MARKET_BETA[a.kind];
+      if (MARKET_BETA[a.kind]) rate += this.flavor === "maigres" ? -0.025 : this.flavor === "dor" ? 0.03 : 0;
       if (this.bigCrash && GRAND_BETA[a.kind] !== undefined) rate += this.market * GRAND_BETA[a.kind];
       if (a.kind === "crypto") rate += this.cryptoShift;
       if ((a.kind === "livret" || a.kind === "obligations") && this.eco.zero > 0) rate = a.kind === "livret" ? 0 : -0.005;

@@ -43,13 +43,13 @@
   // ======================================================
   function meCard(st) {
     const m = st.me; const ui = S().ui;
-    const tabs = [["vie", "Vie"], ["rel", "Proches"], ["biens", "Biens"], ["job", "Carrière"]];
-    const body = h("div");
-    if (ui.tab === "vie") {
+    const SECS = [["vie", "📖 Mon journal et ma personnalité", true], ["rel", "👪 Mes proches", true], ["biens", "🏠 Mes biens", false], ["job", "💼 Ma carrière", false]];
+    const build = (k) => { const body = h("div");
+    if (k === "vie") {
       const j = m.journal;
       body.appendChild(j.length ? h("div", { "data-keepscroll": "journal", style: { maxHeight: "300px", overflow: "auto" } }, j.slice(0, 40).map((e) => h("div.jr", h("b", e.age + " ans"), " ", e.ic || "", " ", e.text))) : h("p.muted.small", "Ta vie commence. Les souvenirs s'accumuleront ici."));
       body.appendChild(openDetails("traits", "Ma personnalité", h("div", m.traits.map(statBar))));
-    } else if (ui.tab === "rel") {
+    } else if (k === "rel") {
       if (m.others && m.others.length) {
         body.appendChild(h("h4", { style: { margin: "0 0 6px" } }, "Les autres joueurs et moi"));
         body.appendChild(h("div.list", m.others.map((o) => h("div.item" + (o.alive ? "" : ".dead"), RD.avatar(o.avatar, 34, !o.alive),
@@ -72,12 +72,13 @@
         const head = h("div.item" + (r.alive ? "" : ".dead"), h("span.ic", r.ic), h("div.main",
           o ? h("button.link", { type: "button", title: "Voir les actions possibles", style: { all: "unset", cursor: "pointer", fontWeight: 800, textDecoration: "underline" }, on: { click: () => { RD.play("click"); ui.procheOpen = open ? null : r.id; RD.render(); } } }, r.name + (open ? " ▴" : " ▾")) : h("b", r.name), " ",
           h("span.sub", r.label + " · " + r.age + " ans" + (r.alive ? "" : " · disparu(e)")), r.alive ? h("div.mini", h("i", { style: { width: r.close + "%" } })) : null,
+          r.alive ? h("div", { title: "Confiance " + (r.g ? r.g.conf : r.close) + ", complicité " + (r.g ? r.g.comp : r.close) + ", respect " + (r.g ? r.g.resp : r.close), style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "3px", marginTop: "3px", fontSize: ".66rem", color: "var(--muted)" } }, [["Confiance", "conf"], ["Complicité", "comp"], ["Respect", "resp"]].map(([l, k]) => h("div", l, h("div.mini", h("i", { style: { width: (r.g ? r.g[k] : r.close) + "%" } }))))) : null,
           planned ? h("div.small", { style: { color: "var(--good)", fontWeight: 700 } }, "✔ Prévu cette année, " + planned.l.toLowerCase()) : null));
         if (!open) return head;
         return h("div", head, h("div.opts", { style: { margin: "4px 0 8px" } }, o.acts.map((a) => h("button.opt" + (pn === r.id && pa === a.id ? ".sel" : ""), { type: "button", title: a.d, on: { click: () => { RD.play("select"); const same = pn === r.id && pa === a.id; setVal("proche.npc", same ? "" : r.id); setVal("proche.act", same ? "" : a.id); RD.render(); } } },
           h("div.t", a.l), h("div.d", a.d), a.cost ? h("span.pill", RD.money(a.cost)) : null))));
       }) : [h("p.muted.small", "Personne pour l'instant.")]));
-    } else if (ui.tab === "biens") {
+    } else if (k === "biens") {
       body.appendChild(h("div.list", m.assets.length ? m.assets.map((a) => h("div.item", h("span.ic", a.ic), h("div.main", h("b", a.name), h("div.sub", RD.money(a.value) + (a.income ? " · rapporte " + RD.money(a.income) + " par an" : "") + (a.upkeep ? " · entretien " + RD.money(a.upkeep) : ""))))) : [h("p.muted.small", "Tu ne possèdes rien pour l'instant.")]));
       body.appendChild(h("p.small.muted", { style: { marginTop: "8px" } }, "Logement " + ({ parents: "chez les parents", own: "propriétaire", coloc: "colocation", location: "locataire", street: "dans la rue" }[m.home] || m.home) + " · " + m.city));
     } else {
@@ -87,6 +88,7 @@
       else body.appendChild(h("p.muted.small", m.school.inSchool || m.school.studying ? "Tu es encore aux études." : "Tu n'as pas d'emploi. Les idées de l'année contiennent des pistes pour en trouver un."));
       body.appendChild(h("div.item", { style: { marginTop: "8px" } }, h("span.ic", "🎓"), h("div.main", h("b", m.school.phase), h("div.sub", "Niveau scolaire " + m.school.grade + " sur 100" + (m.school.diplomas.length ? " · " + m.school.diplomas.join(", ") : "")))));
     }
+    return body; };
     return h("div.card",
       h("div.me-head", RD.avatar(m.avatar, 52, !m.alive), h("div", h("div.nm", m.name), h("div.small.muted", m.age + " ans · " + (st.players[m.seat].status)), m.quest ? h("div.small", { style: { marginTop: "3px" }, title: m.quest.d }, "🎯 " + m.quest.l + ", encore " + m.quest.left + " an" + (m.quest.left > 1 ? "s" : "")) : null)),
       st.relay ? h("div.small", { style: { margin: "6px 0", padding: "6px 8px", background: "var(--gold)", borderRadius: "10px", fontWeight: 700 } }, "🎭 " + st.relay.from + (st.relay.age ? " est mort" + "(e) à " + st.relay.age + " ans" : " est mort(e)") + ". Tu continues avec la vie de " + m.name + ". Ta partie d'origine reste celle qui compte pour ton classement.") : null,
@@ -99,8 +101,7 @@
       h("div.pill.gold", { style: { margin: "6px 0 8px" } }, m.tier),
       m.prison ? h("div.pill.coral", { style: { marginLeft: "6px" } }, "⛓️ Prison " + m.prison.left + " an(s)") : null,
       m.stats.map(statBar),
-      h("div.tabs", { style: { marginTop: "12px" } }, tabs.map(([k, l]) => h("button" + (ui.tab === k ? ".sel" : ""), { on: { click: () => { ui.tab = k; RD.render(); } } }, l))),
-      body);
+      h("div", { style: { marginTop: "12px" } }, SECS.map(([k, l, d]) => openDetails("moi." + k, l, build(k), d))));
   }
 
   // ======================================================
@@ -580,6 +581,7 @@
       h("div.wrap",
         h("div.center", h("div.ribbon", "Fin de la partie"), h("h1", { style: { fontSize: "clamp(2rem,6vw,3.6rem)" } }, F.ranking.length > 1 ? F.ranking[0].name + " remporte la partie" : "Le rideau tombe"),
           mine ? (vote ? h("p", "Tu termines ", h("b", "n° " + mine.rank), mine.avg === null ? "" : [" avec une moyenne de ", h("b", RD.fmtAvg(mine.avg) + " sur 10")], ".") : h("p", "Tu termines ", h("b", "n° " + mine.rank), " avec ", h("b", RD.money(mine.net)), ".")) : null),
+        F.flavor ? h("div.card", { style: { margin: "12px auto", maxWidth: "620px", textAlign: "center" } }, h("h4", { style: { margin: "0 0 4px" } }, "Ambiance secrète révélée"), h("div", F.flavor.ic + " " + F.flavor.l), h("p.small.muted", F.flavor.d)) : null,
         podium,
         h("div.card", h("h3", vote ? "Classement du vote" : "Classement final"),
           h("div.list", F.ranking.map((r) => h("div.item", h("b", r.rank + "."), RD.avatar(r.avatar, 34), h("div.main", h("b", r.name), h("div.sub", (r.survivor ? "Encore en vie" : "Mort") + " à " + r.age + " ans · " + (r.survivor ? "la partie s'arrête là" : r.cause) + (r.status ? " · " + r.status : "")), r.life ? h("div.sub", { style: { fontStyle: "italic" } }, r.life.text) : null), vote ? h("div", { style: { textAlign: "right" } }, h("b", r.avg === null ? "sans note" : RD.fmtAvg(r.avg) + " sur 10"), h("div.small.muted", RD.money(r.net))) : h("div", { style: { textAlign: "right" } }, h("b", RD.money(r.net))))))),

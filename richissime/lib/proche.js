@@ -178,7 +178,7 @@ const ACTS = {
   ],
   famille: [
     { id: "temps", l: "Passer du temps ensemble", d: "Un week-end en famille. Gratuit.", cost: 0,
-      run(g, p, n) { bump(n, 6); st(p, "bonheur", 3); return "Tu as passé du temps avec " + n.name + "."; } },
+      run(g, p, n) { bump(n, 6); gau(n, 2, 5, 1); st(p, "bonheur", 3); return "Tu as passé du temps avec " + n.name + "."; } },
     { id: "cadeau", l: "Faire un cadeau", d: "Coût 300 €.", cost: 300,
       run(g, p, n) { bump(n, 8); st(p, "bonheur", 2); return n.name + " a adoré ton cadeau."; } },
     { id: "aide", l: "Aider financièrement", d: "Donner 1 000 € à ce proche. Le lien se renforce beaucoup.", cost: 1000,
@@ -192,21 +192,26 @@ const ACTS = {
 // ---------- choix forts, ajoutés à chaque cercle ----------
 
 // Quatre gestes permanents, disponibles pour le couple, les amis et la famille
+// Trois jauges par proche, confiance, complicité et respect. Elles partent du lien général et bougent avec les gestes permanents.
+function gau(n, a, b, c) {
+  if (!n.g) n.g = { conf: Math.round(n.close || 40), comp: Math.round(n.close || 40), resp: Math.round(n.close || 40) };
+  n.g.conf = clamp(n.g.conf + a, 0, 100); n.g.comp = clamp(n.g.comp + b, 0, 100); n.g.resp = clamp(n.g.resp + c, 0, 100);
+}
 const PERM = [
   { id: "nouvelles", l: "Prendre des nouvelles", d: "Un appel ou un message, rien de plus. Gratuit et toujours apprécié.", cost: 0,
-    run(g, p, n) { bump(n, 3 + (n.close < 40 ? 2 : 0)); st(p, "bonheur", 1); return "Tu as pris des nouvelles de " + n.name + ". Ça réchauffe un peu le lien."; } },
+    run(g, p, n) { bump(n, 3 + (n.close < 40 ? 2 : 0)); gau(n, 1, 3, 1); st(p, "bonheur", 1); return "Tu as pris des nouvelles de " + n.name + ". Ça réchauffe un peu le lien."; } },
   { id: "temps", l: "Passer du temps ensemble", d: "Une balade, un repas, un après-midi sans écran. Coût 40 €.", cost: 40,
     run(g, p, n) { bump(n, 6); st(p, "bonheur", 3); st(p, "sante", 1); return "Tu as passé un bon moment avec " + n.name + "."; } },
   { id: "conseil", l: "Demander conseil", d: "Tu confies un souci et " + "tu écoutes la réponse. Gratuit. Plus le lien est fort, plus le conseil est précieux.", cost: 0,
     run(g, p, n) {
       if (g.rng() < clamp(0.4 + n.close / 150, 0.3, 0.9)) {
-        const k = ["prudent", "honnete", "bonte", "sociable"][Math.floor(g.rng() * 4)]; p.traits[k] = clamp(p.traits[k] + 2, 0, 100); st(p, "bonheur", 2); bump(n, 3);
+        const k = ["prudent", "honnete", "bonte", "sociable"][Math.floor(g.rng() * 4)]; p.traits[k] = clamp(p.traits[k] + 2, 0, 100); st(p, "bonheur", 2); bump(n, 3); gau(n, 5, 1, 3);
         return n.name + " te donne un conseil qui te fait réfléchir. Tu t'en souviendras.";
       }
-      bump(n, -1); return n.name + " n'a pas vraiment su t'aider, mais l'intention y était.";
+      bump(n, -1); gau(n, -2, 0, -1); return n.name + " n'a pas vraiment su t'aider, mais l'intention y était.";
     } },
   { id: "present", l: "Faire un petit présent", d: "Un livre, des fleurs, un bon petit plat. Coût 60 €.", cost: 60,
-    run(g, p, n) { bump(n, 5); st(p, "bonheur", 2); return n.name + " a beaucoup aimé ton attention."; } },
+    run(g, p, n) { bump(n, 5); gau(n, 1, 2, 4); st(p, "bonheur", 2); return n.name + " a beaucoup aimé ton attention."; } },
 ];
 ["couple", "ami", "famille"].forEach((k) => { if (ACTS[k]) ACTS[k].push(...PERM); });
 ACTS.famille.push(outAct("Couper définitivement les ponts. Plus de repas de famille, plus d'obligations. Ça soulage ou ça déchire selon le lien, et la famille finit toujours par en reparler, parfois des années plus tard.", (g, p, n) => n.kind !== "child" || n.age >= 18));

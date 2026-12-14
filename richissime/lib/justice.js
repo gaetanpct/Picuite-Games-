@@ -108,7 +108,7 @@ function onSentence(g, p, yrs, opts) {
   p.pris.since = p.age;
   const rng = g.rng;
   const lines = [];
-  const sev = clamp(0.05 + yrs * 0.03 + (opts.heavy ? 0.12 : 0), 0.05, 0.7);
+  const sev = clamp(0.05 + yrs * 0.03 + (opts.heavy ? 0.12 : 0), 0.05, 0.7) * (p.flags && p.flags.prison_luxe ? 0.5 : 1);
   seize(g, p, sev, lines, "frais de justice et biens saisis");
   const long = yrs >= 2;
   // le couple

@@ -9,7 +9,7 @@ const POOLS = {
   betes: ["hamster", "chat", "chien", "lapin", "perruche", "tortue", "poisson rouge", "cochon d'Inde", "furet", "canard", "chèvre", "escargot de compagnie", "dragon miniature", "poule", "lama"],
   objets: ["trottinette", "cerf-volant", "accordéon", "télescope", "vélo à trois roues", "yoyo géant", "casque de viking", "ukulélé", "château gonflable", "robot ménager", "pédalo", "canne à pêche", "mixeur vintage", "luge en plastique", "diapason"],
   lieux: ["la cantine", "la cour de récréation", "le parking du supermarché", "la gare", "le marché", "la piscine municipale", "la bibliothèque", "le café du coin", "la plage", "la forêt", "le toit de l'immeuble", "la salle des fêtes", "le garage", "le grenier", "la mairie"],
-  villes: ["Saint-Glinglin", "Trouville-les-Oies", "Pampelune-sur-Mer", "Bourg-la-Moutarde", "Villeneuve-d'Ascot", "Montcornichon", "Lagrange-aux-Belles", "Sainte-Crêpe", "Castelnau-le-Grumeau", "Boulogne-sur-Brie", "Plouc-les-Bains", "Chantemerle", "Fontainebleu", "Rochefort-en-Folie", "Tourcoing-la-Pluie"],
+  villes: ["Lyon", "Marseille", "Toulouse", "Nice", "Nantes", "Strasbourg", "Montpellier", "Bordeaux", "Lille", "Rennes", "Reims", "Dijon", "Grenoble", "Annecy", "La Rochelle", "Biarritz", "Perpignan", "Metz", "Nancy", "Tours", "Angers", "Brest", "Limoges", "Clermont-Ferrand", "Avignon", "Aix-en-Provence", "Ajaccio", "Saint-Malo", "Colmar", "Chamonix"],
   boites: require("./entreprises").GENERAL,
   pays: ["le Japon", "le Canada", "l'Islande", "le Maroc", "le Pérou", "l'Italie", "la Thaïlande", "le Portugal", "l'Australie", "la Norvège", "le Brésil", "la Grèce", "l'Écosse", "la Tunisie", "le Mexique"],
   passions: ["la poterie", "le yoga du rire", "l'escalade", "la pétanque", "le tricot", "le dressage de puces", "le skate", "la cuisine moléculaire", "la photographie", "le bricolage", "la danse country", "les échecs", "le jardinage", "l'astronomie", "le karaoké"],
@@ -26,24 +26,24 @@ const BANDE = {
   m: ["Tom", "Teddy", "Léon", "Gaétan", "Alban", "Enzo", "Sebastian", "Thomas", "Nathan", "Auguste", "Adrien", "Aymeric", "Ayoub", "Eliot", "Xavier", "Jules", "Stanel", "Luan", "Armand", "Push", "Geff", "Djily", "Florian", "Baptistin"],
 };
 POOLS.bande = BANDE;
-// Stars et célébrités entièrement inventées
+// Stars et célébrités, de vrais noms légèrement parodiés à la manière de GTA
 POOLS.stars = [
-  { n: "Zélie Moonlight", g: "f", j: "la chanteuse pop aux douze millions d'abonnés" },
-  { n: "Rocco Diamante", g: "m", j: "la vedette de cinéma qui ne sourit jamais sur les photos" },
-  { n: "Mamie Turbo", g: "f", j: "la grand-mère devenue reine du rap" },
-  { n: "Baptiste Lumière", g: "m", j: "le youtubeur le plus suivi du pays" },
-  { n: "Ginevra Stella", g: "f", j: "la diva d'opéra qui casse les verres à vin" },
-  { n: "Tonio Pépito", g: "m", j: "le footballeur à la coupe de cheveux légendaire" },
-  { n: "Lady Cornichon", g: "f", j: "l'humoriste qui fait hurler de rire les stades" },
-  { n: "Max Voltage", g: "m", j: "le DJ qui remplit les stades à lui tout seul" },
-  { n: "Calypso Vanderbilt", g: "f", j: "l'héritière scandaleuse des tabloïds" },
-  { n: "Gaston Magnifico", g: "m", j: "le magicien milliardaire" },
-  { n: "Perle Delacroix", g: "f", j: "la mannequin des défilés les plus fous" },
-  { n: "Orson Blackwood", g: "m", j: "l'écrivain mystérieux qui n'a jamais montré son visage" },
-  { n: "Nina Tornade", g: "f", j: "la championne de tennis au service meurtrier" },
-  { n: "Prince Marmaduke", g: "m", j: "le prince d'un royaume de poche" },
-  { n: "Sacha Neon", g: "m", j: "la star du streaming qui joue vingt heures par jour" },
-  { n: "Dolores Lamour", g: "f", j: "la comédienne de feuilletons qui pleure sur commande" },
+  { n: "Taylor Swiftie", g: "f", j: "la chanteuse pop aux milliards de fans" },
+  { n: "Brad Pitié", g: "m", j: "la vedette de cinéma qui ne sourit jamais sur les photos" },
+  { n: "Mamie Cardi B", g: "f", j: "la grand-mère devenue reine du rap" },
+  { n: "MrBiest", g: "m", j: "le youtubeur le plus suivi du monde" },
+  { n: "Maria Callasse", g: "f", j: "la diva d'opéra qui casse les verres à vin" },
+  { n: "Cristiano Ronaldoux", g: "m", j: "le footballeur aux abdos légendaires" },
+  { n: "Blanche Gardin-Gardin", g: "f", j: "l'humoriste qui fait hurler de rire les stades" },
+  { n: "David Guettable", g: "m", j: "le DJ qui remplit les stades à lui tout seul" },
+  { n: "Kim Kardachienne", g: "f", j: "l'influenceuse scandaleuse des tabloïds" },
+  { n: "Gérard Depardieu-Dieu", g: "m", j: "le monstre sacré du cinéma" },
+  { n: "Gisèle Bündchen", g: "f", j: "la mannequin des défilés les plus fous" },
+  { n: "Stephen Kingue", g: "m", j: "l'écrivain qui fait peur à toute la planète" },
+  { n: "Serena Williamsburg", g: "f", j: "la championne de tennis au service meurtrier" },
+  { n: "Prince Harry Potter", g: "m", j: "le prince qui a quitté la famille royale" },
+  { n: "Squeezie-Pie", g: "m", j: "le streamer qui joue vingt heures par jour" },
+  { n: "Marion Cotillard-Cotillon", g: "f", j: "la comédienne qui pleure sur commande" },
 ];
 function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
 function firstName(rng, gender, bande) {

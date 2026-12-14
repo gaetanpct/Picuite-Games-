@@ -65,6 +65,10 @@ const SCHEMA = [
         { value: "aisee", label: "Aisée", icon: "🏰", desc: "Un confort de départ." },
         { value: "chaos", label: "Au hasard par joueur", icon: "🎲", desc: "Chaque joueur naît dans une famille tirée au sort, parfois la même, parfois très différente." },
       ] },
+      { id: "ambiance", label: "Ambiance secrète", type: "choice", default: "surprise", info: "Quand elle est active, le destin tire au sort une ambiance pour toute la partie, sans la dire. Une époque de vaches maigres, un âge d'or ou un monde du soupçon. Elle est révélée à la fin de la partie, quand on peut comprendre ce qui s'est passé.", options: [
+        { value: "surprise", label: "Surprise", icon: "🎭", desc: "Le destin décide en secret. Une partie sur quatre reste sans ambiance particulière." },
+        { value: "aucune", label: "Aucune", icon: "⚖️", desc: "Le monde reste neutre du début à la fin." },
+      ] },
       { id: "giftMode", label: "Don de naissance", type: "choice", default: "choix", info: "Le don donne un petit avantage de départ. Chacun le choisit lui-même, ou le destin décide à sa place.", options: [
         { value: "choix", label: "Chacun choisit", icon: "🎁", desc: "Chaque joueur prend le don qu'il veut." },
         { value: "chaos", label: "Au hasard par joueur", icon: "🎲", desc: "Le don est tiré au sort pour chacun, sans appel." },
