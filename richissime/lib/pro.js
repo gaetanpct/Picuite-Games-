@@ -85,7 +85,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Variation de la fiche de carrière
 function bump(p, d) {
   const S = state(p);
-  ["skill", "net", "rep", "heat"].forEach((k) => { if (d && d[k]) S[k] = clamp(S[k] + (k === "heat" && d[k] > 0 ? d[k] * (1 - require("./gifts").mod(p, "heat")) * (p._flv === "soupcon" ? 1.5 : 1) : d[k]), 0, 100); });
+  ["skill", "net", "rep", "heat"].forEach((k) => { if (d && d[k]) S[k] = clamp(S[k] + (k === "heat" && d[k] > 0 ? d[k] * (1 - require("./gifts").mod(p, "heat")) : d[k]), 0, 100); });
   if (d && (d.skill || d.net || d.rep)) S.done++;
 }
 

@@ -1778,9 +1778,9 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 ### Noms réels
 - Les employeurs, franchises, clubs, vignobles et marques sont de vrais noms. Les scènes sensibles utilisent des jeux de mots à la manière de GTA, par exemple La Cosa Nostrilla, Lemon Brothers ou Enrone Energy. Les célébrités des scènes sont de vrais noms légèrement parodiés, comme Taylor Swiftie, et les villes inventées laissent place à trente vraies villes. La liste de lib/stars.js n'a pas changé.
 
-### Vie sociale et quêtes
+### Vie sociale
 - Quatre gestes permanents avec les proches (prendre des nouvelles, passer du temps, demander conseil, faire un présent). Les proches perdus de vue n'apparaissent plus dans la liste.
-- Vingt quêtes secondaires, une à la fois, avec délai et récompense, affichées sous le nom du joueur.
+- Les petits objectifs sous le nom du joueur, ajoutés puis retirés à la demande du créateur. Il n'y en a plus.
 - Quatorze actions qui n'avaient presque aucun effet reçoivent des issues variées.
 
 ### Bilan de l'année
@@ -1793,7 +1793,6 @@ Chaque jeu a été regardé seul, accueil, salon et partie. Le but n'était pas 
 - Interface Ma vie fusionnée. Les quatre onglets Vie, Proches, Biens et Carrière deviennent une seule page avec quatre sections repliables. Le journal et les proches sont ouverts par défaut, les biens et la carrière se déplient d'un clic.
 - Variantes des événements récurrents. Un événement peut maintenant porter plusieurs textes d'introduction, le moteur tire au hasard entre l'original et les variantes, sans toucher aux choix ni aux effets. Trente-quatre événements récurrents reçoivent quatre variantes chacun, soit cent trente-six textes, dans lib/content/70_variantes_evenements.js.
 - Trois jauges par proche, confiance, complicité et respect. Elles partent du lien général, bougent avec les quatre gestes permanents (nouvelles, temps ensemble, conseil, présent) et s'affichent sous chaque proche.
-- Ambiances secrètes. Le réglage Ambiance secrète (surprise par défaut, ou aucune) tire au sort au début de la partie une ambiance connue du seul destin. Vaches maigres avec des placements qui rendent moins et plus de krachs, âge d'or avec l'inverse, monde du soupçon avec une pression policière plus forte. Une partie sur quatre reste neutre. L'ambiance est révélée à l'écran final.
 - Ce qui n'a pas pu être vérifié, une vraie partie à plusieurs humains, le ressenti de l'équilibre sur le long terme et le déploiement sur Render. Les contrôles faits, cent vingt parties simulées sans échec, test du blackjack, ancienne sauvegarde migrée, départ du serveur depuis un dossier propre et page chargée dans un vrai navigateur sans erreur.
 
 ### Ce qu'il faut déposer sur GitHub

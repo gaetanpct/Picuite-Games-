@@ -90,7 +90,7 @@
     }
     return body; };
     return h("div.card",
-      h("div.me-head", RD.avatar(m.avatar, 52, !m.alive), h("div", h("div.nm", m.name), h("div.small.muted", m.age + " ans · " + (st.players[m.seat].status)), m.quest ? h("div.small", { style: { marginTop: "3px" }, title: m.quest.d }, "🎯 " + m.quest.l + ", encore " + m.quest.left + " an" + (m.quest.left > 1 ? "s" : "")) : null)),
+      h("div.me-head", RD.avatar(m.avatar, 52, !m.alive), h("div", h("div.nm", m.name), h("div.small.muted", m.age + " ans · " + (st.players[m.seat].status)))),
       st.relay ? h("div.small", { style: { margin: "6px 0", padding: "6px 8px", background: "var(--gold)", borderRadius: "10px", fontWeight: 700 } }, "🎭 " + st.relay.from + (st.relay.age ? " est mort" + "(e) à " + st.relay.age + " ans" : " est mort(e)") + ". Tu continues avec la vie de " + m.name + ". Ta partie d'origine reste celle qui compte pour ton classement.") : null,
       h("div.row.between", h("div", h("div.small.muted", "Argent"), h("div.bigmoney" + (m.cash < 0 ? ".neg" : ""), RD.money(m.cash))),
         h("div", { style: { textAlign: "right" } }, h("div.small.muted", "Patrimoine"), h("div.bigmoney" + (m.net < 0 ? ".neg" : ""), RD.moneyShort(m.net)))),
@@ -581,7 +581,6 @@
       h("div.wrap",
         h("div.center", h("div.ribbon", "Fin de la partie"), h("h1", { style: { fontSize: "clamp(2rem,6vw,3.6rem)" } }, F.ranking.length > 1 ? F.ranking[0].name + " remporte la partie" : "Le rideau tombe"),
           mine ? (vote ? h("p", "Tu termines ", h("b", "n° " + mine.rank), mine.avg === null ? "" : [" avec une moyenne de ", h("b", RD.fmtAvg(mine.avg) + " sur 10")], ".") : h("p", "Tu termines ", h("b", "n° " + mine.rank), " avec ", h("b", RD.money(mine.net)), ".")) : null),
-        F.flavor ? h("div.card", { style: { margin: "12px auto", maxWidth: "620px", textAlign: "center" } }, h("h4", { style: { margin: "0 0 4px" } }, "Ambiance secrète révélée"), h("div", F.flavor.ic + " " + F.flavor.l), h("p.small.muted", F.flavor.d)) : null,
         podium,
         h("div.card", h("h3", vote ? "Classement du vote" : "Classement final"),
           h("div.list", F.ranking.map((r) => h("div.item", h("b", r.rank + "."), RD.avatar(r.avatar, 34), h("div.main", h("b", r.name), h("div.sub", (r.survivor ? "Encore en vie" : "Mort") + " à " + r.age + " ans · " + (r.survivor ? "la partie s'arrête là" : r.cause) + (r.status ? " · " + r.status : "")), r.life ? h("div.sub", { style: { fontStyle: "italic" } }, r.life.text) : null), vote ? h("div", { style: { textAlign: "right" } }, h("b", r.avg === null ? "sans note" : RD.fmtAvg(r.avg) + " sur 10"), h("div.small.muted", RD.money(r.net))) : h("div", { style: { textAlign: "right" } }, h("b", RD.money(r.net))))))),
