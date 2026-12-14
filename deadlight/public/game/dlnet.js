@@ -33,9 +33,11 @@
   };
   Client.prototype.setLead = function () {
     const r = this.samples.map((x) => x.rtt).sort((a, b) => a - b); const jitter = r.length ? (r[Math.floor(r.length * 0.7)] - r[0]) / 2 : 0;
-    this.lead = Math.max(3, Math.min(20, Math.ceil((this.owd + jitter * 0.8) / TMS) + 3 + Math.round(this.extra)));
+    this.lead = Math.max(3, Math.min(24, Math.ceil((this.owd + jitter) / TMS) + 4 + Math.round(this.extra)));
   };
   Client.prototype.srvTick = function (now) { return (this.off === null ? 0 : this.off) + (now === undefined ? this.env.now() : now) / TMS; };
+  // l'heure locale à laquelle le pas t doit être décidé, avec l'avance prise sur le serveur
+  Client.prototype.tickTime = function (t) { return (t - (this.off === null ? 0 : this.off) - this.lead) * TMS; };
   Client.prototype.ready = function () { return this.off !== null; };
 
   // ---------- manche ----------
@@ -43,9 +45,9 @@
     const me = r.players.find((p) => p.id === mineId); this.round = r; this.mine = me ? me.idx : -1; this.ar = Ar.byId(r.arena); this.go = r.go; this.life = Math.round(r.life * 60);
     this.opt = { boost: !!r.boost }; this.n = r.players.length;
     this.snaps = []; this.srvPts = r.players.map(() => []); this.predPts = []; this.hist = new Array(256).fill(null); this.ring = new Array(256).fill(null);
-    this.L = { tick: -1, bike: me ? S.unpackBike(me.st) : null }; this.sent = -1; this.lastSnapT = -1; this.visOff = { x: 0, z: 0, y: 0 };
+    this.L = { tick: -1, bike: me ? S.unpackBike(me.st) : null }; this.sent = -1; this.lastSnapT = -1; this.visOff = { x: 0, z: 0, y: 0, h: 0 };
     this.lateSeen = 0; this.extra = Math.max(0, this.extra - 1); this.first = r.players.map((p) => S.unpackBike(p.st));
-    this.events = [];
+    this.events = []; this.ended = false;
   };
   Client.prototype.setTrails = function (msg) {
     if (!this.round) return; this.srvPts = this.round.players.map((_, i) => (msg.pts[i] || []).map((p) => ({ x: p[0], z: p[1], y: p[2], tk: p[3] })));
@@ -53,12 +55,12 @@
   // ---------- ma moto, jouée en avance ----------
   Client.prototype.advance = function (getCode) {
     if (!this.round || !this.ready() || !this.L.bike) return 0;
-    const now = this.env.now(); const target = Math.floor(this.srvTick(now) + this.lead); const L = this.L;
+    const now = this.env.now(); const exact = this.srvTick(now) + this.lead; const target = Math.floor(exact); const L = this.L; this.frac = exact - target;
     if (L.tick < 0 || target - L.tick > 120) { if (L.tick >= 0) this.stats.resync++; L.tick = target - 1; }
     let n = 0;
     while (L.tick < target && n < 30) {
       const t = ++L.tick; const c = getCode(t); this.ring[t & 255] = { t, c };
-      if (t >= this.go && L.bike.alive) { const pt = S.stepBike(L.bike, S.decode(c), this.ar, t, this.opt); if (pt) this.predPts.push(pt); }
+      if (t >= this.go && L.bike.alive && !this.ended) { const pt = S.stepBike(L.bike, S.decode(c), this.ar, t, this.opt); if (pt) this.predPts.push(pt); }
       this.hist[t & 255] = { t, st: S.cloneBike(L.bike) }; n++;
     }
     this.flush();
@@ -73,7 +75,7 @@
   };
   Client.prototype.onSnap = function (sn) {
     if (!this.round) return; const now = this.env.now();
-    sn.arr = now; this.snaps.push(sn); if (this.snaps.length > 12) this.snaps.shift();
+    sn.arr = now; this.ended = sn.ph === "end" || sn.ph === "over"; this.snaps.push(sn); if (this.snaps.length > 12) this.snaps.shift();
     for (let k = 0; k < sn.tp.length; k++) { const p = sn.tp[k]; if (this.srvPts[p[0]]) this.srvPts[p[0]].push({ x: p[1], z: p[2], y: p[3], tk: p[4] }); }
     for (let k = 0; k < sn.ev.length; k++) this.events.push(sn.ev[k]);
     // retard des entrées, on prend plus de marge
@@ -91,15 +93,15 @@
     } else if (L.tick < T) { S.copyBike(s, L.bike); L.tick = T; }
   };
   Client.prototype.reconcile = function (s, T) {
-    const L = this.L; const bx = L.bike.x, bz = L.bike.z, by = L.bike.y; this.stats.reconciles++;
+    const L = this.L; const bx = L.bike.x, bz = L.bike.z, by = L.bike.y, bh = L.bike.h; this.stats.reconciles++;
     S.copyBike(s, L.bike); this.predPts = [];
     for (let t = T + 1; t <= L.tick; t++) {
       const e = this.ring[t & 255]; const c = e && e.t === t ? e.c : 1;
-      if (t >= this.go && L.bike.alive) { const pt = S.stepBike(L.bike, S.decode(c), this.ar, t, this.opt); if (pt) this.predPts.push(pt); }
+      if (t >= this.go && L.bike.alive && !this.ended) { const pt = S.stepBike(L.bike, S.decode(c), this.ar, t, this.opt); if (pt) this.predPts.push(pt); }
       this.hist[t & 255] = { t, st: S.cloneBike(L.bike) };
     }
-    const dx = bx - L.bike.x, dz = bz - L.bike.z, dy = by - L.bike.y;
-    if (Math.hypot(dx, dz) < 4) { this.visOff.x += dx; this.visOff.z += dz; this.visOff.y += dy; } else this.visOff = { x: 0, z: 0, y: 0 };
+    const dx = bx - L.bike.x, dz = bz - L.bike.z, dy = by - L.bike.y, dh = wrap(bh - L.bike.h);
+    if (Math.hypot(dx, dz) < 4 && Math.abs(dh) < 0.8) { this.visOff.x += dx; this.visOff.z += dz; this.visOff.y += dy; this.visOff.h += dh; } else this.visOff = { x: 0, z: 0, y: 0, h: 0 };
   };
   // ---------- les autres motos ----------
   Client.prototype.remote = function (idx, delay) {
@@ -109,7 +111,7 @@
     if (rt >= last.T) {
       const b = S.unpackBike(last.b[idx]); if (!b.alive) return b;
       const steps = Math.min(14, Math.round(rt - last.T)); const wm = S.P.W0;
-      for (let k = 1; k <= steps; k++) { const s = b.w > wm * 0.25 ? 1 : b.w < -wm * 0.25 ? -1 : 0; S.stepBike(b, { s, j: false, b: false }, this.ar, last.T + k, this.opt); }
+      for (let k = 1; k <= steps; k++) { const s = b.w > wm * 0.25 ? 1 : b.w < -wm * 0.25 ? -1 : 0; S.stepBike(b, { s, j: false, b: false, a: b.sp > S.P.V0 + 1 }, this.ar, last.T + k, this.opt); }
       return b;
     }
     let a = sn[0], c = sn[0];

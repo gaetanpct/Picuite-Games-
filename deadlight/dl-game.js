@@ -21,7 +21,7 @@ class Match {
   constructor(room, opts) {
     this.room = room; this.s = room.settings; this.rng = rngOf(opts && opts.seed ? opts.seed : Math.floor(Math.random() * 1e9));
     this.T = 0; this.phase = "idle"; this.i = -1; this.total = this.s.rounds; this.over = false;
-    this.life = Rules.LIFE[this.s.life] || 12; this.opt = { boost: !!this.s.boost };
+    this.life = Rules.LIFE[this.s.life] || 17; this.opt = { boost: !!this.s.boost };
     this.bikes = room.players.map((p, idx) => ({
       id: p.id, idx, p, name: p.name, color: p.color, isBot: p.isBot, level: p.level || "moyen",
       bike: S.newBike(0, 0, 0), alive: false, place: 0, ring: new Array(256).fill(null), lastCode: 1, lastTick: -1, late: 0, lateSent: 0, auto: false, bot: null,
@@ -54,15 +54,15 @@ class Match {
   }
   getCode(B) {
     const e = B.ring[this.T & 255];
-    if (e && e.t === this.T) { B.lastCode = e.c & 3; return e.c; }
-    return B.lastCode & 3; // sans nouvelle entrée, la direction tenue continue, jamais de saut ni de boost fantôme
+    if (e && e.t === this.T) { B.lastCode = e.c & 19; return e.c; }
+    return B.lastCode & 19; // sans nouvelle entrée, la direction et l'accélération tenues continuent, jamais de saut ni de boost fantôme
   }
   // une entrée reçue d'un joueur, pour les pas t0, t0+1, ...
   input(B, t0, codes) {
     if (!Array.isArray(codes) || codes.length < 1 || codes.length > 40) return;
     const before = B.lastTick; let wasLate = false;
     for (let k = 0; k < codes.length; k++) {
-      const t = t0 + k, c = codes[k] | 0; if (c < 0 || c > 15) continue;
+      const t = t0 + k, c = codes[k] | 0; if (c < 0 || c > 31) continue;
       if (t < this.T) { wasLate = true; continue; }
       if (t > this.T + 120) continue;
       B.ring[t & 255] = { t, c };
@@ -70,7 +70,7 @@ class Match {
     if (wasLate) B.late++;
     const last = t0 + codes.length - 1; if (last > B.lastTick) B.lastTick = last;
     // si tout est arrivé en retard, la direction la plus récente reste en vigueur
-    if (last < this.T && last > before) B.lastCode = codes[codes.length - 1] & 3;
+    if (last < this.T && last > before) B.lastCode = codes[codes.length - 1] & 19;
   }
   tick() {
     this.T++;
@@ -89,7 +89,7 @@ class Match {
       let c;
       if (B.bot && (B.isBot || B.auto)) c = Bot.decide(B.bot, B.bike, A, this.trails, T, view.filter((_, k) => k !== B.idx), this.opt);
       else c = this.getCode(B);
-      if (!this.opt.boost) c &= 7;
+      if (!this.opt.boost) c &= ~8;
       prev[B.idx] = [B.bike.x, B.bike.z];
       const pt = S.stepBike(B.bike, S.decode(c), A, T, this.opt);
       if (pt) { this.trails.add(B.idx, pt); B.pts.push(pt); this.pending.push([B.idx, round3(pt.x), round3(pt.z), round3(pt.y), pt.tk]); }

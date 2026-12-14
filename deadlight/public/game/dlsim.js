@@ -10,11 +10,15 @@
   const P = {
     R: 0.5,          // rayon de la moto
     H: 1.2,          // hauteur de la moto et du pilote
-    V0: 32,          // vitesse de croisière, jamais en dessous
-    VB: 50,          // vitesse en boost
-    W0: 2.45,         // vitesse de rotation maximale au sol, en radians par seconde
-    ACC: 8,          // rapidité avec laquelle le guidon s'engage
-    RET: 13,         // rapidité avec laquelle il revient
+    V0: 22,          // vitesse automatique, jamais en dessous (110 km/h affichés)
+    VA: 30,          // vitesse maximale en accélérant, la même pour tout le monde (150 km/h affichés)
+    VB: 38,          // vitesse en boost (190 km/h affichés)
+    KMH: 5,          // facteur d'affichage, unités par seconde vers kilomètres par heure
+    UP: 11,          // rapidité de l'accélération, en unités par seconde carrée
+    DOWN: 13,        // rapidité du retour à la vitesse automatique
+    W0: 2.2,         // vitesse de rotation maximale au sol, en radians par seconde
+    ACC: 7.5,        // rapidité avec laquelle le guidon s'engage
+    RET: 16,         // rapidité avec laquelle il revient
     AIRK: 0.3,       // part du contrôle gardée en l'air
     G: 30,           // gravité
     JV: 12,        // vitesse de saut
@@ -39,9 +43,9 @@
   function packBike(b) { const o = []; for (let i = 0; i < FIELDS.length; i++) o.push(Math.round(b[FIELDS[i]] * 10000) / 10000); o.push((b.air ? 1 : 0) | (b.alive ? 2 : 0)); return o; }
   function unpackBike(a, b) { b = b || {}; for (let i = 0; i < FIELDS.length; i++) b[FIELDS[i]] = a[i]; const f = a[FIELDS.length]; b.air = !!(f & 1); b.alive = !!(f & 2); return b; }
 
-  // entrée d'un pas, un entier. bits 0 et 1 pour la direction (0 gauche, 1 tout droit, 2 droite), bit 2 saut, bit 3 boost
-  const code = (s, j, b) => (s + 1) | (j ? 4 : 0) | (b ? 8 : 0);
-  const decode = (c) => ({ s: (c & 3) - 1, j: !!(c & 4), b: !!(c & 8) });
+  // entrée d'un pas, un entier. bits 0 et 1 pour la direction (0 gauche, 1 tout droit, 2 droite), bit 2 saut, bit 3 boost, bit 4 accélération tenue
+  const code = (s, j, b, a) => (s + 1) | (j ? 4 : 0) | (b ? 8 : 0) | (a ? 16 : 0);
+  const decode = (c) => ({ s: (c & 3) - 1, j: !!(c & 4), b: !!(c & 8), a: !!(c & 16) });
 
   // hauteur du sol sous un point, parmi les surfaces que la moto peut atteindre depuis sa hauteur
   function groundAt(ar, x, z, y) {
@@ -89,8 +93,8 @@
     if (b.bcd > 0) b.bcd = Math.max(0, b.bcd - DT);
     if (inp.b && opt && opt.boost && b.bcd <= 0 && b.bst <= 0 && !b.air) { b.bst = P.BDUR; b.bcd = P.BCD; }
     const boosting = b.bst > 0; if (boosting) b.bst = Math.max(0, b.bst - DT);
-    const target = boosting ? P.VB : P.V0;
-    b.sp += clamp(target - b.sp, -22 * DT, 60 * DT);
+    const target = boosting ? P.VB : inp.a ? P.VA : P.V0;
+    b.sp += clamp(target - b.sp, -P.DOWN * DT, (boosting ? 36 : P.UP) * DT);
     // direction, progressive, avec de l'inertie
     const wmax = P.W0 * Math.pow(P.V0 / Math.max(b.sp, P.V0), 0.7) * (b.air ? P.AIRK : 1);
     const tw = inp.s * wmax;

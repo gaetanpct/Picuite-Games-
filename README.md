@@ -1865,3 +1865,29 @@ Le dossier deadlight est entièrement repris, avec des arènes beaucoup plus gra
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier deadlight en entier et le fichier README.md. Il n'y a rien à supprimer.
 
+
+## Soixante-sixième mise à jour, commandes et vitesse de Deadlight
+
+Seul le dossier deadlight change.
+
+### Les commandes
+- La flèche haut ne fait plus sauter et la flèche bas ne lance plus le boost. C'étaient les deux touches qu'on frôle sans le vouloir en tournant, et la cause la plus probable des sauts et des boosts qui semblaient partir tout seuls. Le saut est maintenant sur Espace uniquement, le boost sur Maj ou B uniquement.
+- Les touches sont enregistrées avec leur heure exacte, et chaque pas de la simulation relit l'état des touches à l'instant pour lequel il est joué. Avant, l'état n'était lu qu'une fois par image, donc un affichage qui ralentit un instant pouvait prolonger un virage après le relâchement, ou faire perdre un appui plus court qu'une image. Un appui reste pris en compte au minimum cinquante millisecondes.
+- Les touches sont aussi relâchées quand la fenêtre perd le focus ou que l'onglet passe en arrière-plan.
+- Le guidon revient plus vite quand on relâche, pour que la moto ne continue pas de tourner après le virage. Il s'engage un peu plus doucement pour des virages plus fluides.
+- Ma moto est affichée entre deux pas de simulation, donc le mouvement est fluide sur les écrans à cent vingt ou cent quarante-quatre images par seconde. Quand le serveur corrige la position ou le cap, la correction est lissée au lieu d'être instantanée.
+- La marge d'avance sur le serveur est un peu plus large, ce qui réduit les entrées arrivées en retard sur un réseau irrégulier.
+- Quand la manche est finie, la moto du gagnant ne continue plus d'avancer côté navigateur pendant que le serveur l'a arrêtée.
+
+### La vitesse
+- La vitesse automatique est plus lente, 110 km/h affichés. La moto ne descend jamais en dessous.
+- La flèche haut, ou Z et W, accélère jusqu'à un palier de 150 km/h, le même pour tout le monde. Quand on relâche, la moto revient en douceur à 110. Sur téléphone, un bouton jaune VITESSE s'ajoute à côté de Saut et Boost.
+- Le boost, s'il est activé, monte à 190 km/h.
+- Plus on va vite, plus la moto tourne large.
+- Les traînées durent un peu plus longtemps pour garder la même longueur malgré la vitesse réduite, onze, dix-sept ou vingt-huit secondes.
+- Les pilotes automatiques utilisent aussi l'accélération et voient un peu plus loin.
+- Tous ces réglages sont en tête du fichier public/game/dlsim.js (V0, VA, VB, UP, DOWN) si tu veux ajuster la vitesse.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier deadlight en entier et le fichier README.md. Il n'y a rien à supprimer.
+

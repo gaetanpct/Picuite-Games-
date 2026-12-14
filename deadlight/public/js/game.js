@@ -16,7 +16,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   const G = {
-    cl: null, round: null, ar: null, mineId: null, quality: store.get("dl.quality", isTouch ? "medium" : "high"), keys: { l: false, r: false }, latchJ: false, latchB: false, touchS: 0,
+    cl: null, round: null, ar: null, mineId: null, quality: store.get("dl.quality", isTouch ? "medium" : "high"), kl: [{ t: 0, l: false, r: false, a: false }], kdown: {}, pq: [],
     bikes: [], trails: [], disp: [], scene: null, arenaObj: null, fx: null, cam: { x: 0, y: 8, z: 0, yaw: 0, fov: 58, init: false, bo: 0, roll: 0 }, shake: 0,
     alive: [], scores: [], feed: [], phase: "none", spec: -1, endShown: false, lastBanner: -9, over: null, sndOn: store.get("dl.snd", "1") !== "0", vol: +store.get("dl.vol", "0.7"),
     last: 0, started: false, deadMine: false, pingAt: 0, airPrev: [], bk: 0, dk: 0, flash: 0, bloomBase: 0.9, pxScale: 600,
@@ -41,7 +41,7 @@
   function engine(on, sp) {
     const c = SND.ensure(); if (!c) return;
     if (!SND.eng) { const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = "sawtooth"; o2.type = "square"; f.type = "lowpass"; f.frequency.value = 520; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(c.destination); o.start(); o2.start(); SND.eng = { o, o2, g, f }; }
-    const e = SND.eng; const t = c.currentTime; e.g.gain.setTargetAtTime(on && G.sndOn ? 0.05 * G.vol : 0, t, 0.08); e.o.frequency.setTargetAtTime(52 + sp * 2.6, t, 0.08); e.o2.frequency.setTargetAtTime(26 + sp * 1.3, t, 0.08); e.f.frequency.setTargetAtTime(380 + sp * 18, t, 0.1);
+    const e = SND.eng; const t = c.currentTime; e.g.gain.setTargetAtTime(on && G.sndOn ? 0.05 * G.vol : 0, t, 0.08); e.o.frequency.setTargetAtTime(30 + sp * 4.2, t, 0.08); e.o2.frequency.setTargetAtTime(15 + sp * 2.1, t, 0.08); e.f.frequency.setTargetAtTime(380 + sp * 18, t, 0.1);
   }
 
   // ---------- écran ----------
@@ -57,8 +57,8 @@
       <div class="dl-banner" id="dl-banner"></div><div class="dl-warn" id="dl-warn">Tu es bloqué, bouge vite</div>
       <div class="dl-speed" id="dl-speed"><b id="dl-kmh">0</b><span>km/h</span><i><s id="dl-spbar"></s></i></div>
       <div class="dl-gauges"><div class="dl-g ready" id="dl-gj"><em>Espace</em>SAUT<i><s></s></i></div><div class="dl-g boost ready" id="dl-gb"><em>Maj</em>BOOST<i><s></s></i></div></div>
-      <div class="dl-touch" id="dl-touch"><div id="dl-tl">◀</div><div id="dl-tr">▶</div></div><div class="dl-tbtn j" id="dl-tj">SAUT</div><div class="dl-tbtn b" id="dl-tb">BOOST</div>
-      <div class="dl-keys" id="dl-keys">Flèches pour tourner · Espace pour sauter · Maj pour le boost</div>
+      <div class="dl-touch" id="dl-touch"><div id="dl-tl">◀</div><div id="dl-tr">▶</div></div><div class="dl-tbtn a" id="dl-ta">VITESSE</div><div class="dl-tbtn j" id="dl-tj">SAUT</div><div class="dl-tbtn b" id="dl-tb">BOOST</div>
+      <div class="dl-keys" id="dl-keys">Gauche et droite pour tourner · Haut pour accélérer · Espace pour sauter · Maj pour le boost</div>
       <div class="dl-ov" id="dl-end"></div><div class="dl-ov" id="dl-over"></div><div class="dl-ov" id="dl-pause"></div>`;
     sc.appendChild(hud);
     $("#dl-snd").onclick = () => { G.sndOn = !G.sndOn; store.set("dl.snd", G.sndOn ? "1" : "0"); $("#dl-snd").textContent = G.sndOn ? "🔊" : "🔇"; engine(false, 0); if (G.sndOn) sfx.beep(true); };
@@ -84,27 +84,43 @@
   }
 
   // ---------- entrées ----------
+  // Les touches sont enregistrées avec leur heure. Chaque pas de simulation relit l'état des touches à l'instant
+  // pour lequel il est joué, donc un affichage qui rame, ou un appui plus court qu'une image, ne change rien à la conduite.
+  const kNow = () => performance.now() + 1e6;
+  function setKey(name, v) {
+    const kl = G.kl, last = kl[kl.length - 1]; if (last[name] === v) return;
+    let t = kNow(); if (v) G.kdown[name] = t; else t = Math.max(t, (G.kdown[name] || 0) + 50);
+    t = Math.max(t, last.t); const e = Object.assign({}, last, { t }); e[name] = v; kl.push(e); if (kl.length > 48) kl.shift();
+  }
+  function press(k) { G.pq.push({ t: kNow(), k }); if (G.pq.length > 12) G.pq.shift(); }
+  function kState(tm) { const kl = G.kl; for (let i = kl.length - 1; i >= 0; i--) if (kl[i].t <= tm) return kl[i]; return kl[0]; }
   function bindInput() {
+    G.kl = [{ t: 0, l: false, r: false, a: false }]; G.kdown = {}; G.pq = [];
     const down = (e) => {
       if (document.body.dataset.screen !== "game") return; const k = e.key;
-      if (k === "ArrowLeft" || k === "q" || k === "Q" || k === "a" || k === "A") { G.keys.l = true; e.preventDefault(); }
-      else if (k === "ArrowRight" || k === "d" || k === "D") { G.keys.r = true; e.preventDefault(); }
-      else if (k === " " || k === "ArrowUp" || k === "z" || k === "Z" || k === "w" || k === "W") { if (!e.repeat) { G.latchJ = true; if (G.deadMine) cycleSpec(); } e.preventDefault(); }
-      else if (k === "Shift" || k === "b" || k === "B" || k === "ArrowDown") { if (!e.repeat) G.latchB = true; e.preventDefault(); }
+      if (k === "ArrowLeft" || k === "q" || k === "Q" || k === "a" || k === "A") { setKey("l", true); e.preventDefault(); }
+      else if (k === "ArrowRight" || k === "d" || k === "D") { setKey("r", true); e.preventDefault(); }
+      else if (k === "ArrowUp" || k === "z" || k === "Z" || k === "w" || k === "W") { setKey("a", true); e.preventDefault(); }
+      else if (k === " ") { if (!e.repeat) { press("j"); if (G.deadMine) cycleSpec(); } e.preventDefault(); }
+      else if (k === "Shift" || k === "b" || k === "B") { if (!e.repeat) press("b"); e.preventDefault(); }
+      else if (k === "ArrowDown") e.preventDefault();
       SND.ensure();
     };
-    const up = (e) => { const k = e.key; if (k === "ArrowLeft" || k === "q" || k === "Q" || k === "a" || k === "A") G.keys.l = false; else if (k === "ArrowRight" || k === "d" || k === "D") G.keys.r = false; };
-    window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", () => { G.keys.l = G.keys.r = false; });
-    const hold = (id, v) => { const n = $(id); if (!n) return; const on = (e) => { e.preventDefault(); G.touchS = v; SND.ensure(); }; const off = (e) => { e.preventDefault(); if (G.touchS === v) G.touchS = 0; }; n.addEventListener("pointerdown", on); n.addEventListener("pointerup", off); n.addEventListener("pointercancel", off); n.addEventListener("pointerleave", off); };
-    hold("#dl-tl", -1); hold("#dl-tr", 1);
+    const up = (e) => { const k = e.key; if (k === "ArrowLeft" || k === "q" || k === "Q" || k === "a" || k === "A") setKey("l", false); else if (k === "ArrowRight" || k === "d" || k === "D") setKey("r", false); else if (k === "ArrowUp" || k === "z" || k === "Z" || k === "w" || k === "W") setKey("a", false); };
+    const clear = () => { setKey("l", false); setKey("r", false); setKey("a", false); };
+    window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", clear); document.addEventListener("visibilitychange", () => { if (document.hidden) clear(); });
+    const hold = (id, name) => { const n = $(id); if (!n) return; const on = (e) => { e.preventDefault(); setKey(name, true); SND.ensure(); }; const off = (e) => { e.preventDefault(); setKey(name, false); }; n.addEventListener("pointerdown", on); n.addEventListener("pointerup", off); n.addEventListener("pointercancel", off); n.addEventListener("pointerleave", off); };
+    hold("#dl-tl", "l"); hold("#dl-tr", "r"); hold("#dl-ta", "a");
     const tap = (id, f) => { const n = $(id); if (n) n.addEventListener("pointerdown", (e) => { e.preventDefault(); f(); SND.ensure(); }); };
-    tap("#dl-tj", () => { G.latchJ = true; if (G.deadMine) cycleSpec(); }); tap("#dl-tb", () => { G.latchB = true; });
+    tap("#dl-tj", () => { press("j"); if (G.deadMine) cycleSpec(); }); tap("#dl-tb", () => { press("b"); });
   }
-  // le code de direction pour un pas, consommé une seule fois pour le saut et le boost
-  function getCode() {
-    const s = (G.keys.r ? 1 : 0) - (G.keys.l ? 1 : 0) || G.touchS; const j = G.latchJ, b = G.latchB; G.latchJ = false; G.latchB = false;
-    if (G.phaseNow !== "play") return S.code(s, false, false);
-    return S.code(s, j, b);
+  // le code d'un pas, d'après l'état des touches à l'heure de ce pas. Le saut et le boost ne servent qu'une fois.
+  function getCode(t) {
+    const cl = G.cl; const tm = cl && cl.ready() ? cl.tickTime(t) : kNow(); const k = kState(tm);
+    let j = false, b = false; const pq = G.pq; const now = kNow();
+    for (let i = pq.length - 1; i >= 0; i--) { const p = pq[i]; if (now - p.t > 600) { pq.splice(i, 1); continue; } if (p.t <= tm + 20) { if (p.k === "j") j = true; else b = true; pq.splice(i, 1); } }
+    if (G.phaseNow !== "play") return S.code((k.r ? 1 : 0) - (k.l ? 1 : 0), false, false, false);
+    return S.code((k.r ? 1 : 0) - (k.l ? 1 : 0), j, b, k.a);
   }
 
   // ---------- réseau ----------
@@ -214,6 +230,12 @@
     if (now - G.pingAt > 1000 && G.cl) { G.pingAt = now; G.cl.ping(); }
     PicuiteGL.frame(() => { GLX.U.uTime.value = (now / 1000) % 3600; update(dt); R.post.render(R.scene, R.cam, (now / 1000) % 100); G.nf = (G.nf || 0) + 1; if (R.post.ok && (G.nf === 40 || G.nf === 120 || G.nf === 300)) checkBlank(); });
   }
+  // ma moto, affichée entre deux pas de simulation pour que le mouvement reste fluide à toutes les cadences d'écran
+  function ownView(cl, me) {
+    const s = S.cloneBike(me); const pv = cl.hist[(cl.L.tick - 1) & 255]; const f = clamp(cl.frac || 0, 0, 1);
+    if (pv && pv.t === cl.L.tick - 1 && pv.st.alive && me.alive) { const a = pv.st; if (Math.hypot(me.x - a.x, me.z - a.z) < 3) { s.x = a.x + (me.x - a.x) * f; s.z = a.z + (me.z - a.z) * f; s.y = a.y + (me.y - a.y) * f; s.h = a.h + wrap(me.h - a.h) * f; } }
+    return s;
+  }
   function update(dt) {
     const cl = G.cl, r = G.round; if (!cl || !r || !cl.round || !G.bikes.length) return;
     // phase de la manche d'après l'horloge du serveur
@@ -223,10 +245,10 @@
     cl.advance(getCode);
     const me = cl.L.bike; const mi = cl.mine;
     // décroissance de l'écart visuel après une correction
-    const vo = cl.visOff; const dk = Math.exp(-dt * 14); vo.x *= dk; vo.z *= dk; vo.y *= dk;
+    const vo = cl.visOff; const dk = Math.exp(-dt * 14); vo.x *= dk; vo.z *= dk; vo.y *= dk; vo.h *= dk;
     let alive = 0;
     for (let i = 0; i < r.players.length; i++) {
-      let s; if (i === mi && me) { s = S.cloneBike(me); s.x += vo.x; s.z += vo.z; s.y += vo.y; } else s = cl.remote(i);
+      let s; if (i === mi && me) { s = ownView(cl, me); s.x += vo.x; s.z += vo.z; s.y += vo.y; s.h += vo.h; } else s = cl.remote(i);
       if (!s) continue; let d = G.disp[i];
       if (!d) d = G.disp[i] = S.cloneBike(s); else if (i !== mi) { const k = Math.min(1, dt * 22); d.x += (s.x - d.x) * k; d.z += (s.z - d.z) * k; d.y += (s.y - d.y) * k; d.h += wrap(s.h - d.h) * k; d.w = s.w; d.sp = s.sp; d.vy = s.vy; d.vyg = s.vyg; d.air = s.air; d.bst = s.bst; d.stuck = s.stuck; } else S.copyBike(s, d);
       d.alive = i === mi ? !G.deadMine : G.alive[i]; const vis = d.alive; if (vis) alive++; G.bikes[i].set(d, dt, vis);
@@ -245,14 +267,14 @@
     // jauges et alertes, pour ma propre moto
     let kmh = 0;
     if (me && !G.deadMine) {
-      kmh = me.sp * 5.8;
+      kmh = me.sp * S.P.KMH;
       const jr = clamp(1 - me.jcd / S.P.JCD, 0, 1), br = r.boost ? clamp(me.bst > 0 ? me.bst / S.P.BDUR : 1 - me.bcd / S.P.BCD, 0, 1) : 0;
       const gj = $("#dl-gj"), gb = $("#dl-gb"); gj.classList.toggle("ready", jr >= 1 && !me.air); gj.querySelector("s").style.width = jr * 100 + "%"; gb.style.display = r.boost ? "" : "none"; gb.classList.toggle("ready", me.bcd <= 0); gb.querySelector("s").style.width = br * 100 + "%";
       const warn = $("#dl-warn"); const w = me.stuck > 1.2 && G.phaseNow === "play"; warn.style.opacity = w ? 1 : 0; if (w) { warn.textContent = "Bloqué, explosion dans " + Math.max(0, Math.ceil(S.P.STUCK - me.stuck)) + " s"; if (Math.floor(me.stuck * 4) !== G.lastWarn) { G.lastWarn = Math.floor(me.stuck * 4); sfx.warn(); } }
       if (me.air && !G.wasAir) sfx.jump(); if (!me.air && G.wasAir) sfx.land(); G.wasAir = me.air; if (me.bst > 0 && !G.wasBoost) sfx.boost(); G.wasBoost = me.bst > 0;
       engine(G.phaseNow === "play", me.sp);
     } else { engine(false, 0); const w = $("#dl-warn"); if (w) w.style.opacity = 0; }
-    const km = $("#dl-kmh"); if (km && (G.kmhShown | 0) !== (kmh | 0)) { G.kmhShown = kmh; km.textContent = Math.round(kmh); $("#dl-spbar").style.width = clamp((kmh - 150) / 160, 0, 1) * 100 + "%"; }
+    const km = $("#dl-kmh"); if (km && (G.kmhShown | 0) !== (kmh | 0)) { G.kmhShown = kmh; km.textContent = Math.round(kmh); $("#dl-spbar").style.width = clamp((kmh - S.P.V0 * S.P.KMH) / ((S.P.VB - S.P.V0) * S.P.KMH), 0, 1) * 100 + "%"; }
     const al = $("#dl-alive"); if (al && G.aliveShown !== alive) { G.aliveShown = alive; al.innerHTML = "<b>" + alive + "</b> en vie"; }
     camera(dt, mi, st);
     // effets d'image
@@ -292,7 +314,7 @@
     if (!C.init) { C.yaw = d.h; C.x = d.x - Math.cos(d.h) * 60; C.z = d.z - Math.sin(d.h) * 60; C.y = 38; C.init = true; C.bo = 0; C.roll = 0; }
     C.yaw += wrap(d.h - C.yaw) * Math.min(1, dt * 4.4);
     C.bo += ((d.bst > 0 ? 1 : 0) - C.bo) * Math.min(1, dt * 4);
-    const dist = 11.5 + (d.sp - 32) * 0.1 + C.bo * 2.4, h = 4.9 + d.y * 0.55 + C.bo * 0.4; const fx = Math.cos(C.yaw), fz = Math.sin(C.yaw);
+    const dist = 11.5 + (d.sp - S.P.V0) * 0.14 + C.bo * 2.4, h = 4.9 + d.y * 0.55 + C.bo * 0.4; const fx = Math.cos(C.yaw), fz = Math.sin(C.yaw);
     // plan d'ouverture, la caméra tourne autour de la moto avant de se poser derrière
     let u = 1; if (G.phaseNow === "intro" && tgt === mi) u = clamp((st - (r.go - 330)) / 150, 0, 1);
     const e = ease(u); const ang = C.yaw + Math.PI * (1 - e) * 0.85; const rad = dist + (66 - dist) * (1 - e), ht = h + (36 - h) * (1 - e);
@@ -303,7 +325,7 @@
     R.cam.position.set(C.x + (Math.random() - 0.5) * sh, C.y + (Math.random() - 0.5) * sh, C.z + (Math.random() - 0.5) * sh);
     const la = 9 * e; R.cam.lookAt(d.x + fx * la, d.y * 0.5 + 1.5 + (1 - e) * 1.5, d.z + fz * la);
     const roll = clamp(-d.w * 0.022, -0.07, 0.07) * (u >= 1 ? 1 : 0); C.roll += (roll - C.roll) * Math.min(1, dt * 5); R.cam.rotateZ(C.roll);
-    const tf = 58 + (d.sp - 32) * 0.7 + C.bo * 7 + clamp(Math.abs(d.w) * 1.6, 0, 3) - (1 - e) * 8; C.fov += (tf - C.fov) * Math.min(1, dt * 5); if (Math.abs(R.cam.fov - C.fov) > 0.05) { R.cam.fov = C.fov; R.cam.updateProjectionMatrix(); G.pxScale = R.renderer.domElement.height * 0.5 / Math.tan(C.fov * Math.PI / 360); }
+    const tf = 58 + (d.sp - S.P.V0) * 0.6 + C.bo * 6 + clamp(Math.abs(d.w) * 1.6, 0, 3) - (1 - e) * 8; C.fov += (tf - C.fov) * Math.min(1, dt * 5); if (Math.abs(R.cam.fov - C.fov) > 0.05) { R.cam.fov = C.fov; R.cam.updateProjectionMatrix(); G.pxScale = R.renderer.domElement.height * 0.5 / Math.tan(C.fov * Math.PI / 360); }
     GLX.U.uFocus.value.set(d.x, d.y, d.z);
   }
 
@@ -312,7 +334,7 @@
   function renderPreview(box, room) {
     if (!prevNode) {
       prevNode = el("div", { class: "dl-arenas" });
-      prevNode.appendChild(el("p", { class: "muted small", text: "Flèches gauche et droite pour tourner, Espace pour sauter, Maj pour le boost. Sur téléphone, touche la moitié gauche ou droite de l'écran." }));
+      prevNode.appendChild(el("p", { class: "muted small", text: "Flèches gauche et droite pour tourner, flèche haut pour accélérer, Espace pour sauter, Maj pour le boost. Sur téléphone, touche la moitié gauche ou droite de l'écran." }));
     }
     if (prevNode.parentNode !== box) box.appendChild(prevNode);
   }
@@ -329,6 +351,7 @@
     help: [
       { title: "Le but", text: "Ta moto avance toute seule et laisse derrière elle un mur de lumière. Si tu touches une traînée, la tienne comme celle des autres, ta moto explose. Le dernier pilote en vie remporte la manche et les points vont aux derniers à tomber." },
       { title: "Tourner", text: "Flèches gauche et droite. La moto a du poids, elle tourne progressivement et ne s'arrête jamais. Sur téléphone, touche la moitié gauche ou droite de l'écran." },
+      { title: "La vitesse", text: "Ta moto avance toujours à vitesse automatique, assez tranquille. Maintiens la flèche haut pour accélérer jusqu'à un palier, le même pour tout le monde, et relâche pour revenir à la vitesse automatique. Plus on va vite, plus la moto tourne large." },
       { title: "Sauter", text: "Espace fait sauter la moto. En l'air, la traînée que tu laisses reste en hauteur, donc on peut passer dessous, et toi tu peux survoler celles du sol. Il y a un long délai avant le saut suivant, donc réfléchis." },
       { title: "Ta propre traînée", text: "Elle devient dangereuse pour toi après une fraction de seconde. Ne te piège pas tout seul. Les traînées disparaissent peu à peu, de la plus ancienne à la plus récente." },
       { title: "Le boost", text: "Maj donne une courte accélération, puis une longue recharge. Il peut être désactivé dans les réglages du salon." },

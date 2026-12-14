@@ -8,10 +8,10 @@
 })(typeof window !== "undefined" ? window : globalThis, function (S, Ar) {
   const P = S.P;
   const LV = {
-    debutant: { horizon: 32, every: 10, err: 0.2, area: 0, aggr: 0, jump: 0.3, boost: 0 },
-    moyen: { horizon: 48, every: 6, err: 0.07, area: 0.5, aggr: 0.2, jump: 0.8, boost: 0 },
-    champion: { horizon: 64, every: 4, err: 0.02, area: 1, aggr: 0.6, jump: 1, boost: 0.5 },
-    prodige: { horizon: 78, every: 3, err: 0.004, area: 1.4, aggr: 1, jump: 1, boost: 1 },
+    debutant: { horizon: 40, every: 10, err: 0.2, area: 0, aggr: 0, jump: 0.3, boost: 0, acc: 0 },
+    moyen: { horizon: 58, every: 6, err: 0.07, area: 0.5, aggr: 0.2, jump: 0.8, boost: 0, acc: 0.3 },
+    champion: { horizon: 78, every: 4, err: 0.02, area: 1, aggr: 0.6, jump: 1, boost: 0.5, acc: 0.55 },
+    prodige: { horizon: 96, every: 3, err: 0.004, area: 1.4, aggr: 1, jump: 1, boost: 1, acc: 0.8 },
   };
   // options, une direction tenue pendant un certain nombre de pas, puis tout droit, avec ou sans saut au départ
   const OPTS = [];
@@ -55,10 +55,10 @@
     if (tick < B.nextAt && B.opt) {
       const o = B.opt; const k = tick - o.t0;
       const s = k < o.n ? o.s : 0; const j = o.j && k === 0;
-      B.code = S.code(s, j, B.boostNow && k === 0);
+      B.code = S.code(s, j, B.boostNow && k === 0, B.acc);
       return B.code;
     }
-    B.nextAt = tick + lv.every;
+    B.nextAt = tick + lv.every; B.acc = B.rng() < lv.acc;
     const bm = lv.area > 0 ? blockMap(ar, trails, tick) : null;
     // cible à couper, l'adversaire vivant le plus proche
     let tgt = null, td = 1e9;
@@ -69,7 +69,7 @@
       const c = S.cloneBike(me); c.air = me.air; let alive = true, steps = 0, bad = 0;
       for (let k = 0; k < lv.horizon; k++) {
         const s = k < o.n ? o.s : 0; const px = c.x, pz = c.z;
-        S.stepBike(c, { s, j: o.j && k === 0, b: false }, ar, tick + k + 1, opt);
+        S.stepBike(c, { s, j: o.j && k === 0, b: false, a: B.acc }, ar, tick + k + 1, opt);
         steps = k + 1;
         if (c.stuck > 0.25) { alive = false; break; }
         if (trails.hit(B.id, px, pz, c, tick + k + 1)) { alive = false; break; }
@@ -90,7 +90,7 @@
     if (best && rng() < lv.err) best = OPTS[Math.floor(rng() * 7)];
     B.opt = Object.assign({ t0: tick + 1 }, best || OPTS[0]);
     B.boostNow = !!(opt && opt.boost && me.bcd <= 0 && tgt && td < 38 && rng() < lv.boost * 0.15);
-    return S.code(0, false, false);
+    return S.code(0, false, false, B.acc);
   }
   return { LV, make, decide };
 });
