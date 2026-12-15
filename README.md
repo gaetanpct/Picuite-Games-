@@ -1903,3 +1903,44 @@ Seul le dossier deadlight change.
 
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier deadlight en entier et le fichier README.md. Il n'y a rien à supprimer.
+
+
+## Soixante-huitième mise à jour, explosion immédiate dans Deadlight
+
+- Quand ta moto touche une traînée déjà connue, l'explosion part à l'instant de l'impact sur ton écran. Avant, elle attendait la confirmation du serveur, soit entre un dixième et un quart de seconde selon la connexion, pendant lesquels la moto traversait la ligne. Le serveur reste le seul juge. S'il ne confirme pas l'élimination, l'explosion annoncée est annulée et la moto réapparaît, ce qui n'est jamais arrivé dans les essais. Une traînée adverse toute fraîche, qui vient d'apparaître devant toi, est toujours confirmée par le serveur comme avant.
+- L'explosion est refaite. La moto se disloque, plaques de carénage, deux roues et casque du pilote projetés, flash, boule de lumière, onde de choc au sol, pilier de lumière, deux petites explosions en cascade, braises qui montent et trace de brûlure qui s'estompe. Les couleurs sont celles du pilote.
+- Pour ta propre élimination, l'image passe au ralenti environ une seconde avec un coup de caméra, la caméra tourne autour de l'explosion puis te fait suivre un autre pilote encore en vie.
+- Vérifié, dans une simulation avec quatre joueurs et des bots, 24 éliminations sur 24 ont été annoncées par le navigateur avant la confirmation du serveur, sans aucune fausse annonce ni annulation, avec 60 ou 120 millisecondes de latence. Les explosions ont été vues sur captures d'écran. Non vérifié, la sensation en vraie partie et le rendu sur une vraie carte graphique.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier deadlight en entier et le fichier README.md. Il n'y a rien à supprimer.
+
+
+## Soixante-neuvième mise à jour, pilotes automatiques refaits dans Deadlight
+
+- Les pilotes automatiques sont entièrement réécrits. Mesures faites avant la refonte, même au niveau prodige, les motos passaient entre 17 et 35 pour cent de leur temps collées aux bords, jusqu'à 24 pour cent bloquées contre un obstacle, et mouraient sans rien attaquer. Maintenant elles ne frottent plus les murs, le temps passé contre un bord tombe à environ 1 à 5 pour cent et le temps bloqué à presque zéro.
+- Comment ils réfléchissent. À chaque décision, le pilote joue plusieurs trajectoires avec la vraie physique du jeu, virages, sauts, accélération et boost. Il pénalise tout contact avec un mur, tout passage près d'un bord, et surtout les trajectoires qui finissent dans une poche fermée. Il prolonge aussi chaque adversaire en ligne droite avec sa vraie vitesse, et refuse un passage derrière lui car il y mourrait.
+- Le territoire. Chaque pilote compte les zones qu'il peut atteindre avant les autres, et cherche à en garder beaucoup plutôt qu'à se faire enfermer.
+- L'attaque. Le pilote cherche à couper la route d'un adversaire juste devant lui, dans une fenêtre d'un dixième à trois quarts de seconde. Au niveau champion et prodige, il vérifie avant d'attaquer en simulant les neuf esquives possibles de l'adversaire, tourner à gauche ou à droite plus ou moins tôt, ou sauter, avec un temps de réaction humain. Si aucune ne passe, l'attaque a un énorme bonus. Prodige utilise aussi l'accélération et le boost comme coup de poignard pour arriver au croisement avant l'adversaire, ce qui donne les petits coups difficiles à esquiver.
+- L'esquive. Les pilotes sautent par dessus une traînée quand rien d'autre ne passe, dans la limite des sauts autorisés par le salon.
+- Les quatre niveaux. Débutant réfléchit rarement et se trompe souvent, sans attaquer. Moyen survit correctement et attaque peu. Champion attaque et vérifie une attaque à la fois. Prodige a la plus longue vue, ne se trompe jamais volontairement, vérifie deux attaques à la fois et enchaîne les coups.
+- Les départs sont corrigés. Sur certaines cartes, plusieurs motos naissaient face à un bâtiment sans la place de tourner et mouraient dans les deux premières secondes. Le cap de départ est maintenant choisi pour laisser au moins 75 unités libres devant chaque moto, en gardant le tourbillon autant que possible.
+- Un régulateur protège le serveur. Si les pilotes prennent trop de temps de calcul, ils réfléchissent moins souvent au lieu de ralentir le jeu. Leurs décisions sont aussi réparties dans le temps pour éviter une pointe.
+
+### Vérifié
+- Huit pilotes prodige sur six cartes, plus aucun blocage contre les murs, temps passé contre un bord entre 0,5 et 2,5 pour cent contre 17 à 35 pour cent avant, temps bloqué à presque zéro. 55 éliminations par un adversaire sur 59 morts, seulement 4 morts dans sa propre traînée, avant la refonte 31 sur 84.
+- Des duels à deux pilotes sur toutes les cartes confirment l'échelle de difficulté. Prodige bat moyen 18 à 5, prodige bat champion 10 à 8 avec 6 manches nulles, champion bat moyen 14 à 6, moyen bat débutant 19 à 4. Dans un match à huit avec les quatre niveaux mélangés, débutant survit en moyenne 20 secondes, moyen 44 et champion et prodige 72.
+- Un décalage d'un pas entre la trajectoire prévue et celle jouée a été trouvé et corrigé pendant les essais, c'est ce qui faisait rater les virages près des murs.
+- Coût serveur, environ 2 millisecondes par pas de 60e de seconde en moyenne avec huit pilotes, avec de rares pointes plus longues, le régulateur espace alors les décisions.
+- La simulation réseau reste propre, un rechargement de page en pleine manche fonctionne dans un navigateur sans erreur, l'archive décompressée démarre le serveur, tous les fichiers passent le contrôle de syntaxe, aucun deux-points dans les textes.
+
+### Limite connue
+- Entre pilotes très prudents, les manches peuvent durer. Avec huit prodige seulement, la durée médiane est d'environ 100 secondes et 2 manches sur 9 vont jusqu'à la limite de 150 secondes, qui donne alors une manche nulle. Face à des humains, qui meurent plus vite, les manches sont plus courtes. Le jeu pousse les pilotes à attaquer davantage quand la manche s'allonge ou qu'il ne reste qu'un adversaire.
+
+### Non vérifié
+- Le ressenti réel face à des humains, il faut jouer pour juger si prodige est assez difficile ou trop dur, les réglages de chaque niveau sont en tête du fichier public/game/dlbot.js (horizon, err, atk, ver).
+- Une vraie partie à plusieurs humains par internet.
+- Le coût sur le serveur Render réel et plusieurs salons en même temps.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier deadlight en entier et le fichier README.md. Il n'y a rien à supprimer.

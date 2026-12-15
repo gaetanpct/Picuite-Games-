@@ -37,7 +37,7 @@ class Match {
     const order = this.bikes.map((_, k) => k); for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(this.rng() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
     this.bikes.forEach((B, k) => {
       const s = sp[order[k]]; B.bike = S.newBike(s.x, s.z, s.h); B.alive = true; B.place = 0; B.pts = []; B.ring.fill(null); B.lastCode = 1; B.late = 0; B.lateSent = 0; B.deathTick = 0;
-      if (B.bot) { B.bot.opt = null; B.bot.nextAt = 0; }
+      if (B.bot) { B.bot.opt = null; B.bot.first = false; B.bot.born = this.T + INTRO + COUNT; B.bot.nextAt = this.T + INTRO + COUNT + (B.idx % 6); }
       if (B.p && !B.isBot && !B.p.connected) B.auto = true;
     });
     this.go = this.T + INTRO + COUNT; this.phase = "intro"; this.res = null;
@@ -83,17 +83,24 @@ class Match {
   }
   simulate() {
     const T = this.T, A = this.arena; const live = this.bikes.filter((B) => B.alive);
-    const view = this.bikes.map((B) => ({ x: B.bike.x, z: B.bike.z, h: B.bike.h, alive: B.alive }));
+    const view = this.bikes.map((B) => { const v = S.cloneBike(B.bike); v.idx = B.idx; v.alive = B.alive; return v; });
+    let botNs = 0;
     const prev = {};
     live.forEach((B) => {
       let c;
-      if (B.bot && (B.isBot || B.auto)) c = Bot.decide(B.bot, B.bike, A, this.trails, T, view.filter((_, k) => k !== B.idx), this.opt);
+      if (B.bot && (B.isBot || B.auto)) { const tb = process.hrtime.bigint(); c = Bot.decide(B.bot, B.bike, A, this.trails, T, view.filter((_, k) => k !== B.idx), this.opt); botNs += Number(process.hrtime.bigint() - tb); }
       else c = this.getCode(B);
       if (!this.opt.boost) c &= ~8;
       prev[B.idx] = [B.bike.x, B.bike.z];
       const pt = S.stepBike(B.bike, S.decode(c), A, T, this.opt);
       if (pt) { this.trails.add(B.idx, pt); B.pts.push(pt); this.pending.push([B.idx, round3(pt.x), round3(pt.z), round3(pt.y), pt.tk]); }
     });
+    // régulateur, si les pilotes automatiques prennent trop de temps sur un serveur lent, ils réfléchissent moins souvent
+    if (botNs > 0 || this.botEma > 0.05) {
+      this.botEma = (this.botEma || 0) * 0.97 + (botNs / 1e6) * 0.03; this.botMax = Math.max(this.botMax || 0, botNs / 1e6);
+      const gov = this.botEma > 6 ? 3 : this.botEma > 3.5 ? 2 : this.botEma > 2 ? 1.5 : 1;
+      this.bikes.forEach((B) => { if (B.bot) B.bot.gov = gov; });
+    }
     const dying = [];
     live.forEach((B) => {
       const s = this.trails.hit(B.idx, prev[B.idx][0], prev[B.idx][1], B.bike, T);

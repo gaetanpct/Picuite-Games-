@@ -139,7 +139,7 @@
   }
   function onRound(r) {
     const me = Kit.me(); G.mineId = me ? me.id : null; ensureClient(); G.round = r; G.ar = Ar.byId(r.arena); G.endShown = false; $("#dl-end").classList.remove("show"); $("#dl-over").classList.remove("show");
-    G.cl.reset(r, G.mineId); G.deadMine = false; G.spec = -1; G.airPrev = []; G.alive = r.players.map(() => true); G.scores = r.scores.slice(); G.feed = []; $("#dl-feed").innerHTML = ""; G.lastBanner = -9;
+    G.cl.reset(r, G.mineId); G.deadMine = false; G.predShown = false; G.srvDead = false; G.dcam = null; G.slowAt = 0; G.spec = -1; G.airPrev = []; G.alive = r.players.map(() => true); G.scores = r.scores.slice(); G.feed = []; $("#dl-feed").innerHTML = ""; G.lastBanner = -9;
     buildArena(); G.cam.init = false; G.cdN = 4; G.phaseNow = "intro"; G.wasAir = false; G.wasBoost = false;
     banner(G.ar.name, "Manche " + (r.i + 1) + " sur " + r.total + (r.double ? ", points doubles" : ""), 2200);
     renderBoard(); $("#dl-round").innerHTML = `Manche <b>${r.i + 1}</b> sur <b>${r.total}</b>`;
@@ -169,13 +169,16 @@
   function colOf(i) { const p = G.round.players[i]; return p ? COLORS[p.color % 8].hex : "#fff"; }
   function onEvent(e) {
     if (e.e !== "die") return;
-    (G.log = G.log || []).push([G.round.i, e.i, e.tk, e.why, e.by]);
+    const m = G.cl.mine; const dup = !e.pred && e.i === m && G.predShown;
+    if (!e.pred) (G.log = G.log || []).push([G.round.i, e.i, e.tk, e.why, e.by]);
+    if (e.i === m && !e.pred) G.srvDead = true;
+    if (dup) { G.alive[m] = false; return; } // l'explosion a déjà été jouée dès l'impact
     if (G.fx) G.fx.explode(e.x, e.y, e.z, colOf(e.i), e.i === G.cl.mine);
-    const m = G.cl.mine; const d = G.disp[m];
+    const d = G.disp[m];
     const near = d ? Math.hypot(d.x - e.x, d.z - e.z) : 99; if (near < 140) { sfx.boom(near); G.shake = Math.max(G.shake, near < 30 ? 1 : near < 70 ? 0.5 : 0.2); }
     let t; if (e.why === "stuck") t = nameOf(e.i) + " a explosé contre un mur"; else if (e.by === e.i) t = nameOf(e.i) + " a percuté sa propre traînée"; else t = nameOf(e.i) + " a touché la traînée de " + nameOf(e.by);
     feed(t, colOf(e.i));
-    if (e.i === m) { G.deadMine = true; G.spec = -1; G.flash = 0.9; sfx.lose(); banner("Éliminé", e.why === "stuck" ? "Bloqué contre un mur" : "Tu as touché une traînée", 1800); cycleSpec(true); }
+    if (e.i === m) { G.deadMine = true; G.spec = -1; G.flash = 0.55; G.slowAt = performance.now(); G.shake = 1.2; G.dcam = { at: performance.now(), d: { x: e.x, y: e.y, z: e.z, h: G.cam.yaw || 0, w: 0, sp: S.P.V0, bst: 0, air: false, vy: 0 } }; if (e.pred) G.predShown = true; sfx.lose(); banner("Éliminé", e.why === "stuck" ? "Bloqué contre un mur" : "Tu as touché une traînée", 1800); cycleSpec(true); }
     else if (G.deadMine && G.spec === e.i) cycleSpec(true);
   }
   function feed(t, c) { const f = $("#dl-feed"); const d = el("div", { text: t }); d.style.borderRightColor = c; f.appendChild(d); while (f.children.length > 5) f.removeChild(f.firstChild); setTimeout(() => d.remove(), 5200); }
@@ -243,6 +246,11 @@
     if (ph !== "end") ph = st < go - 180 ? "intro" : st < go ? "count" : "play"; if (ph !== G.phaseNow && G.phaseNow !== "end") { G.phaseNow = ph; if (ph === "play") { banner("GO", "", 800); sfx.beep(true); } }
     if (ph === "count") { const n = Math.ceil((go - st) / 60); if (n !== G.cdN && n >= 1 && n <= 3) { G.cdN = n; banner(String(n), "", 900); sfx.beep(false); } }
     cl.advance(getCode);
+    // explosion dès l'impact, sans attendre la confirmation du serveur, et annulation si elle ne vient jamais
+    const pd = cl.pdie;
+    if (pd && !G.deadMine && !G.predShown && G.phaseNow === "play") onEvent({ e: "die", i: cl.mine, x: pd.x, y: pd.y, z: pd.z, why: pd.why, by: pd.by, tk: pd.t, pred: true });
+    else if (!pd && G.predShown && G.deadMine && !G.srvDead) { G.deadMine = false; G.predShown = false; G.dcam = null; G.slowAt = 0; G.spec = -1; const bn = $("#dl-banner"); if (bn) bn.classList.remove("show", "hold"); }
+    const ts = G.slowAt ? 0.2 + 0.8 * Math.pow(clamp((performance.now() - G.slowAt) / 1000, 0, 1), 2) : 1; const vdt = dt * ts;
     const me = cl.L.bike; const mi = cl.mine;
     // décroissance de l'écart visuel après une correction
     const vo = cl.visOff; const dk = Math.exp(-dt * 14); vo.x *= dk; vo.z *= dk; vo.y *= dk; vo.h *= dk;
@@ -263,7 +271,7 @@
       G.airPrev[i] = !!d.air;
     }
     cl.cleanup(st);
-    const pxs = G.pxScale || 600; if (G.fx) G.fx.update(dt, pxs * 0.9);
+    const pxs = G.pxScale || 600; if (G.fx) G.fx.update(vdt, pxs * 0.9);
     // jauges et alertes, pour ma propre moto
     let kmh = 0;
     if (me && !G.deadMine) {
@@ -276,7 +284,7 @@
     } else { engine(false, 0); const w = $("#dl-warn"); if (w) w.style.opacity = 0; }
     const km = $("#dl-kmh"); if (km && (G.kmhShown | 0) !== (kmh | 0)) { G.kmhShown = kmh; km.textContent = Math.round(kmh); $("#dl-spbar").style.width = clamp((kmh - S.P.V0 * S.P.KMH) / ((S.P.VB - S.P.V0) * S.P.KMH), 0, 1) * 100 + "%"; }
     const al = $("#dl-alive"); if (al && G.aliveShown !== alive) { G.aliveShown = alive; al.innerHTML = "<b>" + alive + "</b> en vie"; }
-    camera(dt, mi, st);
+    camera(vdt, mi, st);
     // effets d'image
     const P = R.post.par; const bo = me && !G.deadMine && me.bst > 0 ? 1 : 0; G.bk += (bo - G.bk) * Math.min(1, dt * 6); G.dk += ((G.deadMine ? 0.5 : 0) - G.dk) * Math.min(1, dt * 3); G.flash = Math.max(0, G.flash - dt * 2.2);
     P.rad = G.bk * 0.9; P.ab = 0.006 + G.bk * 0.02 + G.shake * 0.012; P.dead = G.dk; P.flash = G.flash * 0.5; P.vig = 0.38 + G.bk * 0.12; P.bloom = R.post.ok ? G.bloomBase * (1 + G.bk * 0.25 + G.flash * 0.5) : 0;
@@ -307,14 +315,15 @@
   const ease = (u) => u * u * (3 - 2 * u);
   function camera(dt, mi, st) {
     const C = G.cam; const r = G.round; const ar = G.ar; let tgt = G.deadMine ? (G.spec >= 0 ? G.spec : -1) : mi; let d = tgt >= 0 ? G.disp[tgt] : null;
+    const dc = G.dcam && G.deadMine && performance.now() - G.dcam.at < 1800 ? G.dcam : null; if (dc) { tgt = mi; d = dc.d; }
     if (!d || (tgt !== mi && !G.alive[tgt] && G.deadMine)) { // personne à suivre, vue d'ensemble de l'arène
       const t = performance.now() / 9000; const rr = Math.max(ar.hx, ar.hz) * 0.75; C.x += (Math.cos(t) * rr - C.x) * Math.min(1, dt * 1.2); C.z += (Math.sin(t) * rr * 0.8 - C.z) * Math.min(1, dt * 1.2); C.y += (rr * 0.5 - C.y) * Math.min(1, dt * 1.2);
       R.cam.position.set(C.x, C.y, C.z); R.cam.lookAt(0, 4, 0); R.cam.fov = 56; R.cam.updateProjectionMatrix(); GLX.U.uFocus.value.set(0, 0, 0); return;
     }
     if (!C.init) { C.yaw = d.h; C.x = d.x - Math.cos(d.h) * 60; C.z = d.z - Math.sin(d.h) * 60; C.y = 38; C.init = true; C.bo = 0; C.roll = 0; }
-    C.yaw += wrap(d.h - C.yaw) * Math.min(1, dt * 4.4);
+    if (dc) C.yaw += dt * 1.1; else C.yaw += wrap(d.h - C.yaw) * Math.min(1, dt * 4.4);
     C.bo += ((d.bst > 0 ? 1 : 0) - C.bo) * Math.min(1, dt * 4);
-    const dist = 11.5 + (d.sp - S.P.V0) * 0.14 + C.bo * 2.4, h = 4.9 + d.y * 0.55 + C.bo * 0.4; const fx = Math.cos(C.yaw), fz = Math.sin(C.yaw);
+    const dist = 11.5 + (d.sp - S.P.V0) * 0.14 + C.bo * 2.4 + (dc ? 7 : 0), h = 4.9 + d.y * 0.55 + C.bo * 0.4 + (dc ? 3 : 0); const fx = Math.cos(C.yaw), fz = Math.sin(C.yaw);
     // plan d'ouverture, la caméra tourne autour de la moto avant de se poser derrière
     let u = 1; if (G.phaseNow === "intro" && tgt === mi) u = clamp((st - (r.go - 330)) / 150, 0, 1);
     const e = ease(u); const ang = C.yaw + Math.PI * (1 - e) * 0.85; const rad = dist + (66 - dist) * (1 - e), ht = h + (36 - h) * (1 - e);

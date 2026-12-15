@@ -119,13 +119,29 @@
     else if (s.dir === "+z") k = (lz + s.d / 2) / s.d; else k = (s.d / 2 - lz) / s.d;
     return s.top * Math.max(0, Math.min(1, k));
   }
+  // distance libre en ligne droite depuis (x, z) dans la direction h, jusqu'à 90 unités
+  function run(ar, x, z, h) {
+    const dx = Math.cos(h), dz = Math.sin(h);
+    for (let d = 2; d <= 90; d += 2) {
+      const px = x + dx * d, pz = z + dz * d;
+      if (Math.abs(px) > ar.hx - 5 || Math.abs(pz) > ar.hz - 5) return d;
+      for (const s of ar.surfaces) { if (s.t === "ramp") continue; if (s.bot > 2.2 || s.top <= 0.5) continue; if (Math.abs(px - s.x) < s.w / 2 + 1.5 && Math.abs(pz - s.z) < s.d / 2 + 1.5) return d; }
+    }
+    return 90;
+  }
   // positions de départ, sur une ellipse, tournées en tourbillon vers le centre. Un balayage évite les surfaces.
   function spawns(ar, n) {
     const out = []; const free = (x, z) => ar.surfaces.every((s) => Math.abs(x - s.x) > s.w / 2 + 6 || Math.abs(z - s.z) > s.d / 2 + 6);
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2 + Math.PI / n; let k = 0.86, x, z;
       for (; k > 0.4; k -= 0.01) { x = Math.cos(a) * ar.hx * k; z = Math.sin(a) * ar.hz * k; if (free(x, z)) break; }
-      out.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, h: Math.atan2(-z, -x) + 0.95 });
+      // cap de départ, on prend le tourbillon le plus fort qui laisse au moins 75 unités libres devant la moto
+      const base = Math.atan2(-z, -x); let bh = base + 0.95, bd = -1;
+      for (const off of [0.95, 0.7, 0.45, 0.2, 0, -0.2, -0.45, -0.7, -0.95]) {
+        const h = base + off; const d = run(ar, x, z, h);
+        if (d >= 75) { bh = h; bd = d; break; } if (d > bd) { bd = d; bh = h; }
+      }
+      out.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, h: bh });
     }
     return out;
   }
