@@ -3,7 +3,7 @@
 // ============================================================
 (function () {
   const { el, $, store } = Kit;
-  const T = THREE, S = DLSim, Ar = DLArenas, Rules = DLRules, Net = DLNet, B = DLBike, SC = DLScene, GLX = DLGL, FXM = DLFX, MM = DLMini;
+  const T = THREE, S = DLSim, Ar = DLArenas, Rules = DLRules, Net = DLNet, B = DLBike, SC = DLScene, GLX = DLGL, FXM = DLFX;
   const COLORS = [
     { name: "Cyan", hex: "#18e6ff" }, { name: "Rose", hex: "#ff2ea8" }, { name: "Vert", hex: "#4dff6a" }, { name: "Orange", hex: "#ff8a1f" },
     { name: "Violet", hex: "#a35bff" }, { name: "Jaune", hex: "#ffe53d" }, { name: "Rouge", hex: "#ff3b3b" }, { name: "Blanc", hex: "#e8f0ff" },
@@ -52,7 +52,6 @@
     hud.innerHTML = `<div class="dl-board" id="dl-board"></div>
       <div class="dl-top"><div class="dl-pill" id="dl-round"></div><div class="dl-pill sm" id="dl-alive"></div></div>
       <div class="dl-feed" id="dl-feed"></div>
-      <div class="dl-mini" id="dl-mini"></div>
       <div class="dl-btns"><button class="dl-btn" id="dl-snd" title="Son">🔊</button><button class="dl-btn" id="dl-menu" title="Menu">⚙️</button></div>
       <div class="dl-banner" id="dl-banner"></div><div class="dl-warn" id="dl-warn">Tu es bloqué, bouge vite</div>
       <div class="dl-speed" id="dl-speed"><b id="dl-kmh">0</b><span>km/h</span><i><s id="dl-spbar"></s></i></div>
@@ -150,7 +149,6 @@
     R.rim.color.setHex(pal.accent); R.key.color.setHex(0xdde8ff);
     G.fx = new FXM.FX(R.scene);
     G.bikes = G.round.players.map((p) => new B.Bike(R.scene, COLORS[p.color % 8].hex)); G.trails = G.round.players.map((p) => new B.Trail(R.scene, COLORS[p.color % 8].hex)); G.disp = G.round.players.map(() => null);
-    G.mini = MM.make(ar, G.round.players.map((p) => COLORS[p.color % 8].hex)); const mm = $("#dl-mini"); if (mm) { mm.innerHTML = ""; mm.appendChild(G.mini.canvas); }
     const bl = G.quality === "high" ? 0.8 : G.quality === "medium" ? 0.7 : 0.6; R.post.par.bloom = R.post.ok ? bl : 0; R.post.par.thr = 0.66; G.bloomBase = bl;
   }
   function disposeArena() {
@@ -288,7 +286,6 @@
     // effets d'image
     const P = R.post.par; const bo = me && !G.deadMine && me.bst > 0 ? 1 : 0; G.bk += (bo - G.bk) * Math.min(1, dt * 6); G.dk += ((G.deadMine ? 0.5 : 0) - G.dk) * Math.min(1, dt * 3); G.flash = Math.max(0, G.flash - dt * 2.2);
     P.rad = G.bk * 0.9; P.ab = 0.006 + G.bk * 0.02 + G.shake * 0.012; P.dead = G.dk; P.flash = G.flash * 0.5; P.vig = 0.38 + G.bk * 0.12; P.bloom = R.post.ok ? G.bloomBase * (1 + G.bk * 0.25 + G.flash * 0.5) : 0;
-    if (G.mini && (G.miniT = (G.miniT || 0) + dt) > 0.05) { G.miniT = 0; G.mini.draw(G.disp, cl, st, G.mineId === null ? -1 : mi, G.alive, G.deadMine); }
   }
   // si l'image finale est vide alors que le post-traitement est actif, on revient à l'affichage direct
   function checkBlank() {

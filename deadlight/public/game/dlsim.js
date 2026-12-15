@@ -10,15 +10,15 @@
   const P = {
     R: 0.5,          // rayon de la moto
     H: 1.2,          // hauteur de la moto et du pilote
-    V0: 22,          // vitesse automatique, jamais en dessous (110 km/h affichés)
-    VA: 30,          // vitesse maximale en accélérant, la même pour tout le monde (150 km/h affichés)
-    VB: 38,          // vitesse en boost (190 km/h affichés)
+    V0: 36,          // vitesse automatique, jamais en dessous (180 km/h affichés)
+    VA: 46,          // vitesse maximale en accélérant, la même pour tout le monde (230 km/h affichés)
+    VB: 60,          // vitesse en boost (300 km/h affichés)
     KMH: 5,          // facteur d'affichage, unités par seconde vers kilomètres par heure
-    UP: 11,          // rapidité de l'accélération, en unités par seconde carrée
-    DOWN: 13,        // rapidité du retour à la vitesse automatique
-    W0: 2.2,         // vitesse de rotation maximale au sol, en radians par seconde
-    ACC: 7.5,        // rapidité avec laquelle le guidon s'engage
-    RET: 16,         // rapidité avec laquelle il revient
+    UP: 17,          // rapidité de l'accélération, en unités par seconde carrée
+    DOWN: 20,        // rapidité du retour à la vitesse automatique
+    W0: 3.0,         // vitesse de rotation maximale au sol, en radians par seconde
+    ACC: 10,        // rapidité avec laquelle le guidon s'engage
+    RET: 22,         // rapidité avec laquelle il revient
     AIRK: 0.3,       // part du contrôle gardée en l'air
     G: 30,           // gravité
     JV: 12,        // vitesse de saut
@@ -94,7 +94,7 @@
     if (inp.b && opt && opt.boost && b.bcd <= 0 && b.bst <= 0 && !b.air) { b.bst = P.BDUR; b.bcd = P.BCD; }
     const boosting = b.bst > 0; if (boosting) b.bst = Math.max(0, b.bst - DT);
     const target = boosting ? P.VB : inp.a ? P.VA : P.V0;
-    b.sp += clamp(target - b.sp, -P.DOWN * DT, (boosting ? 36 : P.UP) * DT);
+    b.sp += clamp(target - b.sp, -P.DOWN * DT, (boosting ? 60 : P.UP) * DT);
     // direction, progressive, avec de l'inertie
     const wmax = P.W0 * Math.pow(P.V0 / Math.max(b.sp, P.V0), 0.7) * (b.air ? P.AIRK : 1);
     const tw = inp.s * wmax;

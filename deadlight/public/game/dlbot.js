@@ -242,7 +242,7 @@
     const all = others.slice(); all.push({ idx: B.id, x: me.x, z: me.z, h: me.h, y: me.y, sp: me.sp, w: me.w, air: me.air, alive: true, jcd: me.jcd, bcd: me.bcd, bst: me.bst, jn: me.jn, vy: me.vy, vyg: me.vyg, stuck: me.stuck });
     const sh = shared(ar, trails, tick, all); prepE(sh, B.id);
     let nAl = 0; others.forEach((e) => { if (e.alive) nAl++; });
-    const cx = { me, ar, trails, tick, opt, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 2.2 : 1, 1 + Math.min(2.5, Math.max(0, ((tick - (B.born || 0)) / 60 - 15) / 15))) };
+    const cx = { me, ar, trails, tick, opt, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 3 : 1, 1 + Math.min(4, Math.max(0, ((tick - (B.born || 0)) / 60 - 6) / 8))) };
     { let bd = 1e9; sh.list.forEach((e) => { if (e.idx === B.id) return; const d = Math.hypot(e.xs[0] - me.x, e.zs[0] - me.z); if (d < bd) { bd = d; cx.near = e; } }); }
     const canJump = me.jcd <= 0 && !me.air && !(opt && opt.jumps >= 0 && me.jn >= opt.jumps);
     const res = []; let slot = 0;

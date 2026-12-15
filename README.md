@@ -1944,3 +1944,24 @@ Seul le dossier deadlight change.
 
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier deadlight en entier et le fichier README.md. Il n'y a rien à supprimer.
+
+
+## Soixante-dixième mise à jour, Deadlight plus rapide, plus épuré, plus nerveux
+
+- Les motos vont beaucoup plus vite. Vitesse automatique de 180 km/h affichés, 230 km/h en accélérant et 300 km/h en boost. Le guidon tourne plus vite et revient plus vite pour que la moto reste maniable.
+- Les traînées durent beaucoup moins, trois secondes en court, cinq en normal, huit en long. Le réglage par défaut reste normal. Une ligne est un danger immédiat, plus un mur à mémoriser.
+- La minimap est supprimée, il ne reste que ce qu'on voit à l'écran.
+- Les six cartes sont refaites épurées, sept ou huit éléments chacune, un sol net et des arènes plus compactes. Le port a un quai central et quatre conteneurs, les toits une terrasse et quatre tourelles, le désert une mesa avec deux dunes et trois monolithes, l'usine deux murs décalés et un réacteur, l'autoroute une route haute et quatre panneaux, le parc un plateau et quatre monolithes.
+- Les pilotes automatiques sont repris pour cette vitesse. Ils attaquent plus vite quand la manche s'allonge.
+
+### Vérifié
+- Huit pilotes prodige sur les six cartes, 59 éliminations par un adversaire sur 60 morts, une seule mort dans sa propre traînée, temps contre un bord entre 0,3 et 3 pour cent, plus de blocage. En duel prodige bat moyen 15 à 8. Dans un match mélangé, débutant est le plus faible, les trois autres niveaux bien au dessus.
+- La simulation réseau reste propre, un rechargement en pleine manche fonctionne sans erreur, la carte des toits a été vue en capture d'écran.
+
+### Limites
+- Avec huit prodige seuls, la durée médiane d'une manche est d'environ 80 secondes et deux manches sur neuf vont à la limite de 150 secondes. Face à des humains, les manches seront plus courtes.
+- Non vérifié, la sensation réelle de la vitesse et des traînées courtes, qui se règlent en tête de public/game/dlsim.js (V0, VA, VB, W0) et de dlrules.js (LIFE), l'équilibre des cartes, et une partie réelle à plusieurs sur internet.
+
+### Ce qu'il faut déposer sur GitHub
+- Le dossier deadlight en entier et le fichier README.md.
+- À supprimer, le fichier deadlight/public/js/minimap.js.

@@ -6,15 +6,15 @@
   else root.DLRules = factory(root.DLArenas);
 })(typeof window !== "undefined" ? window : globalThis, function (Ar) {
   const LEVELS = [{ id: "debutant", label: "Apprenti" }, { id: "moyen", label: "Habitué" }, { id: "champion", label: "Champion" }, { id: "prodige", label: "Prodige" }];
-  const LIFE = { court: 11, normal: 17, long: 28 };
+  const LIFE = { court: 3, normal: 5, long: 8 };
   const JUMPS = { "0": 0, "1": 1, "2": 2, inf: -1 }; // sauts permis par manche, moins un pour illimité
   const SCHEMA = [
     { category: "🏁 La partie", rules: [
       { id: "rounds", label: "Nombre de manches", type: "range", min: 1, max: 10, step: 1, default: 5, info: "Chaque manche se joue sur une arène tirée au sort parmi celles que tu as cochées. Les points s'additionnent, donc un joueur éliminé tôt peut remonter." },
       { id: "life", label: "Durée de vie des traînées", type: "cards", default: "normal", options: [
-        { value: "court", label: "Courtes", icon: "⚡", desc: "Onze secondes. L'arène reste très ouverte, les manches sont nerveuses." },
-        { value: "normal", label: "Normales", icon: "✨", desc: "Dix-sept secondes. L'équilibre entre pièges et liberté." },
-        { value: "long", label: "Longues", icon: "🌌", desc: "Vingt-huit secondes. L'arène se remplit, on se retrouve vite enfermé." },
+        { value: "court", label: "Courtes", icon: "⚡", desc: "Trois secondes. L'arène reste très ouverte, tout se joue à l'esquive." },
+        { value: "normal", label: "Normales", icon: "✨", desc: "Cinq secondes. L'équilibre entre pièges et liberté." },
+        { value: "long", label: "Longues", icon: "🌌", desc: "Huit secondes. Les lignes restent un peu plus longtemps, il faut les surveiller." },
       ] },
       { id: "jumps", label: "Sauts par manche", type: "cards", default: "inf", options: [
         { value: "0", label: "Aucun", icon: "🚫", desc: "Pas de saut. On reste au sol, les ponts et les rampes décident de tout." },
