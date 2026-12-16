@@ -14,7 +14,7 @@
   api.load = function (cb) {
     if (B.ready) return cb && cb(); if (cb) B.waiters.push(cb); if (B.loading) return; B.loading = true;
     let n = FILES.length; const fin = () => { if (--n === 0) { B.ready = true; B.loading = false; const w = B.waiters; B.waiters = []; w.forEach((f) => f()); } };
-    FILES.forEach((f) => { fetch("assets/chars/" + f + ".glb").then((r) => r.arrayBuffer()).then((b) => { B.buf[f] = b; fin(); }).catch(() => fin()); });
+    FILES.forEach((f) => { fetch("/common/assets/chars/" + f + ".glb").then((r) => r.arrayBuffer()).then((b) => { B.buf[f] = b; fin(); }).catch(() => fin()); });
   };
   api.ready = () => B.ready && !(window.PicuiteGL && PicuiteGL.compat && PicuiteGL.compat());
 

@@ -41,6 +41,8 @@
   function engine(on, sp) {
     const c = SND.ensure(); if (!c) return;
     if (!SND.eng) { const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = "sawtooth"; o2.type = "square"; f.type = "lowpass"; f.frequency.value = 520; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(c.destination); o.start(); o2.start(); SND.eng = { o, o2, g, f }; }
+    if (!SND.wind) { const n = Math.floor(c.sampleRate * 2), b = c.createBuffer(1, n, c.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; s.loop = true; const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 700; f.Q.value = 0.7; const g = c.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(c.destination); s.start(); SND.wind = { g, f }; }
+    { const w = SND.wind, t2 = c.currentTime, k = clamp((sp - S.P.V0 * 0.8) / (S.P.VB - S.P.V0 * 0.8), 0, 1); w.g.gain.setTargetAtTime(on && G.sndOn ? 0.07 * G.vol * k * k : 0, t2, 0.15); w.f.frequency.setTargetAtTime(500 + sp * 22, t2, 0.2); }
     const e = SND.eng; const t = c.currentTime; e.g.gain.setTargetAtTime(on && G.sndOn ? 0.05 * G.vol : 0, t, 0.08); e.o.frequency.setTargetAtTime(30 + sp * 4.2, t, 0.08); e.o2.frequency.setTargetAtTime(15 + sp * 2.1, t, 0.08); e.f.frequency.setTargetAtTime(380 + sp * 18, t, 0.1);
   }
 
@@ -54,6 +56,7 @@
       <div class="dl-feed" id="dl-feed"></div>
       <div class="dl-btns"><button class="dl-btn" id="dl-snd" title="Son">🔊</button><button class="dl-btn" id="dl-menu" title="Menu">⚙️</button></div>
       <div class="dl-banner" id="dl-banner"></div><div class="dl-warn" id="dl-warn">Tu es bloqué, bouge vite</div>
+      <canvas class="dl-lines" id="dl-lines"></canvas>
       <div class="dl-speed" id="dl-speed"><b id="dl-kmh">0</b><span>km/h</span><i><s id="dl-spbar"></s></i></div>
       <div class="dl-gauges"><div class="dl-g ready" id="dl-gj"><em>Espace</em>SAUT<span id="dl-jl"></span><i><s></s></i></div><div class="dl-g boost ready" id="dl-gb"><em>Maj</em>BOOST<i><s></s></i></div></div>
       <div class="dl-touch" id="dl-touch"><div id="dl-tl">◀</div><div id="dl-tr">▶</div></div><div class="dl-tbtn a" id="dl-ta">VITESSE</div><div class="dl-tbtn j" id="dl-tj">SAUT</div><div class="dl-tbtn b" id="dl-tb">BOOST</div>
@@ -150,6 +153,7 @@
     G.fx = new FXM.FX(R.scene);
     G.bikes = G.round.players.map((p) => new B.Bike(R.scene, COLORS[p.color % 8].hex)); G.trails = G.round.players.map((p) => new B.Trail(R.scene, COLORS[p.color % 8].hex)); G.disp = G.round.players.map(() => null);
     const bl = G.quality === "high" ? 0.8 : G.quality === "medium" ? 0.7 : 0.6; R.post.par.bloom = R.post.ok ? bl : 0; R.post.par.thr = 0.66; G.bloomBase = bl;
+    try { R.renderer.compile(R.scene, R.cam); } catch (e) { /* tant pis */ }
   }
   function disposeArena() {
     if (!R) return; if (G.arenaObj) { R.scene.remove(G.arenaObj.group); SC.dispose(G.arenaObj); G.arenaObj = null; }
@@ -282,10 +286,27 @@
     } else { engine(false, 0); const w = $("#dl-warn"); if (w) w.style.opacity = 0; }
     const km = $("#dl-kmh"); if (km && (G.kmhShown | 0) !== (kmh | 0)) { G.kmhShown = kmh; km.textContent = Math.round(kmh); $("#dl-spbar").style.width = clamp((kmh - S.P.V0 * S.P.KMH) / ((S.P.VB - S.P.V0) * S.P.KMH), 0, 1) * 100 + "%"; }
     const al = $("#dl-alive"); if (al && G.aliveShown !== alive) { G.aliveShown = alive; al.innerHTML = "<b>" + alive + "</b> en vie"; }
-    camera(vdt, mi, st);
+    camera(vdt, mi, st); speedLines(dt, me && !G.deadMine && G.phaseNow === "play" ? me.sp : 0);
     // effets d'image
     const P = R.post.par; const bo = me && !G.deadMine && me.bst > 0 ? 1 : 0; G.bk += (bo - G.bk) * Math.min(1, dt * 6); G.dk += ((G.deadMine ? 0.5 : 0) - G.dk) * Math.min(1, dt * 3); G.flash = Math.max(0, G.flash - dt * 2.2);
     P.rad = G.bk * 0.9; P.ab = 0.006 + G.bk * 0.02 + G.shake * 0.012; P.dead = G.dk; P.flash = G.flash * 0.5; P.vig = 0.38 + G.bk * 0.12; P.bloom = R.post.ok ? G.bloomBase * (1 + G.bk * 0.25 + G.flash * 0.5) : 0;
+  }
+  // Lignes de vitesse sur les bords de l'écran, plus nombreuses et plus vives quand la moto accélère. Légères, coupées en qualité basse et en mouvement réduit.
+  const REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const SL = { cv: null, cx: null, n: 26, a: [], t: 0 };
+  function speedLines(dt, sp) {
+    if (REDUCED || G.quality === "low") return;
+    if (!SL.cv) { SL.cv = $("#dl-lines"); if (!SL.cv) return; SL.cx = SL.cv.getContext("2d"); for (let i = 0; i < SL.n; i++) SL.a.push({ an: Math.random() * 6.283, r: Math.random(), v: 0.6 + Math.random() * 0.8, w: 1 + Math.random() * 1.6 }); }
+    SL.t += dt; if (SL.t < 0.033) return; const step = SL.t; SL.t = 0;
+    const W = SL.cv.clientWidth, H = SL.cv.clientHeight; if (!W) return; const w2 = W >> 1, h2 = H >> 1; if (SL.cv.width !== w2 || SL.cv.height !== h2) { SL.cv.width = w2; SL.cv.height = h2; }
+    const k = clamp((sp - S.P.V0 - 2) / (S.P.VB - S.P.V0), 0, 1); const c = SL.cx; c.clearRect(0, 0, w2, h2); if (k <= 0.02 && !SL.on) return; SL.on = k > 0.02;
+    const cxm = w2 / 2, cym = h2 * 0.46, R0 = Math.hypot(cxm, cym); c.lineCap = "round";
+    for (let i = 0; i < SL.n; i++) {
+      const l = SL.a[i]; l.r += step * l.v * (0.5 + k * 1.6); if (l.r > 1) { l.r = 0.02; l.an = Math.random() * 6.283; l.v = 0.6 + Math.random() * 0.8; }
+      const r1 = R0 * (0.42 + l.r * 0.62), r2 = r1 + R0 * (0.05 + k * 0.16) * l.r; const ca = Math.cos(l.an), sa = Math.sin(l.an);
+      c.strokeStyle = "rgba(190,240,255," + (0.07 + 0.3 * k) * Math.sin(Math.min(1, l.r) * 3.1416) + ")"; c.lineWidth = l.w * (0.6 + k);
+      c.beginPath(); c.moveTo(cxm + ca * r1, cym + sa * r1); c.lineTo(cxm + ca * r2, cym + sa * r2); c.stroke();
+    }
   }
   // si l'image finale est vide alors que le post-traitement est actif, on revient à l'affichage direct
   function checkBlank() {

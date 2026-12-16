@@ -1999,19 +1999,3 @@ Seul le dossier deadlight change.
 
 ### Ce qu'il faut déposer sur GitHub
 - Les fichiers de ce ZIP, en gardant leurs dossiers. Rien à supprimer.
-
-
-## Soixante-treizième mise à jour, confort sur téléphone et petits défauts
-
-- Gaeboub-up sur téléphone, les noms des cases sur les côtés du plateau ne se cassent plus lettre par lettre. Ces cases passent en colonne comme celles du haut et du bas, et l'argent des joueurs n'est plus recouvert. Le titre de l'accueil tient sur une seule ligne.
-- Le petit bouton de retour vers Picuite Games, quand il est posé au milieu du bord gauche, devient plus petit, collé au bord et plus discret sur écran étroit. Il ne passe plus sur les textes.
-- Cristal Tordu et Main Morte, le bouton des réglages en haut à droite était un rectangle blanc brut. Il est maintenant rond et translucide comme dans les autres jeux, grâce à un style de bouton rond rangé une seule fois dans le kit commun.
-- Vertigogo, une petite pastille « Chargement du parcours » s'affiche pendant l'attente des modèles ou du parcours, puis disparaît au départ de la partie.
-- Constaté en vérifiant l'audit, le grand bazar de Vertigogo n'était déjà chargé que quand une partie en a besoin. Mine de Rien, Cristal Tordu, Main Morte et Mauvaises Langues sont déjà soignés en jeu, rien d'autre n'y a été changé.
-
-### Vérifié
-- Les douze jeux s'ouvrent sans erreur. Gaeboub-up a été vu en partie réelle à deux joueurs et une IA dans un écran de téléphone de 390 pixels, avant et après la correction. Les écrans de Cristal Tordu et de Main Morte ont été revus après le changement du bouton.
-- Non vérifié, le rendu sur un vrai téléphone, et la pastille de Vertigogo sur une connexion lente, où elle reste visible plus longtemps.
-
-### Ce qu'il faut déposer sur GitHub
-- Les fichiers de ce ZIP, en gardant leurs dossiers. Rien à supprimer.

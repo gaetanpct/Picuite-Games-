@@ -10,6 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const express = require("express");
+const compression = require("compression");
 
 const PORT = process.env.PORT || 3000;
 
@@ -18,6 +19,17 @@ process.on("uncaughtException", (e) => { console.error("Erreur non rattrapée", 
 process.on("unhandledRejection", (e) => { console.error("Promesse refusée", e && e.stack ? e.stack : e); });
 const app = express();
 const server = http.createServer(app);
+// Compression des pages, scripts, styles et modèles 3D (brotli ou gzip selon le navigateur). Les modèles 3D passent de 9 Mo à environ 3 Mo sur le réseau.
+app.use(compression({ threshold: 1024 }));
+// Cache. Les fichiers qui ne changent presque jamais restent longtemps chez le joueur, le reste est revalidé et renvoie un simple 304 quand rien n'a bougé.
+app.use((req, res, next) => {
+  const p = req.path;
+  if (/\/common\/(vendor|assets)\//.test(p)) res.setHeader("Cache-Control", "public, max-age=2592000");
+  else if (/\.(glb|webp|png|jpe?g|svg|woff2?|mp3|ogg)$/i.test(p)) res.setHeader("Cache-Control", "public, max-age=604800");
+  next();
+});
+// Éléments partagés par plusieurs jeux, servis une seule fois pour tout le site pour que le navigateur les garde d'un jeu à l'autre.
+app.use("/common", express.static(path.join(__dirname, "common", "public"), { maxAge: 0 }));
 server.setMaxListeners(40);
 
 // ---------- découverte des jeux ----------

@@ -446,7 +446,7 @@
         try { Object.defineProperty(r.shadowMap, "enabled", { get() { return false; }, set() {} }); } catch (e) {}
         const spr = r.setPixelRatio.bind(r); r.setPixelRatio = (v) => spr(Math.min(v, 1.25));
         r.setClearColor(0x000000, 1); document.documentElement.classList.add("gl-compat");
-        return hook(r);
+        return GL.autoScale(hook(r));
       }
     }
     const tries = [
@@ -456,7 +456,7 @@
       { canvas, antialias: false, alpha: false, precision: "mediump", failIfMajorPerformanceCaveat: false },
     ];
     for (let i = 0; i < tries.length; i++) {
-      try { r = new T.WebGLRenderer(tries[i]); GL.level = i; return hook(r); } catch (e) { last = e; }
+      try { r = new T.WebGLRenderer(tries[i]); GL.level = i; return GL.autoScale(hook(r)); } catch (e) { last = e; }
     }
     GL.banner("Ton navigateur ne peut pas afficher le jeu en 3D. Vérifie que l'accélération graphique est activée dans les réglages, ou essaie un autre navigateur. Détail " + (last && last.message ? String(last.message).slice(0, 140) : "inconnu"));
     throw last || new Error("WebGL indisponible");
@@ -475,8 +475,35 @@
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); GL.banner("L'affichage 3D a été interrompu par ton ordinateur. Il devrait reprendre tout seul.", true); }, false);
     canvas.addEventListener("webglcontextrestored", () => { const b = document.getElementById("gl-diag"); if (b) b.remove(); if (onRestore) onRestore(); }, false);
   };
+  // Résolution automatique. Si l'écran rame, le rendu baisse un peu de résolution, puis remonte quand tout redevient fluide.
+  // Le jeu garde sa propre demande de résolution, la mise à l'échelle se superpose et ne touche à rien d'autre.
+  GL.autoScale = function (r) {
+    if (!r || r.__auto || GL.noAuto) return r;
+    const MIN = 0.62; let want = r.getPixelRatio(), scale = 1, n = 0, sum = 0, mn = 1e9, mx = 0, last = 0, skip = 90, good = 0;
+    const spr = r.setPixelRatio.bind(r);
+    r.setPixelRatio = (v) => { want = v; spr(Math.max(0.5, v * scale)); };
+    r.__auto = { get scale() { return scale; } };
+    GL.cur = {
+      tick() {
+        const now = performance.now(); const dt = now - last; last = now;
+        if (dt <= 0 || dt > 250) { skip = Math.max(skip, 20); return; }
+        if (skip > 0) { skip--; return; }
+        sum += dt; n++; if (dt < mn) mn = dt; if (dt > mx) mx = dt;
+        if (n < 50) return;
+        const fps = 1000 / (sum / n); const flat = mx - mn < 7; n = 0; sum = 0; mn = 1e9; mx = 0;
+        const capped30 = fps > 26 && fps < 34 && flat;
+        let next = scale;
+        if (fps < 40 && !capped30 && scale > MIN) { next = Math.max(MIN, scale - 0.13); good = 0; }
+        else if (fps > 56 && scale < 1) { good++; if (good >= 3) { next = Math.min(1, scale + 0.07); good = 0; } }
+        else good = 0;
+        if (next !== scale) { scale = next; skip = 40; spr(Math.max(0.5, want * scale)); try { window.dispatchEvent(new Event("resize")); } catch (e) { /* tant pis */ } }
+      },
+    };
+    return r;
+  };
   // dessine une image sans jamais casser la boucle
   GL.frame = function (fn) {
+    if (GL.cur) GL.cur.tick();
     try { fn(); } catch (e) {
       GL.errors++; if (GL.errors === 1 && window.console) console.error("Picuite 3D", e);
       if (GL.errors === 3) GL.banner("Une erreur d'affichage 3D se répète. Détail " + String(e && e.message || e).slice(0, 160));

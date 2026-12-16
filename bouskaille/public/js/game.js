@@ -59,7 +59,7 @@
   function initRender() {
     if (R) return true;
     let renderer;
-    try { renderer = PicuiteGL.create(T, canvas, G.quality === "low" ? "low" : "high"); } catch (e) { return false; }
+    try { PicuiteGL.noAuto = true; renderer = PicuiteGL.create(T, canvas, G.quality === "low" ? "low" : "high"); } catch (e) { return false; }
     renderer.shadowMap.enabled = G.quality !== "low"; renderer.shadowMap.type = T.PCFSoftShadowMap;
     if (T.sRGBEncoding) renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     const scene = new T.Scene(); const cam = new T.PerspectiveCamera(38, 1, 0.5, 400);

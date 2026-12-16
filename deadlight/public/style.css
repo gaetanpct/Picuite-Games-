@@ -18,6 +18,7 @@
 .dl-feed div { background: var(--hud); padding: 4px 12px; font-size: 0.86rem; animation: dl-in 0.25s ease-out, dl-out 0.5s 4.5s forwards; border-right: 3px solid var(--dl-b); clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%); }
 @keyframes dl-in { from { transform: translateX(30px); opacity: 0; } }
 @keyframes dl-out { to { opacity: 0; } }
+.dl-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .dl-speed { position: absolute; right: 84px; bottom: 14px; text-align: right; font-family: "Lilita One", sans-serif; line-height: 1; text-shadow: 0 0 18px rgba(24, 230, 255, 0.75), 0 2px 0 #000; }
 .dl-speed b { font-weight: 400; font-size: clamp(2.6rem, 6vw, 4.2rem); font-style: italic; letter-spacing: 0.02em; }
 .dl-speed span { margin-left: 8px; font-family: "Fredoka", sans-serif; font-size: 0.85rem; letter-spacing: 0.14em; opacity: 0.8; text-transform: uppercase; }
