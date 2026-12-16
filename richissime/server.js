@@ -243,7 +243,7 @@ function startLoop(room) {
 function adopt(room) { rooms.set(room.code, room); startLoop(room); sendGame(room, true); }
 
 let lastSaved = "";
-function saveToDisk() {
+function saveToDisk(async) {
   try {
     const list = [];
     rooms.forEach((room) => { if (room.engine && room.status !== "lobby") { const s = snapshotRoom(room); if (s) list.push(s); } });
@@ -251,6 +251,11 @@ function saveToDisk() {
     if (txt === lastSaved) return;
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmp = SAVE_FILE + ".tmp";
+    if (async) {
+      // écriture hors de la boucle principale, lastSaved ne change qu'une fois le fichier bien en place
+      fs.promises.writeFile(tmp, txt).then(() => fs.promises.rename(tmp, SAVE_FILE)).then(() => { lastSaved = txt; }).catch((e) => console.error("sauvegarde", e.message));
+      return;
+    }
     fs.writeFileSync(tmp, txt); fs.renameSync(tmp, SAVE_FILE);
     lastSaved = txt;
   } catch (e) { console.error("sauvegarde", e.message); }
@@ -287,7 +292,7 @@ function sendBackups(room) {
   let data; try { data = packSnap(snapshotRoom(room)); } catch (e) { console.error("copie", e.message); return; }
   room.players.forEach((p) => { if (!p.isBot && p.socketId) io.to(p.socketId).emit("room:backup", { code: room.code, savedAt: Date.now(), data }); });
 }
-setInterval(() => { saveToDisk(); rooms.forEach((room) => { try { sendBackups(room); } catch (e) { /* ignore */ } }); }, 20000);
+setInterval(() => { saveToDisk(true); rooms.forEach((room) => { try { sendBackups(room); } catch (e) { /* ignore */ } }); }, 20000);
 loadFromDisk();
 app.flush = saveToDisk;
 

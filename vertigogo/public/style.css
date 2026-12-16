@@ -106,3 +106,8 @@ body.touch .vg-ck { display: none; }
 
 /* bouton des émotes sur téléphone */
 .vg-emo { bottom: 250px; background: rgba(255, 61, 110, 0.55); font-size: 1.9rem; }
+
+.vg-loading { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 30; padding: 0.55rem 1.1rem; border-radius: 99px; background: rgba(14, 16, 36, 0.78); border: 2px solid rgba(255, 255, 255, 0.35); color: #fff; font-size: 0.95rem; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+.vg-loading.show { opacity: 1; animation: vgload 1.1s ease-in-out infinite; }
+@keyframes vgload { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .vg-loading.show { animation: none; } }

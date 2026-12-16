@@ -44,7 +44,7 @@
       <div class="vg-help" id="vg-help"></div>
       <div class="vg-ck" id="vg-ck"><span>Caméra</span><kbd id="ck-f" title="Regarder à gauche">F</kbd><kbd id="ck-h" title="Regarder à droite">H</kbd><kbd id="ck-t" title="Regarder vers le haut">T</kbd><kbd id="ck-g" title="Regarder vers le bas">G</kbd></div>
       <div class="vg-joy" id="vg-joy"><i></i></div><div class="vg-act" id="vg-act">SAUT</div><div class="vg-btn2" id="vg-b2">LÂCHER</div><div class="vg-btn2 vg-emo" id="vg-emo">😏</div>
-      <div class="vg-ov" id="vg-end"></div><div class="vg-ov" id="vg-over"></div><div class="vg-ov" id="vg-pause"></div>`;
+      <div class="vg-ov" id="vg-end"></div><div class="vg-ov" id="vg-over"></div><div class="vg-ov" id="vg-pause"></div><div class="vg-loading" id="vg-loading">Chargement du parcours</div>`;
     sc.appendChild(hudEl);
     $("#vg-snd").onclick = () => { SND.setMute(!SND.muted); $("#vg-snd").textContent = SND.muted ? "🔇" : "🔊"; if (!SND.muted) SND.click(); }; $("#vg-snd").textContent = SND.muted ? "🔇" : "🔊"; $("#vg-menu").onclick = openPause;
     bindInput();
@@ -56,7 +56,7 @@
   // ---------- rendu ----------
   function initRender() {
     if (R) return true; let renderer;
-    try { renderer = PicuiteGL.create(T, canvas, G.quality === "low" ? "low" : "high"); } catch (e) { return false; }
+    try { PicuiteGL.noAuto = true; renderer = PicuiteGL.create(T, canvas, G.quality === "low" ? "low" : "high"); } catch (e) { return false; }
     renderer.shadowMap.enabled = G.quality !== "low"; renderer.shadowMap.type = T.PCFSoftShadowMap; if (T.sRGBEncoding) renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
     const scene = new T.Scene(); const cam = new T.PerspectiveCamera(58, 1, 0.3, 700); R = { renderer, scene, cam };
     FX.init(scene, cam, G.quality); PicuiteGL.watch(canvas, () => resize()); window.addEventListener("resize", resize); resize(); CH.load(); G.last = performance.now(); loop(); return true;
@@ -75,13 +75,15 @@
     go();
   }
   function gotData(fp, C) { if (!C || !C.boxes) return; G.dataC = C; G.dataFp = fp; G.dataParts = null; if (G.waitMsg && G.waitMsg.fp === fp) startCourse(G.waitMsg); }
+  function loadingShow(on) { const l = $("#vg-loading"); if (l) l.classList.toggle("show", !!on); }
   function startCourse(msg, keepPhase) {
+    loadingShow(true);
     if (window.VgProps3D && VgProps3D.state < 2) { VgProps3D.load(() => startCourse(msg, keepPhase)); return; }
     if (msg.opts && msg.opts.bazar && window.VgProps3D && VgProps3D.loadBazar && VgProps3D.zState !== 2 && !G.bazarTried) { G.bazarTried = true; VgProps3D.loadBazar(() => { G.bazarTried = false; startCourse(msg, keepPhase); }); return; }
-    if (!initRender()) return toast("Ton navigateur ne peut pas afficher la 3D.", "error");
+    if (!initRender()) { loadingShow(false); return toast("Ton navigateur ne peut pas afficher la 3D.", "error"); }
     // le parcours vient toujours du serveur, tout le salon joue exactement sur le même
     if (msg.fp && !(G.dataC && G.dataFp === msg.fp)) { G.waitMsg = msg; askData(msg); return; }
-    disposeCourse(); G.msg = msg; G.waitMsg = null; G.cos = msg.cos || G.cos; G.C = G.dataC && G.dataFp === msg.fp ? G.dataC : Cr.generate(msg.opts); G.W = S.makeWorld(G.C); G.ids = msg.players.map((p) => p.id); G.idx = {}; G.ids.forEach((id, i) => { G.idx[id] = i; }); G.mine = myPid(); G.snaps = []; G.cpSeen = {}; G.fin = null; G.over = null; G.falls = 0; G.pen = 0;
+    loadingShow(false); disposeCourse(); G.msg = msg; G.waitMsg = null; G.cos = msg.cos || G.cos; G.C = G.dataC && G.dataFp === msg.fp ? G.dataC : Cr.generate(msg.opts); G.W = S.makeWorld(G.C); G.ids = msg.players.map((p) => p.id); G.idx = {}; G.ids.forEach((id, i) => { G.idx[id] = i; }); G.mine = myPid(); G.snaps = []; G.cpSeen = {}; G.fin = null; G.over = null; G.falls = 0; G.pen = 0;
     const me = G.idx[G.mine] || 0; const s0 = slot(G.C, me); G.P = S.newPlayer(s0.x, 0, s0.z, G.C.start.ry); G.P.on = G.C.startBox; G.P.glide = msg.mode === "sansfilet"; G.good = { x: s0.x, y: 0, z: s0.z };
     G.view = new SC.CourseView(R.scene, G.C, G.quality); resize();
     msg.players.forEach((p, i) => { const co = G.cos[p.id] || { char: 0, hat: 0, trail: 0 }; const a = new CH.Actor(R.scene, { name: p.name, color: colorOf(p.id), char: co.char, hat: co.hat, me: p.id === G.mine }); const s = slot(G.C, i); a.group.position.set(s.x, 0, s.z); a.fy = G.C.start.ry; G.actors[p.id] = a; });
@@ -139,7 +141,7 @@
     sendCos();
   }
   function sendCos() { if (Kit.socket && Kit.socket.connected) { Kit.socket.emit("v:cos", myCos()); Kit.socket.emit("v:hello"); } }
-  function leaveGame() { document.body.dataset.vg = ""; if (R) disposeCourse(); $("#vg-end") && $("#vg-end").classList.remove("show"); $("#vg-over") && $("#vg-over").classList.remove("show"); G.msg = null; G.C = null; G.phase = "none"; if (document.pointerLockElement) document.exitPointerLock(); }
+  function leaveGame() { loadingShow(false); document.body.dataset.vg = ""; if (R) disposeCourse(); $("#vg-end") && $("#vg-end").classList.remove("show"); $("#vg-over") && $("#vg-over").classList.remove("show"); G.msg = null; G.C = null; G.phase = "none"; if (document.pointerLockElement) document.exitPointerLock(); }
   function onPhase(d) {
     const was = G.phase; G.phase = d.p; G.phaseAt = performance.now(); if (d.p === "load") { banner("Construction du parcours", "Le pilote automatique essaie chaque saut avant de te laisser grimper, cela prend quelques secondes.", 0); }
     if (d.p === "count") { G.countAt = performance.now() + (d.n || 4) * 1000; G.countN = 0; $("#vg-over").classList.remove("show"); banner("", "", 0); }

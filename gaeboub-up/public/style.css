@@ -2323,3 +2323,14 @@ button:focus-visible, a:focus-visible, select:focus-visible, [role="button"]:foc
 .board-center__title { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 217, 102, 0.18); }
 
 #screen-home .home-hero { display: block; width: min(92%, 22rem); height: auto; margin: 0 auto 0.6rem; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.4)); pointer-events: none; user-select: none; }
+
+@media (max-width: 480px) { h1 { font-size: 1.9rem; letter-spacing: 0.03em; padding: 0.3em 0.7em 0.35em; } }
+
+/* petits écrans, les cases latérales passent en colonne comme celles du haut et du bas pour que les noms restent lisibles */
+@media (max-width: 520px) {
+  .board-tile--side { flex-direction: column; justify-content: flex-start; gap: 0; padding: 0 0.1em; text-align: center; }
+  .board-tile--side.board-tile--property { padding-top: 0; }
+  .board-tile--side .board-tile__band { width: 100%; height: 14%; border-radius: 0; }
+  .board-tile--side .board-tile__top-row { flex-direction: row; }
+  .board-tile--side .board-tile__name { text-align: center; flex: 0 1 auto; font-size: 1.4cqw; letter-spacing: -0.02em; padding: 0.1em 0.05em; }
+}

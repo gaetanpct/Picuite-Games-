@@ -162,3 +162,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* bouton rond partagé, les styles propres à un jeu passent après et restent prioritaires */
+.round-btn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.5); background: rgba(14, 16, 36, 0.72); color: #fff; font-size: 1.25rem; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.round-btn:active { transform: scale(0.94); }

@@ -1965,3 +1965,53 @@ Seul le dossier deadlight change.
 ### Ce qu'il faut déposer sur GitHub
 - Le dossier deadlight en entier et le fichier README.md.
 - À supprimer, le fichier deadlight/public/js/minimap.js.
+
+
+## Soixante et onzième mise à jour, le site entier plus rapide
+
+- Les pages, scripts, styles et modèles 3D sont maintenant compressés avant d'être envoyés. Les trois gros modèles de Vertigogo passent de 9,6 Mo à environ 3,5 Mo sur le réseau, la bibliothèque 3D de 608 Ko à 153 Ko, et un personnage de 590 Ko à 262 Ko.
+- Un cache est ajouté. Les images et modèles sont gardés une semaine chez le joueur, la bibliothèque 3D et les personnages un mois. Le reste est revalidé à chaque visite et ne se retélécharge que s'il a changé.
+- Les éléments partagés sont rangés une seule fois dans le dossier common, la bibliothèque 3D et son complément, et les cinq personnages qui étaient copiés à l'identique dans Bouskaille et Vertigogo. Le navigateur les garde d'un jeu à l'autre, ce qui économise 2,9 Mo de doublon et plusieurs téléchargements quand on enchaîne les jeux.
+- Une résolution automatique est ajoutée à tous les jeux 3D qui n'en avaient pas, Deadlight, Zoomalou, Pagaille Party et Main Morte. Si l'écran passe sous 40 images par seconde, la résolution baisse par petits paliers jusqu'à 62 pour cent, puis remonte doucement quand tout redevient fluide. Elle ne s'active pas sur un écran limité à 30 images par seconde, et Bouskaille et Vertigogo gardent leur réglage maison.
+- Gaeboub-up, le lien et les deux fichiers de test de développement sont retirés du site en ligne.
+- Constaté en vérifiant l'audit, la résolution automatique de Bouskaille et Vertigogo et le respect du mode mouvement réduit existaient déjà, ils n'ont pas été refaits.
+
+### Vérifié
+- Les douze jeux s'ouvrent sans aucune erreur, tous les fichiers partagés se chargent, la compression est bien active, et une partie de Deadlight dans un navigateur se déroule sans erreur. La résolution automatique a été testée avec un faux chronomètre, elle baisse à 22 images par seconde, ne bouge pas à 30 stables, et remonte à 60.
+- Non vérifié, le gain réel sur un téléphone et sur Render.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers de ce ZIP, en gardant leurs dossiers. Le fichier package.json et package-lock.json sont modifiés, Render installera tout seul le nouveau module de compression.
+- À supprimer, le dossier bouskaille/public/assets/chars, les trois fichiers three-extras.js de bouskaille, pagaille, vertigogo et zoomalou dans leur dossier public/js, et le dossier vertigogo/public/assets/chars, ainsi que gaeboub-up/public/test-phase2.html et test-phase2.js.
+
+
+## Soixante-douzième mise à jour, Deadlight plus vivant
+
+- Un bruit de vent s'ajoute quand la moto approche de sa vitesse maximale. Il monte avec la vitesse et reste discret.
+- De fines lignes de vitesse apparaissent sur les bords de l'écran à haute vitesse. Elles sont coupées en qualité basse et avec le mode mouvement réduit.
+- Les shaders de l'arène sont précompilés à la construction de la carte, ce qui évite un petit accroc à la première image de la manche.
+- Constaté en vérifiant l'audit, le pool de particules, les étincelles au contact des murs et la qualité moyenne par défaut sur mobile existaient déjà. Mauvaises Langues est déjà soigné en jeu, rien n'y a été changé.
+- Non fait, les reflets au sol, la lueur des murs de bordure, le sifflement de frôlement et les skins, pour ne pas surcharger le jeu.
+
+### Vérifié
+- Les lignes de vitesse s'affichent bien pendant l'accélération, sans aucune erreur dans la console.
+- Non vérifié, le rendu sur téléphone et le ressenti réel du vent.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers de ce ZIP, en gardant leurs dossiers. Rien à supprimer.
+
+
+## Soixante-treizième mise à jour, confort sur téléphone et petits défauts
+
+- Gaeboub-up sur téléphone, les noms des cases sur les côtés du plateau ne se cassent plus lettre par lettre. Ces cases passent en colonne comme celles du haut et du bas, et l'argent des joueurs n'est plus recouvert. Le titre de l'accueil tient sur une seule ligne.
+- Le petit bouton de retour vers Picuite Games, quand il est posé au milieu du bord gauche, devient plus petit, collé au bord et plus discret sur écran étroit. Il ne passe plus sur les textes.
+- Cristal Tordu et Main Morte, le bouton des réglages en haut à droite était un rectangle blanc brut. Il est maintenant rond et translucide comme dans les autres jeux, grâce à un style de bouton rond rangé une seule fois dans le kit commun.
+- Vertigogo, une petite pastille « Chargement du parcours » s'affiche pendant l'attente des modèles ou du parcours, puis disparaît au départ de la partie.
+- Constaté en vérifiant l'audit, le grand bazar de Vertigogo n'était déjà chargé que quand une partie en a besoin. Mine de Rien, Cristal Tordu, Main Morte et Mauvaises Langues sont déjà soignés en jeu, rien d'autre n'y a été changé.
+
+### Vérifié
+- Les douze jeux s'ouvrent sans erreur. Gaeboub-up a été vu en partie réelle à deux joueurs et une IA dans un écran de téléphone de 390 pixels, avant et après la correction. Les écrans de Cristal Tordu et de Main Morte ont été revus après le changement du bouton.
+- Non vérifié, le rendu sur un vrai téléphone, et la pastille de Vertigogo sur une connexion lente, où elle reste visible plus longtemps.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers de ce ZIP, en gardant leurs dossiers. Rien à supprimer.

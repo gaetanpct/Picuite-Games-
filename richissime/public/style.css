@@ -397,3 +397,4 @@ svg.chart text { font-family: var(--body); font-size: 11px; fill: #3b3b48; }
 .recap-groups .rg { margin-top: 10px; }
 .recap-groups .rgh { font-weight: 800; font-size: .86rem; letter-spacing: .02em; opacity: .85; margin-bottom: 2px; }
 .recap-groups details.acc { margin-top: 4px; }
+@media (max-width: 900px) { .topbar .logo { margin-left: 40px; } }
