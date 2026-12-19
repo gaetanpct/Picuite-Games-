@@ -69,20 +69,21 @@
   // SALON
   // ======================================================
   const PRESETS = [
+    { id: "perso", ic: "🛠️", l: "Personnalisé", d: "Tu règles tout toi-même, juste en dessous. C'est le mode de départ." },
     { id: "classique", ic: "🎩", l: "Classique", d: "Une année à la fois, un départ moyen, la vie telle qu'elle vient.", s: { pace: "annuel", startClass: "moyenne", danger: "normal", giftMode: "choix", lifeChoices: "4", proChoices: "5", socialChoices: "5", social: "normal", aiStyle: "piquant", ending: "vote", ageCap: "none" } },
     { id: "express", ic: "⚡", l: "Express", d: "Deux ans par deux ans, moins de choix, une partie bien plus courte.", s: { pace: "biennal", startClass: "moyenne", danger: "normal", giftMode: "choix", lifeChoices: "3", proChoices: "3", socialChoices: "3", social: "peu", aiStyle: "piquant", ending: "vote", ageCap: "70" } },
-    { id: "chaos", ic: "🎲", l: "Chaos", d: "Famille, don et dangers tirés au sort. Ce n'est pas équitable, c'est le but.", s: { pace: "annuel", startClass: "chaos", danger: "chaos", giftMode: "chaos", lifeChoices: "5", proChoices: "5", socialChoices: "8", social: "frequent", aiStyle: "enfer", ending: "vote", ageCap: "none" } },
+    { id: "chaos", ic: "🎲", l: "Chaos", d: "Départ, don et dangers tirés au sort. Ce n'est pas équitable, c'est le but.", s: { pace: "annuel", startClass: "chaos", danger: "chaos", giftMode: "chaos", lifeChoices: "5", proChoices: "5", socialChoices: "8", social: "frequent", aiStyle: "enfer", ending: "vote", ageCap: "none" } },
   ];
-  function presetOf(cur) { const p = PRESETS.find((x) => Object.keys(x.s).every((k) => String(cur[k]) === x.s[k])); return p ? p.id : null; }
 
   function settingsPanel(room, isHost) {
     const cur = room.settings;
     const box = h("div");
-    const now = presetOf(cur);
-    box.appendChild(h("div.presets", PRESETS.map((x) => h("button.preset" + (now === x.id ? ".sel" : ""), { type: "button", disabled: !isHost, on: { click: () => { RD.play("select"); RD.emit("room:settings", { settings: x.s }); } } },
+    const now = cur.preset || "perso";
+    box.appendChild(h("div.presets", PRESETS.map((x) => h("button.preset" + (now === x.id ? ".sel" : ""), { type: "button", disabled: !isHost, on: { click: () => { RD.play("select"); RD.emit("room:settings", { settings: Object.assign({ preset: x.id }, x.s || {}) }); } } },
       h("span.pi", x.ic), h("b", x.l), h("span.pd", x.d)))));
     if (!isHost) box.appendChild(h("p.small.muted", "Seul l'hôte peut changer les réglages."));
-    const adv = h("div");
+    box.appendChild(h("h4.sec", { style: { marginTop: "16px" } }, now === "perso" ? "Tes réglages" : "Les réglages de ce mode", h("span.small.muted", { style: { marginLeft: "8px", fontWeight: 400 } }, now === "perso" ? "" : "Modifier un réglage te passe en mode Personnalisé.")));
+    const change = (patch) => RD.emit("room:settings", { settings: Object.assign({ preset: "perso" }, patch) });
     S().meta.schema.forEach((cat) => {
       const c = h("div.setcat", h("h4", cat.category));
       cat.items.forEach((it) => {
@@ -90,21 +91,17 @@
         if (it.type === "bool") {
           const on = !!cur[it.id];
           row.appendChild(h("div.switch",
-            h("button" + (on ? ".on" : ""), { type: "button", disabled: !isHost, "aria-pressed": on, "aria-label": it.label, on: { click: () => { RD.play("click"); RD.emit("room:settings", { settings: { [it.id]: !on } }); } } }),
+            h("button" + (on ? ".on" : ""), { type: "button", disabled: !isHost, "aria-pressed": on, "aria-label": it.label, on: { click: () => { RD.play("click"); change({ [it.id]: !on }); } } }),
             h("span.small", on ? "Activé" : "Désactivé")));
         } else {
           row.appendChild(h("div.opts.compact", it.options.map((o) =>
-            h("button.opt" + (String(cur[it.id]) === o.value ? ".sel" : ""), { type: "button", title: o.desc, disabled: !isHost, on: { click: () => { RD.play("click"); RD.emit("room:settings", { settings: { [it.id]: o.value } }); } } },
+            h("button.opt" + (String(cur[it.id]) === o.value ? ".sel" : ""), { type: "button", title: o.desc, disabled: !isHost, on: { click: () => { RD.play("click"); change({ [it.id]: o.value }); } } },
               h("div.t", o.icon + " " + o.label)))));
         }
         c.appendChild(row);
       });
-      adv.appendChild(c);
+      box.appendChild(c);
     });
-    const open = S().ui.open["lobby.adv"] === true;
-    const d = h("details.acc", { open, style: { marginTop: "12px" } }, h("summary", "Réglages avancés", h("span", "▾")), h("div.in", adv));
-    d.addEventListener("toggle", () => { S().ui.open["lobby.adv"] = d.open; });
-    box.appendChild(d);
     return box;
   }
 
@@ -157,7 +154,7 @@
             me ? charCard(me) : null,
             h("div", startBtn)),
           h("div.card", h("h2", "Réglages de la partie"),
-            h("p.small.muted", isHost ? "Choisis une ambiance. Tout reste réglable dans les réglages avancés." : "Tu peux consulter les réglages."),
+            h("p.small.muted", isHost ? "Choisis une ambiance, ou reste en Personnalisé. Les réglages de chaque ambiance se lisent juste en dessous." : "Tu peux consulter les réglages."),
             settingsPanel(room, isHost)))),
       RD.drawerView ? RD.drawerView() : null));
   };

@@ -2094,3 +2094,26 @@ Troisième partie, elle ne contient que ce fichier d'explications, avec le déta
 ### Ce qu'il faut déposer sur GitHub
 - Dépose dans l'ordre les ZIP v75, v76 puis v77, en gardant les dossiers. Les derniers écrasent les premiers.
 - Rien à supprimer. Trois nouveaux fichiers apparaissent, richissime/lib/employeurs.js, richissime/lib/content/80_echos.js et richissime/public/js/agenda.js.
+
+
+## Soixante-dix-huitième mise à jour, Richissime Destiny, proches, métiers et salon
+
+### Ce qui change
+- Le métier des autres joueurs est de retour dans le panneau des joueurs, sous le nom, sur deux lignes au plus. Le lien avec toi (ami, rival, couple, ex) apparaît en petite pastille.
+- Au départ, tu n'as plus qu'un meilleur ami et un ami. Les autres liens viennent de la vie.
+- Dans l'onglet Relations, une seule rangée de personnes. Elle réunit tes proches et les joueurs avec qui un lien s'est créé, ami, rival, ennemi, ex ou couple. Le bouton « Un autre joueur » reste pour les autres. Choisir un joueur ouvre ses actions envers un joueur, qui comptent toujours pour une seule action par année.
+- Quand tu touches un proche, une ligne dit sa situation de l'année, par exemple une rupture, un projet, un problème d'argent, une maladie, une fête ou un conflit.
+- Les actions envers les proches sont refaites. Il y en a moins, de 3 à 6 par personne, et chacune a des suites. Aider un ami après une rupture, prêter de l'argent, investir dans son projet, le recommander pour un emploi, être là pendant une maladie, soutenir ou freiner la carrière de ton conjoint, demander en mariage. Les conséquences reviennent plus tard sous forme de scènes, remboursement ou non, projet qui marche ou échoue, ami qui s'éloigne ou qui se souvient. Dix nouvelles scènes de suite dans richissime/lib/content/82_proches.js.
+- Les prix des actions suivent tes moyens, ils ne sont plus fixes à 60 ou 100 euros.
+- Chaque béguin, ex ou ami peut être retiré de ta liste avec une action, « Passer à autre chose », « Tourner la page » ou « Mettre fin à l'amitié ».
+- Le salon a une ambiance « Personnalisé », choisie au départ. Les réglages avancés sont toujours visibles sous les ambiances. Cliquer Classique, Express ou Chaos change ces réglages à l'écran pour montrer ce que l'ambiance a choisi. Modifier un réglage repasse en Personnalisé.
+
+### Vérifié
+- Six parties de bots complètes en année par année et en deux ans par deux ans, sans erreur.
+- Les dix nouvelles scènes jouées plus de 300 fois dans des parties simulées, sans erreur.
+- L'onglet Relations, le panneau des joueurs et le salon sur ordinateur, et le salon sur un écran de 390 pixels sans défilement latéral.
+- Aucun deux-points dans les textes.
+- Non vérifié, un vrai téléphone, Render, et une longue partie entre plusieurs personnes. L'équilibre des prix des actions sur de très grosses fortunes n'est vu que par simulation.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v78, en gardant leurs dossiers. Rien à supprimer. Un nouveau fichier apparaît, richissime/lib/content/82_proches.js.

@@ -214,7 +214,7 @@ class Game {
     const sibs = rng() < 0.55 ? (rng() < 0.3 ? 2 : 1) : 0;
     for (let i = 0; i < sibs; i++) C.addNpc(p, rng, "sibling", { age: this.age + C.rint(rng, -4, 4) });
     C.addNpc(p, rng, "bestfriend", { age: this.age, close: C.rint(rng, 60, 85) });
-    for (let i = 0; i < 2; i++) C.addNpc(p, rng, "friend", { age: this.age });
+    C.addNpc(p, rng, "friend", { age: this.age });
     C.addNpc(p, rng, "rival", { age: this.age, close: C.rint(rng, 5, 30) });
     C.addNpc(p, rng, "teacher", { age: C.rint(rng, 30, 58), close: C.rint(rng, 30, 60) });
     if (rng() < 0.3) C.addNpc(p, rng, "pet", { name: pick(rng, ["Pistache", "Biscotte", "Noisette", "Réglisse", "Gaufrette"]), age: 2, close: 85 });

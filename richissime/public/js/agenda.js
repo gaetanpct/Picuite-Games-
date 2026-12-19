@@ -74,34 +74,59 @@
   }
 
   // ---------- onglet Relations ----------
+  // une seule rangée de personnes, les proches du personnage et les joueurs avec qui un lien s'est créé.
+  // Les gestes envers un proche sont gratuits en action. Une action envers un joueur compte comme l'action sociale de l'année.
+  function bondedPlayers(st) {
+    const m = st.me;
+    return (m.others || []).filter((o) => o.alive && (o.level >= 1 || o.tone === "good" || o.tone === "bad" || o.tone === "mixed"));
+  }
   function relTab(st) {
     const A = st.agenda, m = st.me, ui = S().ui;
     const offers = A.proches || [];
     const pn = val("proche.npc", ""), pa = val("proche.act", "");
     const parts = [];
-    if (offers.length) {
-      parts.push(h("h4.sec", "Un ami ou un amour"));
-      parts.push(h("div.people", offers.map((o) => {
-        const r = m.relations.find((x) => x.id === o.npc) || {};
-        const on = ui.procheOpen === o.npc;
-        return h("button.person" + (on ? ".sel" : ""), { type: "button", on: { click: () => { RD.play("click"); ui.procheOpen = on ? null : o.npc; RD.render(); } } },
-          h("span.pi", r.ic || "🙂"), h("span.pn", o.name), h("span.pr", r.label || ""), h("div.gbar", h("i", { style: { width: Math.round(r.close !== undefined ? r.close : (o.close || 0)) + "%", background: "var(--coral)" } })));
-      })));
-      const op = offers.find((o) => o.npc === ui.procheOpen);
-      if (op) parts.push(h("div.tiles", op.acts.map((a) => {
+    const bonded = bondedPlayers(st);
+    const anyPlayer = st.players.some((p) => p.alive && !p.you);
+    const open = ui.procheOpen;
+    const clearPlan = () => { setVal("proche.npc", ""); setVal("proche.act", ""); setVal("soc.kind", ""); setVal("soc.amount", ""); };
+    const tiles = [];
+    offers.forEach((o) => {
+      const r = m.relations.find((x) => x.id === o.npc) || {};
+      const on = open === o.npc;
+      tiles.push(h("button.person" + (on ? ".sel" : ""), { type: "button", on: { click: () => { RD.play("click"); clearPlan(); ui.sPlayer = null; ui.procheOpen = on ? null : o.npc; RD.render(); } } },
+        h("span.pi", r.ic || o.ic || "🙂"), h("span.pn", o.name), h("span.pr", o.label || r.label || ""),
+        h("div.gbar", { title: "Proximité " + Math.round(r.close !== undefined ? r.close : o.close) + " sur 100" }, h("i", { style: { width: Math.round(r.close !== undefined ? r.close : o.close) + "%", background: "var(--coral)" } }))));
+    });
+    bonded.forEach((o) => {
+      const key = "pl:" + o.seat; const on = open === key;
+      const bad = o.tone === "bad";
+      tiles.push(h("button.person.pplayer" + (on ? ".sel" : "") + (bad ? ".bad" : ""), { type: "button", on: { click: () => { RD.play("click"); clearPlan(); ui.sPlayer = o.seat; ui.procheOpen = on ? null : key; if (on) ui.sPlayer = null; RD.render(); } } },
+        h("span.pi", RD.avatar(o.avatar, 34)), h("span.pn", o.name), h("span.pr", o.ic + " " + o.role),
+        h("div.gbar", { title: bad ? "Rivalité " + o.riv + " sur 100" : "Affinité " + o.aff + " sur 100" }, h("i", { style: { width: Math.max(4, bad ? o.riv : o.aff) + "%", background: bad ? "var(--bad)" : "var(--good)" } }))));
+    });
+    if (anyPlayer) {
+      const on = open === "pl:any";
+      tiles.push(h("button.person.pplayer" + (on ? ".sel" : ""), { type: "button", on: { click: () => { RD.play("click"); clearPlan(); ui.sPlayer = null; ui.procheOpen = on ? null : "pl:any"; RD.render(); } } },
+        h("span.pi", "🎲"), h("span.pn", "Un autre joueur"), h("span.pr", "Choisir qui")));
+    }
+    if (tiles.length) parts.push(h("div.people", tiles));
+    if (!tiles.length) parts.push(h("p.hint", "Personne à qui proposer quelque chose cette année."));
+    const op = offers.find((o) => o.npc === open);
+    if (op) {
+      parts.push(h("div.sitline", h("b", op.name), " · ", op.label || "", op.sit ? h("span.sit", " · " + op.sit) : null));
+      parts.push(h("div.tiles", op.acts.map((a) => {
         const on = pn === op.npc && pa === a.id;
-        return tile({ ic: "💬", t: a.l, cost: a.cost, sel: on, disabled: a.cost > m.cash, info: [a.l, a.d], onClick: () => { RD.play("select"); setVal("proche.npc", on ? "" : op.npc); setVal("proche.act", on ? "" : a.id); RD.render(); } });
+        return tile({ ic: ACT_IC[a.id] || "💬", t: a.l, cost: a.cost, sel: on, disabled: a.cost > m.cash, hostile: /bannir|rompre|vengeance|carriere_frein|toutquitter/.test(a.id), info: [a.l, a.d, a.cost ? ["Coût " + RD.money(a.cost) + "."] : []], onClick: () => { RD.play("select"); setVal("proche.npc", on ? "" : op.npc); setVal("proche.act", on ? "" : a.id); RD.render(); } });
       })));
-      else parts.push(h("p.hint", "Touche une personne pour voir ce que tu peux faire avec elle."));
-    }
-    const SO = A.social || {};
-    if (st.players.filter((p) => p.alive && !p.you).length) {
-      parts.push(h("h4.sec", "Un autre joueur", infoBtn("Actions entre joueurs", "Tu peux faire une seule chose par année, envers un seul joueur. C'est facultatif. Les idées changent chaque année selon l'âge, la situation et vos liens.")));
+      parts.push(h("p.hint", "Un geste envers un proche ne compte pas comme une action envers un joueur."));
+    } else if (open && String(open).indexOf("pl:") === 0) {
+      parts.push(h("div.sitline", h("b", open === "pl:any" ? "Un autre joueur" : (bonded.find((o) => "pl:" + o.seat === open) || {}).name || ""), h("span.sit", " · une seule action envers un joueur par année"), infoBtn("Actions entre joueurs", "Une seule action par année, envers un seul joueur. C'est facultatif. Les idées changent chaque année selon l'âge, la situation et vos liens.")));
       parts.push(U.socialBody(st));
-    }
-    if (!parts.length) parts.push(h("p.hint", "Personne à qui proposer quelque chose cette année."));
+    } else if (tiles.length) parts.push(h("p.hint", "Touche une personne pour voir ce que tu peux faire avec elle."));
     return h("div", parts);
   }
+  const ACT_IC = { confier: "🗝️", escapade: "🧳", service: "💶", couple: "💞", renouer: "🔄", bannir: "🚪", declarer: "💌", rdv: "🍷", geste: "🌹", liaison: "🤫", voyage: "✈️", avenir: "🏡", mariage: "💍", rompre: "💔", parler: "💬", reconquerir: "🔥", vengeance: "😈", toutquitter: "🧳",
+    rupture_la: "🫂", rupture_sortir: "🎉", argent_depanner: "💶", argent_franc: "🗣️", projet_investir: "📈", projet_aider: "📝", emploi_reco: "📨", emploi_prepa: "🧑‍💼", sante_chevet: "🏥", sante_payer: "💊", fete_surprise: "🎂", fete_cadeau: "🎁", conflit_parti: "🛡️", conflit_mediateur: "⚖️", tension_parler: "🗣️", tension_therapie: "🛋️", carriere_soutenir: "📣", carriere_frein: "✋" };
 
   // ---------- onglet Argent ----------
   const nice = (n) => { const t = String(n || "").replace(/^(un|une|le|la|l'|des) ?/i, ""); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -179,7 +204,7 @@
   // ---------- assemblage ----------
   RD.agendaView = function (st) {
     const A = st.agenda, m = st.me, ui = S().ui;
-    if (ui.round !== st.round) { ui.round = st.round; setVal("project", ""); setVal("pro", ""); ui.atab = "vie"; setVal("soc.kind", ""); setVal("soc.amount", ""); setVal("proche.npc", ""); setVal("proche.act", ""); ui.procheOpen = null; ui.drawer = null; }
+    if (ui.round !== st.round) { ui.round = st.round; setVal("project", ""); setVal("pro", ""); ui.atab = "vie"; setVal("soc.kind", ""); setVal("soc.amount", ""); setVal("proche.npc", ""); setVal("proche.act", ""); ui.procheOpen = null; ui.sPlayer = null; ui.drawer = null; }
     if (A.ready) {
       const pending = st.players.filter((p) => p.alive && !p.ready).map((p) => p.name);
       return waitCard("Ton année est prête", pending.length ? "On attend " + pending.join(", ") + "." : "Tout le monde est prêt.");
@@ -200,6 +225,7 @@
     U.pushDraft();
     const hasPro = !!(A.pro && (A.pro.options.length || m.job));
     const hasRel = !!((A.proches && A.proches.length) || st.players.some((p) => p.alive && !p.you));
+    
     const kind = val("soc.kind", ""), pn = val("proche.npc", ""), pa = val("proche.act", "");
     const tabs = [["vie", "🎲", "Ma vie", !!val("project", "")]];
     if (hasPro) tabs.push(["pro", "💼", "Mon métier", !!val("pro", "")]);

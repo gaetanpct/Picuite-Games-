@@ -83,7 +83,9 @@
       h("div.list", rows.map(({ p, n }) => h("div.pl" + (p.you ? ".you" : "") + (p.alive ? "" : ".dead"),
         RD.avatar(p.avatar, 34, !p.alive),
         h("div.plmain", h("div.nm", p.name, p.you ? " (toi)" : "", p.alive && ["agenda", "recap", "event"].includes(st.phase) ? h("span.dot" + (p.ready ? ".on" : ""), { style: { marginLeft: "6px" }, title: p.ready ? "a terminé" : "réfléchit" }) : null),
-          h("div.meta", p.alive ? p.age + " ans · " + (p.prison ? "⛓️ " : "") + p.marital + (p.kids ? " · " + p.kids + " enfant" + (p.kids > 1 ? "s" : "") : "") : "Mort(e) à " + p.deathAge + " ans"),
+          h("div.job", { title: p.alive ? p.status : "" }, p.alive ? p.status : "Mort(e) à " + p.deathAge + " ans, " + (p.cause || "")),
+          h("div.meta", p.alive ? p.age + " ans · " + p.marital + (p.kids ? " · " + p.kids + " enfant" + (p.kids > 1 ? "s" : "") : "") : ""),
+          p.role && p.alive ? h("div.rolepill" + (p.role.tone === "bad" ? ".bad" : p.role.tone === "good" ? ".good" : ""), p.role.ic + " " + p.role.word + " pour toi") : null,
           h("div.fbar", { title: p.net !== null && p.net !== undefined ? RD.money(p.net) : "Fortune secrète" }, h("i", { style: { width: (p.net !== null && p.net !== undefined ? Math.max(3, Math.round(100 * Math.sqrt(n / mx))) : 0) + "%" } })),
           h("div.meta", p.net !== null && p.net !== undefined ? h("b", RD.moneyShort ? RD.moneyShort(p.net) : RD.money(p.net)) : p.tier ? h("b", "Niveau " + p.tier) : "Fortune secrète", " · ⭐ " + p.repute))))));
   }
@@ -153,7 +155,8 @@
   // ======================================================
   function socialPanel(st) {
     const SO = st.agenda.social;
-    const acts = SO.actions || [];
+    const sp = S().ui.sPlayer;
+    const acts = (SO.actions || []).filter((a) => sp === null || sp === undefined || a.targets.some((t) => t.seat === sp));
     const body = h("div");
     const title = "🤝 Une action envers un autre joueur" + (acts.length ? " (" + acts.length + " idées cette année)" : "");
     if (SO.blocked) { body.appendChild(h("p.muted", SO.blocked)); return body; }
@@ -167,10 +170,11 @@
       if (!def) { setVal("soc.kind", ""); return body; }
       body.appendChild(h("p.small", { style: { marginTop: "8px" } }, def.d));
       const cur0 = String(val("soc.target", ""));
-      const curT = def.targets.find((t) => String(t.seat) === cur0) || def.targets[0];
+      const curT = (sp !== null && sp !== undefined ? def.targets.find((t) => t.seat === sp) : null) || def.targets.find((t) => String(t.seat) === cur0) || def.targets[0];
       setVal("soc.target", String(curT.seat));
       const tsel = sel("soc.target", def.targets.map((t) => [String(t.seat), t.name + " (" + t.word + ")"]), String(curT.seat));
-      body.appendChild(h("label.field", "Pour qui")); body.appendChild(tsel);
+      if (sp === null || sp === undefined) { body.appendChild(h("label.field", "Pour qui")); body.appendChild(tsel); }
+      else body.appendChild(h("p.small", { style: { fontWeight: 700 } }, "Pour " + curT.name));
       body.appendChild(h("p.small.muted", (def.mode === "offer" ? "L'autre joueur devra accepter. " : "Cela se passe sans son accord. ") + (def.cost ? (def.split ? "Coût de " + RD.money(def.cost) + " pour chacun." : "Coût de " + RD.money(def.cost) + " pour toi.") : "")));
       const f = [];
       if (["gift", "loan", "ask", "company", "duel"].includes(kind)) f.push(h("div", h("label.field", kind === "duel" ? ((val("soc.game", "") || (curT.games && curT.games[0])) === "blackjack" ? "Mise (obligatoire au blackjack, un robot ne peut pas refuser)" : "Mise (0 pour l'honneur)") : "Montant"), numInput("soc.amount", "", { min: 0, step: 100 })));

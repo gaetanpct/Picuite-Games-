@@ -101,6 +101,7 @@ const OVERRIDABLE = process.env.RICHISSIME_TEST === "1";
 function defaults() {
   const out = Object.assign({}, FIXED);
   SCHEMA.forEach((c) => c.items.forEach((i) => { out[i.id] = i.default; }));
+  out.preset = "perso";
   return out;
 }
 
@@ -120,6 +121,8 @@ function normalize(input) {
     }
     out[i.id] = v;
   }));
+  // l'ambiance choisie dans le salon, sans effet sur le jeu, sert seulement à l'affichage
+  out.preset = input && ["perso", "classique", "express", "chaos"].includes(input.preset) ? input.preset : "perso";
   return out;
 }
 
