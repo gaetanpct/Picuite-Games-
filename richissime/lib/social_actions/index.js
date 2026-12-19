@@ -1,6 +1,7 @@
 require("./10_ages_de_la_vie");
 require("./20_rivalites_conflits");
 require("./30_vendetta_couple_prison");
+require("./40_mises_et_defis");
 
 // Phrases affichées à la personne qui reçoit la proposition
 const { byId } = require("../socialkit");
@@ -51,6 +52,11 @@ const ASK = {
   tournoi_poker: "$A te lance dans une partie de poker.",
   coinvest_duo: "$A te propose d'investir à deux dans une opportunité.",
   debat_public: "$A te défie dans un débat public.",
+  des_menteur: "$A te propose une partie de dés du menteur.",
+  duel_portefeuille: "$A te défie dans un duel de portefeuille.",
+  quete_duo: "$A te lance dans une quête secondaire.",
+  quitte_double: "$A te propose quitte ou double.",
+  debaucher_associe: "$A te propose une grosse prime pour quitter ta société et le rejoindre.",
   soiree_cuisine: "$A te propose de cuisiner ensemble pour des amis.",
   service_rendu: "$A te propose de te rendre un service.",
 };

@@ -13,6 +13,8 @@ const { pick, POOLS } = require("./pools");
 
 const SK = require("./socialkit");
 require("./social_actions");
+const STK = require("./stake");
+const SOC = require("./societes");
 const GK = require("./group_events");
 const FXLIB = FX;
 
@@ -145,7 +147,7 @@ function describeAction(g, A, off) {
   const label = spec.label ? spec.label(A) : SK.ev(spec.l, A, g);
   const cost = SK.ev(spec.cost, A, null, g) || 0;
   return {
-    id: spec.id, l: label, ic: spec.ic, d: SK.ev(spec.d, A, g), hostile: !!spec.hostile, ui: spec.ui || null, mode: spec.mode,
+    id: spec.id, l: label, ic: spec.ic, d: SK.ev(spec.d, A, g), hostile: !!spec.hostile, ui: spec.ui || null, mode: spec.mode, stake: !!spec.stake, all: !!spec.all, stakeOpt: spec.stake === "opt",
     cost: spec.split ? Math.round(cost / 2) : cost, split: !!spec.split, step: spec.prio > 0, grp: spec.grp,
     targets: off.targets.map((s) => {
       const B = g.players[s]; const bd = SK.bond(g, A.seat, B.seat);
@@ -175,13 +177,19 @@ function validate(g, p, a) {
     case "marry": if (!(p.partner && p.partner.player === t.seat && p.partner.status === "couple")) return { ok: false, error: "Il faut d'abord être en couple avec ce joueur." }; break;
     case "company": act.amount = num(a.amount, 1000, Math.floor(p.cash), 0); if (act.amount < 1000) return { ok: false, error: "Il faut au moins 1 000 € à investir." }; break;
     case "steal": act.tier = ["petit", "moyen", "gros"].includes(a.tier) ? a.tier : "petit"; break;
-    case "duel": { const ok = duelsFor(p, t); act.game = ok.includes(a.game) ? a.game : ok[0]; if (!act.game) return { ok: false, error: "Aucune épreuve ne convient à votre âge." }; act.amount = num(a.amount, 0, Math.floor(p.cash), 0);
+    case "duel": { const ok = duelsFor(p, t); act.game = ok.includes(a.game) ? a.game : ok[0]; if (!act.game) return { ok: false, error: "Aucune épreuve ne convient à votre âge." }; act.amount = num(a.amount, 0, STK.liquidity(p), 0);
       if (act.game === "blackjack") {
         if (act.amount < 10) return { ok: false, error: "Au blackjack, on mise de l'argent. Mets au moins 10 €." };
-        if (t.cash < 10) return { ok: false, error: t.name + " n'a plus d'argent à miser." };
+        if (STK.liquidity(t) < 10) return { ok: false, error: t.name + " n'a plus d'argent à miser." };
       }
       break; }
     default: {
+      if (spec.stake) {
+        act.amount = num(a.amount, 0, STK.liquidity(p), 0);
+        if (spec.stake === "opt" && act.amount < 50) act.amount = 0;
+        else if (act.amount < 50) return { ok: false, error: "Choisis une mise d'au moins 50 €." };
+        if (act.amount > 0 && STK.liquidity(t) < 50) return { ok: false, error: t.name + " n'a plus assez d'argent à miser." };
+      }
       const cost = SK.ev(spec.cost, p, t, g) || 0;
       if (cost && p.cash < (spec.split ? cost / 2 : cost)) return { ok: false, error: "Tu n'as pas assez d'argent." };
     }
@@ -245,14 +253,38 @@ function special(g, name, A, B, out, lines) {
       if (d < 0) SK.touch(g, A.seat, B.seat, { aff: -3 }); else SK.touch(g, A.seat, B.seat, { aff: 4 });
       return;
     }
-    case "mini_blackjack": {
-      const low = Math.min(A.cash, B.cash);
-      let stake = Math.round(Math.min(low * (0.04 + g.rng() * 0.08), 2000000));
-      stake = stake >= 10000 ? Math.round(stake / 1000) * 1000 : stake >= 1000 ? Math.round(stake / 100) * 100 : Math.round(stake / 10) * 10;
-      startDuel(g, A, B, "blackjack", stake);
+    case "mini_blackjack": case "mini_poker": case "mini_menteur": case "mini_portefeuille": case "mini_quete": {
+      const game = name.slice(5);
+      const low = Math.min(STK.liquidity(A), STK.liquidity(B));
+      let stake = g._act && g._act.amount ? g._act.amount : STK.nice(Math.min(low * (0.04 + g.rng() * 0.08), 2000000));
+      stake = Math.min(stake, low);
+      g._act = null;
+      startDuel(g, A, B, game, stake);
       return;
     }
     case "plainte_ko": { const gr = freshGrievance(g, A, B); if (gr) gr.used = true; return; }
+    case "plan_invest": {
+      const amt = g._act && g._act.amount ? g._act.amount : 2000; g._act = null;
+      const paid = STK.take(A, amt);
+      g.plans = g.plans || {}; g._planSeq = (g._planSeq || 0) + 1;
+      const skill = (A.stats.intel + A.stats.charme + (A.traits.prudent || 50)) / 3;
+      const success = g.rng() < 0.42 + (skill - 50) / 300;
+      const pl = { id: g._planSeq, from: A.seat, stake: paid, success, mult: success ? 1.5 + g.rng() * 1.8 : 0, invested: 0, round: g.round };
+      g.plans[pl.id] = pl;
+      if (success) { const back = Math.round(paid * pl.mult); A.cash += back; lines.a.push("📈 Ta propre mise de " + C.fmt(paid) + " rapporte " + C.fmt(back) + "."); }
+      else lines.a.push("📉 Ta propre mise de " + C.fmt(paid) + " est perdue.");
+      g.alivePlayers().forEach((r) => { if (r === A || r.age < 18 || r.prison) return; r.forced.push({ id: "plan_invest", vals: { plan: pl.id, v: Math.floor(g.rng() * 8) } }); });
+      return;
+    }
+    case "debauche": { const amt = g._act && g._act.amount ? g._act.amount : 3000; g._act = null; SOC.debauche(g, A, B, amt); return; }
+    case "quitte_double": {
+      const ls = (g.lostGames || []).find((x) => x.winner === A.seat && x.loser === B.seat && x.round === g.round - 1 && !x.used2);
+      if (!ls) return;
+      ls.used2 = true;
+      const low = Math.min(STK.liquidity(A), STK.liquidity(B));
+      startDuel(g, A, B, ls.game, Math.min(low, Math.max(50, ls.amount * 2)));
+      return;
+    }
     case "revanche": {
       const ls = freshLoss(g, A, B); if (!ls) return;
       ls.used = true;
@@ -264,6 +296,11 @@ function special(g, name, A, B, out, lines) {
 }
 // applique une issue : effets, lien, histoires et nouvelles
 function runOut(g, spec, A, B, out) {
+  if ((out.special === "plainte_ok" || out.special === "plainte_ko") && require("./live").canTrial(g, A, B)) {
+    const gr = freshGrievance(g, A, B); if (gr) gr.used = true;
+    require("./live").queueTrial(g, A, B, gr);
+    out = { bond: { riv: 4 }, ta: "Tu portes plainte contre $B. L'affaire passera devant un jury formé des autres joueurs, le procès aura lieu cette année.", tb: "$A porte plainte contre toi. Tu seras jugé(e) par les autres joueurs." };
+  }
   const bd = applyBond(g, A, B, out);
   if (out.a) FXLIB.applyFx(g, A, out.a, null);
   if (out.b) FXLIB.applyFx(g, B, out.b, null);
@@ -321,6 +358,7 @@ function recordGrievance(g, victim, culprit, kind, loot) {
 // une plainte ou une revanche n'est pas proposée à tous les coups, mais de façon stable pour un même couple et une même année
 const gate = (g, A, B, pct) => ((g.round * 7 + A.seat * 3 + B.seat * 5) % 10) < pct;
 function freshGrievance(g, A, B) { return (g.grievances || []).find((x) => x.v === A.seat && x.c === B.seat && x.round === g.round - 1 && !x.used); }
+function freshWin(g, A, B) { return (g.lostGames || []).find((x) => x.winner === A.seat && x.loser === B.seat && x.round === g.round - 1 && !x.used2); }
 function freshLoss(g, A, B) { return (g.lostGames || []).find((x) => x.loser === A.seat && x.winner === B.seat && x.round === g.round - 1 && !x.used); }
 
 // ---------- résolution des actions choisies ----------
@@ -336,7 +374,7 @@ function resolveActions(g) {
     if (!spec) continue;
     SK.bond(g, p.seat, t.seat).last[spec.id] = g.round;
     if (!spec.legacy) {
-      if (spec.mode === "direct") { g._loot = 0; runGeneric(g, spec, p, t, true, true); if (GRIEF[spec.id]) recordGrievance(g, t, p, spec.id, g._loot); if (spec.hostile && t.alive) FEUD.afterHostile(g, p, t); }
+      if (spec.mode === "direct") { g._loot = 0; g._act = a; runGeneric(g, spec, p, t, true, true); if (GRIEF[spec.id]) recordGrievance(g, t, p, spec.id, g._loot); if (spec.hostile && t.alive) FEUD.afterHostile(g, p, t); }
       else g.offers.push({ id: seq++, from: p.seat, to: t.seat, a, status: "pending" });
       continue;
     }
@@ -358,22 +396,26 @@ function resolveActions(g) {
       default: g.offers.push({ id: seq++, from: p.seat, to: t.seat, a, status: "pending" });
     }
   }
+  // les gestes envers une société commune
+  for (const p of order) { const c = p.plan && p.plan.company; if (c && p.alive) SOC.exec(g, p, c); }
 }
 
 function offerText(g, o) {
   const f = g.players[o.from], t = g.players[o.to], a = o.a;
   switch (a.kind) {
+    case "co_act": return SOC.offerText(g, o);
     case "loan": return f.name + " te propose un prêt de " + C.fmt(a.amount) + " à " + a.rate + " % sur " + a.years + " an" + (a.years > 1 ? "s" : "") + ".";
     case "ask": return f.name + " te demande de l'aide, " + C.fmt(a.amount) + " pour s'en sortir.";
     case "couple": return f.name + " te propose de sortir ensemble.";
     case "marry": return f.name + " te demande en mariage !";
     case "company": return f.name + " te propose de monter une entreprise ensemble, avec " + C.fmt(a.amount) + " chacun.";
-    case "duel": return f.name + " te lance un défi de " + DUELS[a.game].l.toLowerCase() + (a.amount ? " avec " + C.fmt(a.amount) + " en jeu." : " pour l'honneur.");
+    case "duel": return f.name + " te lance un défi de " + DUELS[a.game].l.toLowerCase() + (a.amount ? " avec " + C.fmt(a.amount) + " en jeu" + (STK.liquidity(t) < a.amount ? ", et ton argent disponible ne suffit pas, des placements seraient vendus." : ".") : " pour l'honneur.");
     default: {
       const spec = SK.byId[a.kind];
       if (!spec) return "";
       const cost = SK.ev(spec.cost, f, t, g) || 0;
-      const base = spec.ask ? SK.T(spec.ask, f, t) : f.name + " te propose " + lcFirst(SK.ev(spec.l, f, g)) + ".";
+      let base = spec.ask ? SK.T(spec.ask, f, t) : f.name + " te propose " + lcFirst(SK.ev(spec.l, f, g)) + ".";
+      if (spec.stake && a.amount) base += " La mise est de " + C.fmt(a.amount) + (STK.liquidity(t) < a.amount ? ", et ton argent disponible ne suffit pas, des placements seraient vendus" : "") + ".";
       return base + (cost ? (spec.split ? " Chacun paiera " + C.fmt(Math.round(cost / 2)) + "." : " " + f.name + " prendra les frais en charge.") : "");
     }
   }
@@ -392,10 +434,12 @@ function expireOffers(g) { g.offers.filter((o) => o.status === "pending").forEac
 
 function applyOffer(g, o, yes, answer) {
   const f = g.players[o.from], t = g.players[o.to], a = o.a;
+  if (a.kind === "co_act") { SOC.answer(g, o, yes); return; }
   o.status = yes ? "yes" : "no";
   if (!f.alive || !t.alive) { o.status = "void"; return; }
+  if (a.kind === "co_act") { SOC.answer(g, o, yes); return; }
   const gs = SK.byId[a.kind];
-  if (gs && !gs.legacy) { runGeneric(g, gs, f, t, yes, false); return; }
+  if (gs && !gs.legacy) { g._act = a; runGeneric(g, gs, f, t, yes, false); return; }
   if (!yes) {
     SK.touch(g, f.seat, t.seat, { aff: -2 });
     f.yearLog.push("❌ " + t.name + " a refusé ta proposition (" + KINDS[a.kind].l.toLowerCase() + ").");
@@ -533,8 +577,7 @@ function doDuel(g, f, t, a) {
   const score = (p) => D.score(p) + g.rng() * 55;
   const sf = score(f), st = score(t);
   const winner = sf >= st ? f : t, loser = winner === f ? t : f;
-  const amt = Math.min(a.amount, Math.floor(loser.cash));
-  if (amt > 0) { loser.cash -= amt; winner.cash += amt; }
+  const amt = a.amount > 0 ? STK.settle(loser, winner, a.amount) : 0;
   recordLoss(g, loser, winner, a.game, amt);
   winner.stats.bonheur = C.clamp(winner.stats.bonheur + 4, 0, 100); loser.stats.bonheur = C.clamp(loser.stats.bonheur - 3, 0, 100);
   winner.stats.repute = C.clamp(winner.stats.repute + 3, 0, 100);
@@ -548,8 +591,9 @@ function botRespond(g, o) {
   const a = o.a, t = g.players[o.to], f = g.players[o.from];
   const r = g.rng();
   const bd = SK.bond(g, o.from, o.to);
+  if (a.kind === "co_act") { applyOffer(g, o, SOC.botAnswer(g, o), "no"); return; }
   let yes;
-  if ((a.kind === "duel" && (a.game === "blackjack" || a.game === "pfc" || a.game === "chiffre")) || a.kind === "table_blackjack" || a.kind === "tournoi_poker") yes = r < 0.9; else if (a.kind === "coinvest_duo") yes = r < 0.6; else if (a.kind === "ask") yes = r < 0.4; else if (a.kind === "duel") yes = r < 0.6; else if (a.kind === "marry" || a.kind === "couple") yes = r < 0.55;
+  if ((a.kind === "duel" && (a.game === "blackjack" || a.game === "pfc" || a.game === "chiffre")) || (SK.byId[a.kind] && SK.byId[a.kind].stake)) yes = r < 0.85; else if (a.kind === "coinvest_duo") yes = r < 0.6; else if (a.kind === "ask") yes = r < 0.4; else if (a.kind === "duel") yes = r < 0.6; else if (a.kind === "marry" || a.kind === "couple") yes = r < 0.55;
   else if (a.kind === "faire_la_paix" || a.kind === "derniere_reconciliation") {
     // la rancune s'use, chaque refus rend l'acceptation suivante plus probable, et un caractère sage pardonne plus volontiers
     const kind = (t.traits.bonte || 50) / 400 + (t.traits.honnete || 50) / 600;
@@ -557,6 +601,7 @@ function botRespond(g, o) {
     yes = r < p; bd.peaceNo = yes ? 0 : (bd.peaceNo || 0) + 1;
   }
   else yes = r < 0.55 + bd.aff / 250 - bd.riv / 150 + PERSO.f(t, "accept", 0);
+  if (yes && a.amount && (a.kind === "duel" || (SK.byId[a.kind] && SK.byId[a.kind].stake))) { const liq = STK.liquidity(t); if (a.amount > liq * 0.6 && g.rng() < 0.75) yes = false; else if (a.amount > liq * 0.3 && g.rng() < 0.35) yes = false; }
   applyOffer(g, o, yes, yes && a.kind === "ask" && g.rng() < 0.4 ? "half" : yes ? "yes" : "no");
 }
 function botAction(g, p, peaceful) {
@@ -572,7 +617,8 @@ function botAction(g, p, peaceful) {
   let r = g.rng() * tot, o = offer[offer.length - 1];
   for (let i = 0; i < offer.length; i++) { r -= ws[i]; if (r <= 0) { o = offer[i]; break; } }
   const t = g.players[PERSO.f(p, "grudge", false) ? o.targets.reduce((b, s2) => (SK.bond(g, p.seat, s2).riv > SK.bond(g, p.seat, b).riv ? s2 : b), o.targets[0]) : pick(g.rng, o.targets)];
-  const v = validate(g, p, { kind: o.id, target: t.seat, amount: Math.max(100, Math.floor(p.cash * 0.1)), tier: "petit", game: (() => { const dl = duelsFor(p, t); return dl[Math.floor(g.rng() * dl.length)]; })(), rate: 8, years: 3 });
+  const sp0 = SK.byId[o.id];
+  const v = validate(g, p, { kind: o.id, target: t.seat, amount: sp0 && sp0.stake ? Math.max(100, STK.nice(STK.liquidity(p) * (0.03 + g.rng() * 0.14))) : Math.max(100, Math.floor(p.cash * 0.1)), tier: "petit", game: (() => { const dl = duelsFor(p, t); return dl[Math.floor(g.rng() * dl.length)]; })(), rate: 8, years: 3 });
   return v.ok ? v.action : null;
 }
 function botActChance(g, p) {
@@ -661,6 +707,7 @@ function breakUp(g, p, q, married) {
 
 // ---------- mort et héritage ----------
 function onDeath(g, p, net) {
+  require("./live").queueEstate(g, p, net);
   // prêts
   g.loans = g.loans.filter((l) => l.from !== p.seat && l.to !== p.seat);
   // société commune
@@ -821,7 +868,7 @@ function planGroup(g) {
   const age = g.age;
   // l'ancienne cagnotte commune est retirée, elle est remplacée par les événements du catalogue (travail d'équipe, affaires, etc.)
   const kinds = Object.keys(GROUPS).filter((k) => {
-    if (k === "public") return false;
+    if (k === "public" || k === "auction") return false;
     const d = GROUPS[k];
     if (age < d.ages[0]) return false;
     if (d.mature && !g.settings.mature) return false;
@@ -1163,4 +1210,4 @@ function resolveGroup(g) {
   g.news(null, res.public, "group");
 }
 
-module.exports = { recordLoss, startDuel, KINDS, DUELS, GROUPS, duelsFor, offerActions, describeAction, validate, resolveActions, respond, expireOffers, offerText, botRespond, botAction, botActChance, botFinance, loanTick, yearEnd, onDeath, planGroup, breakUp, groupOptions, groupChoose, groupTick, groupReady, applyOffer };
+module.exports = { SOC, freshWin, recordLoss, startDuel, KINDS, DUELS, GROUPS, duelsFor, offerActions, describeAction, validate, resolveActions, respond, expireOffers, offerText, botRespond, botAction, botActChance, botFinance, loanTick, yearEnd, onDeath, planGroup, breakUp, groupOptions, groupChoose, groupTick, groupReady, applyOffer };

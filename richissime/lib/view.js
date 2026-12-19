@@ -75,7 +75,7 @@ function meView(g, p) {
     seat: p.seat, name: p.name, gender: p.gender, avatar: p.avatar, alive: p.alive, age: p.age, gift: p.gift, city: p.city,
     stats: Object.keys(R.STATS).map((k) => ({ id: k, l: R.STATS[k].l, ic: R.STATS[k].ic, v: Math.round(p.stats[k]) })),
     traits: Object.keys(R.TRAITS).map((k) => ({ id: k, l: R.TRAITS[k].l, ic: R.TRAITS[k].ic, v: Math.round(p.traits[k]) })),
-    cash: Math.round(p.cash), dirty: Math.round(p.dirty || 0), org: p.org ? { name: p.org.name, rank: require("./justice").rankLabel(p) } : null, pris: p.prison && p.pris ? { gang: p.pris.gang, rep: Math.round(p.pris.rep), plan: Math.round(p.pris.plan), dossier: Math.round(p.pris.dossier), bribed: p.pris.bribed } : null, debt: Math.round(p.debt), net: nw, tier: C.wealthTier(nw).l, tierK: C.wealthTier(nw).k,
+    liquid: require("./stake").liquidity(p), cash: Math.round(p.cash), dirty: Math.round(p.dirty || 0), org: p.org ? { name: p.org.name, rank: require("./justice").rankLabel(p) } : null, pris: p.prison && p.pris ? { gang: p.pris.gang, rep: Math.round(p.pris.rep), plan: Math.round(p.pris.plan), dossier: Math.round(p.pris.dossier), bribed: p.pris.bribed } : null, debt: Math.round(p.debt), net: nw, tier: C.wealthTier(nw).l, tierK: C.wealthTier(nw).k,
     home: p.home, prison: p.prison ? { left: p.prison.left, total: p.prison.total } : null, record: p.record,
     retired: !!p.retired, pension: Math.round(p.pension || 0),
     job: p.job ? { title: p.job.title + (p.job.club ? " · " + p.job.club : ""), salary: p.job.salary, level: p.job.level, since: p.job.since, perf: Math.round(p.job.perf), track: T.l, ic: T.ic, illicit: !!T.illicit, next: T.levels[p.job.level + 1] ? T.levels[p.job.level + 1][0] : null, levels: T.levels.map((l) => l[0]) } : null,
@@ -83,7 +83,7 @@ function meView(g, p) {
     relations: p.npcs.filter((n) => !n.out && n.alive && ["partner", "spouse", "ex", "crush", "friend", "bestfriend"].includes(n.kind)).map((n) => ({ id: n.id, name: n.name, age: n.alive ? n.age : n.deadAge, gender: n.gender, kind: n.kind, label: relLabel(n), ic: KIND_ICON[n.kind] || "👤", close: Math.round(n.close), g: n.g || null, alive: n.alive, tag: n.tag })),
     partner: marital(g, p),
     others: g.players.filter((q) => q.seat !== p.seat).map((q) => { const r = feud.roleOf(g, p, q); return { seat: q.seat, name: q.name, avatar: q.avatar, alive: q.alive, age: q.alive ? q.age : (q.death ? q.death.age : q.age), role: r.word, ic: r.ic, tone: r.tone, stage: r.stage, level: r.level, aff: r.aff, riv: r.riv, notes: r.notes, log: r.log }; }),
-    assets: p.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, value: Math.round(a.value), cost: Math.round(a.cost || 0), ic: (R.ASSET_KINDS[a.kind] || {}).ic || "📦", pool: !!a.pool, sellable: !a.pool && !a.partnerCompany && !a.destin, income: a.income || 0, upkeep: a.upkeep || 0, shared: !!a.partnerCompany, venture: a.venture ? ventureSheet(a) : null })),
+    assets: p.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, value: Math.round(a.value), cost: Math.round(a.cost || 0), ic: (R.ASSET_KINDS[a.kind] || {}).ic || "📦", pool: !!a.pool, sellable: !a.pool && !a.partnerCompany && !a.destin, co: a.partnerCompany || null, onAuction: !!a.onAuction, income: a.income || 0, upkeep: a.upkeep || 0, shared: !!a.partnerCompany, venture: a.venture ? ventureSheet(a) : null })),
     heir: p.heir,
     history: p.wealthHistory.slice(),
     journal: p.journal.slice(-120).reverse(),
@@ -339,7 +339,8 @@ function getStateFor(g, seat, now) {
   st.scene = sceneView(g, p);
   if (g.phase === "agenda") {
     st.agenda = {
-      ready: !!p.ready, cap: p.cap || null, plan: p.plan ? { project: p.plan.project, social: p.plan.social || null, pro: p.plan.pro || null, proche: p.plan.proche || null } : null,
+      ready: !!p.ready, cap: p.cap || null, plan: p.plan ? { project: p.plan.project, social: p.plan.social || null, pro: p.plan.pro || null, proche: p.plan.proche || null, company: p.plan.company || null } : null,
+      societes: require("./societes").offer(g, p),
       proches: PROCHE.offer(g, p).map((o) => Object.assign(o, { label: relLabel({ kind: o.kind, gender: (p.npcs.find((x) => x.id === o.npc) || {}).gender }), ic: KIND_ICON[o.kind] || "🙂" })),
       pro: proInfo(g, p),
       projects: g.availableProjects(p).map((pr) => ({ id: pr.id, l: pr.l, ic: pr.ic, d: pr.d, cost: pr.cost || 0, step: !!pr.step })),
@@ -353,6 +354,7 @@ function getStateFor(g, seat, now) {
   }
   if (g.phase === "group") st.group = groupView(g, seat);
   if (g.phase === "mini") st.minis = g.minigames.viewFor(g, seat);
+  if (g.phase === "live") st.live = require("./live").viewFor(g, seat);
   if (g.phase === "recap" || g.phase === "event") {
     if (p.report && g.phase === "recap") st.report = p.report;
   }

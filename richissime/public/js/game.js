@@ -5,7 +5,7 @@
   const S = () => RD.S;
   const emit = (ev, d) => RD.emit(ev, d);
 
-  const PHASE_LABEL = { agenda: "Prépare ton année", respond: "Réponds aux propositions", group: "Scène collective", mini: "Parties de cartes", event: "Les événements de l'année", recap: "Bilan de l'année", over: "Fin de partie" };
+  const PHASE_LABEL = { agenda: "Prépare ton année", respond: "Réponds aux propositions", live: "En direct", group: "Scène collective", mini: "Jeux à deux", event: "Les événements de l'année", recap: "Bilan de l'année", over: "Fin de partie" };
   const TAG_LABEL = { ecole: "École", famille: "Famille", amour: "Amour", travail: "Travail", argent: "Argent", sante: "Santé", social: "Vie sociale", loufoque: "Aventure", voyage: "Voyage", sport: "Sport", mature: "Vie d'adulte", jalon: "Grand moment", saga: "Grande histoire", logement: "Logement", calme: "Année calme" };
   const RISK = ["", "⚠️", "⚠️⚠️", "☠️"];
 
@@ -153,6 +153,22 @@
   // ======================================================
   // AGENDA — projet de vie, argent, action sociale
   // ======================================================
+  // une mise, avec un bouton pour tout miser et un champ en pourcentage du patrimoine
+  function stakeField(st, key, label, opts) {
+    opts = opts || {};
+    const m = st.me; const liq = Math.max(0, m.liquid !== undefined ? m.liquid : Math.floor(m.cash));
+    const pk = key + ".pct";
+    const set = (v) => { setVal(key, String(Math.max(0, Math.min(liq, Math.floor(v))))); RD.render(); };
+    return h("div.stakebox",
+      h("label.field", label),
+      numInput(key, "", { min: 0, step: 100, placeholder: opts.optional ? "0 pour l'honneur" : "Montant" }),
+      h("div.stakebtns",
+        h("button.btn.small.light", { type: "button", title: "Tout ton argent disponible, placements faciles à vendre compris", on: { click: () => set(liq) } }, "100 % de mon liquide"),
+        h("span.stakepct", numInput(pk, "", { min: 0, max: 100, step: 1, placeholder: "X" }), h("span.small", " % de mon patrimoine"),
+          h("button.btn.small.light", { type: "button", on: { click: () => { const pct = Math.max(0, Math.min(100, Number(val(pk, 0)) || 0)); set((m.net > 0 ? m.net : 0) * pct / 100); } } }, "OK"))),
+      h("p.small.muted", "Disponible " + RD.money(liq) + ", placements faciles à vendre compris. La maison et l'entreprise ne sont jamais touchées."));
+  }
+
   function socialPanel(st) {
     const SO = st.agenda.social;
     const sp = S().ui.sPlayer;
@@ -173,11 +189,14 @@
       const curT = (sp !== null && sp !== undefined ? def.targets.find((t) => t.seat === sp) : null) || def.targets.find((t) => String(t.seat) === cur0) || def.targets[0];
       setVal("soc.target", String(curT.seat));
       const tsel = sel("soc.target", def.targets.map((t) => [String(t.seat), t.name + " (" + t.word + ")"]), String(curT.seat));
-      if (sp === null || sp === undefined) { body.appendChild(h("label.field", "Pour qui")); body.appendChild(tsel); }
+      if (def.all) body.appendChild(h("p.small", { style: { fontWeight: 700 } }, "Pour tous les autres joueurs"));
+      else if (sp === null || sp === undefined) { body.appendChild(h("label.field", "Pour qui")); body.appendChild(tsel); }
       else body.appendChild(h("p.small", { style: { fontWeight: 700 } }, "Pour " + curT.name));
       body.appendChild(h("p.small.muted", (def.mode === "offer" ? "L'autre joueur devra accepter. " : "Cela se passe sans son accord. ") + (def.cost ? (def.split ? "Coût de " + RD.money(def.cost) + " pour chacun." : "Coût de " + RD.money(def.cost) + " pour toi.") : "")));
       const f = [];
-      if (["gift", "loan", "ask", "company", "duel"].includes(kind)) f.push(h("div", h("label.field", kind === "duel" ? ((val("soc.game", "") || (curT.games && curT.games[0])) === "blackjack" ? "Mise (obligatoire au blackjack, un robot ne peut pas refuser)" : "Mise (0 pour l'honneur)") : "Montant"), numInput("soc.amount", "", { min: 0, step: 100 })));
+      if (["gift", "loan", "ask", "company"].includes(kind)) f.push(h("div", h("label.field", "Montant"), numInput("soc.amount", "", { min: 0, step: 100 })));
+      if (kind === "duel") body.appendChild(stakeField(st, "soc.amount", (val("soc.game", "") || (curT.games && curT.games[0])) === "blackjack" ? "Mise (obligatoire au blackjack)" : "Mise (0 pour l'honneur)"));
+      if (def.stake) body.appendChild(stakeField(st, "soc.amount", def.stakeOpt ? "Mise (vide pour jouer l'honneur)" : "Ta mise", { optional: !!def.stakeOpt }));
       if (kind === "loan") { f.push(h("div", h("label.field", "Taux d'intérêt en %"), numInput("soc.rate", "8", { min: 0, max: 25 }))); f.push(h("div", h("label.field", "Durée en années"), numInput("soc.years", "3", { min: 1, max: 10 }))); }
       if (kind === "steal") f.push(h("div", h("label.field", "Ampleur du vol"), sel("soc.tier", [["petit", "Petit (discret)"], ["moyen", "Moyen"], ["gros", "Gros (très risqué)"]], "petit")));
       if (kind === "duel") { const gm = (curT.games && curT.games.length ? curT.games : []).map((id) => { const d = SO.duels.find((x) => x.id === id); return [id, d.ic + " " + d.l]; }); f.push(h("div", h("label.field", "Épreuve adaptée à votre âge"), sel("soc.game", gm, gm.length ? gm[0][0] : ""))); }
@@ -309,6 +328,7 @@
       case "respond": return respondView(st);
       case "group": return groupView(st);
       case "mini": return RD.miniView(st);
+      case "live": return RD.liveView(st);
       case "event": {
         const others = st.players.filter((p) => p.alive && !p.ready && !p.you).map((p) => p.name);
         return waitCard("Tu as vécu ta part de l'année", others.length ? "On attend " + others.join(", ") + "." : "Le bilan arrive.");
@@ -318,7 +338,7 @@
     }
   }
 
-  RD.ui = { val, setVal, numInput, sel, openDetails, chip, statBar, waitCard, five, draft: draftState, pushDraft, socialBody: socialPanel, S };
+  RD.ui = { stakeField, val, setVal, numInput, sel, openDetails, chip, statBar, waitCard, five, draft: draftState, pushDraft, socialBody: socialPanel, S };
   RD.renderGame = function (root, fresh) {
     const st = S().game; const room = S().room; const ui = S().ui;
     clear(root);

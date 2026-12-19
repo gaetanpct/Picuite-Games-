@@ -2117,3 +2117,27 @@ Troisième partie, elle ne contient que ce fichier d'explications, avec le déta
 
 ### Ce qu'il faut déposer sur GitHub
 - Les fichiers du ZIP picuite-games-v78, en gardant leurs dossiers. Rien à supprimer. Un nouveau fichier apparaît, richissime/lib/content/82_proches.js.
+
+
+## Soixante-dix-neuvième mise à jour, Richissime Destiny, enchères en direct, procès, sociétés et jeux à deux
+
+### Ce qui change
+- Toutes les enchères sont en direct, avec des mises ouvertes. Chacun voit le prix monter, qui est en tête et les dernières mises. Le chrono repart à chaque mise. Une fourchette de valeur est toujours affichée, parfois très précise, parfois très large, jamais centrée sur la vraie valeur.
+- Trois sources d'enchères. L'héritage d'un joueur mort, un quart de sa fortune finale, et l'argent misé ne va à personne. Les lots surprise de la table, de temps en temps. Un bien ou une part de société que tu mets toi-même en vente avec le bouton « Aux enchères » de l'onglet Argent, avec 5 % de frais pour le vendeur.
+- Les robots ne connaissent jamais la vraie valeur. Ils misent d'après la fourchette, leurs moyens et leur caractère.
+- Les sociétés à deux ont un bouton « Actions » à côté du nom. Chaque année, cinq actions tournent, dont une sortie (vendre ou racheter ses parts, mettre les parts aux enchères, dissoudre) et quatre actions de gestion (capital, dividende, produit, recrutement, restructuration, contrat, second site). Une seule par année. L'associé est prévenu, ou doit accepter quand c'est une décision commune.
+- Le procès ne se déclenche que lorsqu'un joueur porte plainte. Un résumé des faits est montré, puis les autres joueurs votent parmi plusieurs sentences. Les robots votent selon leurs liens et l'honnêteté.
+- Le coup de bourse est une action « Lancer un plan d'investissement ». Les autres joueurs reçoivent le plan sans savoir qui le lance, avec des textes variés et crédibles. Il réussit parfois, le lanceur touche alors une commission. Il échoue parfois, le lanceur rembourse une partie de la mise. Le texte de l'ancienne scène « bon plan » est devenu neutre.
+- Toutes les mises d'argent entre joueurs se choisissent librement. Trois façons, un montant, le bouton « 100 % de mon liquide », ou un petit champ « X % de mon patrimoine ». Si la mise dépasse le liquide, des placements faciles à vendre sont vendus. La maison et les sociétés ne sont jamais touchées. Cela vaut aussi pour « Proposer une partie de blackjack ».
+- Nouvelles actions à deux, quitte ou double, poker à deux avec relances, dés du menteur, duel de portefeuille, débauchage d'un associé et quête secondaire à deux. Elles ne sortent pas à chaque fois, mais assez souvent. Dans les parties simulées, environ six années de joueur adulte sur dix proposent au moins un jeu à deux. Quitte ou double et le débauchage sont plus rares car ils demandent une situation précise.
+
+### Vérifié
+- Douze parties de bots complètes, six en année par année et six en deux ans par deux ans, sans erreur.
+- Des parties simulées avec toutes les nouveautés, cinq jeux à deux joués plus de vingt fois chacun, les quatre types d'enchères, une cinquantaine de procès avec tous les verdicts, les onze actions de société, zéro erreur. Le prix final des enchères est en moyenne proche de la vraie valeur, sans surpayer.
+- À l'écran sur ordinateur, une enchère jouée par un humain, un procès, les quatre jeux à deux, le panneau d'actions de société et le champ de mise. Le champ de mise aussi sur un écran de 390 pixels, sans défilement latéral.
+- Aucun deux-points dans les textes.
+- Non vérifié, un vrai téléphone pour les enchères et les jeux à deux, Render, et une longue partie entre plusieurs vrais joueurs avec plusieurs mises en même temps.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v79, en gardant leurs dossiers. Rien à supprimer.
+- Nouveaux fichiers, richissime/lib/stake.js, richissime/lib/minigames2.js, richissime/lib/societes.js, richissime/lib/live.js, richissime/lib/social_actions/40_mises_et_defis.js, richissime/lib/content/84_plans.js, richissime/public/js/live.js.

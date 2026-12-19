@@ -1,0 +1,319 @@
+// ============================================================
+// RICHISSIME DESTINY — Moments en direct pour toute la table
+// 1) Enchères en direct. Le prix monte à l'écran, chacun surenchérit quand il veut.
+//    La valeur vraie n'est jamais montrée, seulement une fourchette, parfois précise, parfois très large.
+//    Les robots ne connaissent pas la valeur vraie. Ils se font leur idée dans la fourchette et selon leurs moyens.
+// 2) Procès entre joueurs. Les autres joueurs font office de jury et votent la sentence.
+// ============================================================
+const C = require("./core");
+const STK = require("./stake");
+const SK = require("./socialkit");
+
+const pick = (rng, a) => a[Math.floor(rng() * a.length)];
+const FIRST_MS = 30000, BID_MS = 10000, HOLD_MS = 7000, VOTE_MS = 35000;
+
+const TABLE_LOTS = [
+  { name: "Un domaine viticole", ic: "🍇", kind: "immo", f: [0.8, 2.2] },
+  { name: "Une villa en bord de mer", ic: "🏖️", kind: "immo", f: [0.9, 2.4] },
+  { name: "Un immeuble de rapport", ic: "🏢", kind: "immo", f: [1.0, 2.6] },
+  { name: "Une petite île privée", ic: "🏝️", kind: "immo", f: [0.7, 3.0] },
+  { name: "Un tableau de maître retrouvé", ic: "🖼️", kind: "art", f: [0.3, 3.0] },
+  { name: "Une collection de montres anciennes", ic: "⌚", kind: "art", f: [0.2, 1.6] },
+  { name: "Une voiture de collection", ic: "🚗", kind: "art", f: [0.2, 1.4] },
+  { name: "Une entreprise en faillite à reprendre", ic: "🏭", kind: "entreprise", f: [0.2, 2.4] },
+  { name: "Une licence de taxi très convoitée", ic: "🚕", kind: "entreprise", f: [0.2, 1.1] },
+  { name: "Un coffre sans clé", ic: "🧰", kind: "loufoque", f: [0.05, 2.5] },
+  { name: "Un trésor de pirate présumé", ic: "🦜", kind: "loufoque", f: [0.05, 3.0] },
+];
+const KIND_IC = { immo: "🏠", art: "🖼️", entreprise: "🏭", loufoque: "🦄" };
+
+const nice = (v) => STK.nice(Math.max(10, v));
+// fourchette publique autour de la valeur vraie, parfois très serrée, parfois très large, jamais centrée exactement
+function fourchette(rng, value) {
+  const r = rng(); let w, label;
+  if (r < 0.3) { w = 0.05 + rng() * 0.05; label = "Estimation précise"; }
+  else if (r < 0.7) { w = 0.2 + rng() * 0.15; label = "Estimation moyenne"; }
+  else { w = 0.45 + rng() * 0.25; label = "Estimation très large"; }
+  const u = rng();
+  return { lo: nice(value * (1 - w * (0.3 + 0.7 * u))), hi: nice(value * (1 + w * (0.3 + 0.7 * (1 - u)))), label };
+}
+
+const queue = (g) => (g.liveQueue = g.liveQueue || []);
+const lives = (g) => (g.lives = g.lives || []);
+const nextId = (g) => (g.liveSeq = (g.liveSeq || 0) + 1);
+
+// ---------- ce qui peut être mis aux enchères ----------
+function queueEstate(g, p, net) {
+  const share = Math.floor(Math.max(0, net) * 0.25);
+  if (share < 2000) return;
+  queue(g).push({ type: "estate", name: "25 % de l'héritage de " + p.name, ic: "🪦", desc: "Un quart du patrimoine final de " + p.name + ". La somme que tu mises est perdue pour tout le monde, seul l'héritage compte.", value: share, deceased: p.seat });
+}
+function queueAsset(g, p, asset) {
+  queue(g).push({ type: "asset", name: asset.name, ic: KIND_IC[asset.kind] || "🏷️", desc: p.name + " met ce bien en vente. Le prix final lui revient, moins 5 % de frais.", value: asset.value, seller: p.seat, assetId: asset.id });
+  asset.onAuction = true;
+}
+function queueShare(g, co, p) {
+  const SOC = require("./societes");
+  queue(g).push({ type: "share", name: "50 % de " + co.name, ic: "🏢", desc: "La moitié de la société " + co.name + ". Le gagnant devient l'associé de " + (co.a === p.seat ? g.players[co.b].name : g.players[co.a].name) + ".", value: SOC.share(co), seller: p.seat, co: co.id });
+}
+function rollTable(g) {
+  const elig = g.alivePlayers().filter((p) => p.age >= 16 && !p.prison);
+  if (elig.length < 2) return;
+  if (g.lastTableLot !== undefined && g.round - g.lastTableLot < 4) return;
+  if (g.rng() > 0.14) return;
+  g.lastTableLot = g.round;
+  const nets = elig.map((p) => Math.max(1000, C.netWorth(p))).sort((a, b) => a - b);
+  const ref = Math.max(8000, nets[Math.floor(nets.length / 2)] * 0.5);
+  const lot = pick(g.rng, TABLE_LOTS);
+  const f = lot.f[0] * Math.pow(lot.f[1] / lot.f[0], g.rng());
+  queue(g).push({ type: "table", name: lot.name, ic: lot.ic, desc: "Une vente aux enchères publique, ouverte à toute la table.", value: nice(ref * f), kind: lot.kind });
+}
+
+// ---------- ouverture ----------
+function bidders(g, lot) {
+  return g.alivePlayers().filter((p) => p.seat !== lot.seller && !p.prison);
+}
+function build(g, q) {
+  // une enchère n'a de sens que s'il y a au moins un acheteur possible
+  const value = Math.max(100, q.value);
+  const fr = fourchette(g.rng, value);
+  const start = nice(fr.lo * 0.25);
+  const a = { id: nextId(g), kind: "auction", state: "live", type: q.type, name: q.name, ic: q.ic, desc: q.desc, value, lo: fr.lo, hi: fr.hi, label: fr.label, start, price: 0, leader: null, history: [],
+    seller: q.seller === undefined ? null : q.seller, deceased: q.deceased === undefined ? null : q.deceased, assetId: q.assetId, co: q.co, akind: q.kind, bots: {}, result: null };
+  const bs = bidders(g, a);
+  if (!bs.length || !bs.some((p) => STK.liquidity(p) >= start)) return null;
+  // les robots ne connaissent que la fourchette
+  bs.forEach((p) => {
+    if (!g.controlled(p)) return;
+    const est = fr.lo + (fr.hi - fr.lo) * (0.1 + 0.8 * g.rng());
+    const greed = 0.75 + g.rng() * 0.4 + (p.traits.ambition - 50) / 350 + (p.traits.courage - 50) / 500;
+    const budget = STK.liquidity(p) * (0.3 + g.rng() * 0.35);
+    const max = Math.min(est * greed, budget);
+    if (max >= start * 1.1) a.bots[p.seat] = Math.floor(max);
+  });
+  const now = g.now(), ts = g.timeScale;
+  a.endAt = now + FIRST_MS * ts;
+  a.botAt = Object.keys(a.bots).length ? now + (2500 + Math.floor(g.rng() * 3500)) * ts : Infinity;
+  a.at = now;
+  return a;
+}
+function pending(g) { return queue(g).length > 0 || lives(g).some((x) => x.state !== "done") || (!!g.liveHold && g.now() < g.liveHold); }
+function open(g) {
+  g.phase = "live"; g.deadline = 0;
+  const q = queue(g).splice(0, queue(g).length);
+  q.forEach((it) => {
+    if (it.type === "trial") { const t = buildTrial(g, it); if (t) lives(g).push(t); return; }
+    const a = build(g, it);
+    if (a) lives(g).push(a); else if (it.type === "estate") g.news(null, "🪦 Personne n'a pu enchérir sur l'héritage, le quart de la fortune se perd.", "money");
+  });
+}
+
+// ---------- enchères ----------
+const minStep = (a) => Math.max(10, nice(a.price * 0.03));
+const minNext = (a) => (a.price > 0 ? a.price + minStep(a) : a.start);
+function placeBid(g, a, seat, amount, at) {
+  a.price = amount; a.leader = seat;
+  a.history.push({ seat, amount });
+  const now = at === undefined ? g.now() : at;
+  a.endAt = Math.max(a.endAt, now + BID_MS * g.timeScale);
+  a.botAt = Math.min(a.botAt === Infinity ? Infinity : a.botAt, now + (1400 + Math.floor(g.rng() * 2400)) * g.timeScale);
+  if (Object.keys(a.bots).length && a.botAt === Infinity) a.botAt = now + (1400 + Math.floor(g.rng() * 2400)) * g.timeScale;
+}
+function act(g, seat, id, action, arg) {
+  if (g.phase !== "live") return { ok: false, error: "Pas d'enchère en cours." };
+  const it = lives(g).find((x) => x.id === Number(id));
+  if (!it) return { ok: false, error: "Cette vente n'existe pas." };
+  if (it.kind === "trial") return voteTrial(g, it, seat, arg);
+  const a = it; const p = g.players[seat];
+  if (a.state !== "live") return { ok: false, error: "La vente est terminée." };
+  if (action !== "bid") return { ok: false, error: "Action inconnue." };
+  if (!p || !p.alive || p.prison || a.seller === seat) return { ok: false, error: "Tu ne peux pas enchérir ici." };
+  if (a.leader === seat) return { ok: false, error: "Tu es déjà en tête." };
+  const amount = Math.floor(Number(arg));
+  if (!(amount >= minNext(a))) return { ok: false, error: "Il faut miser au moins " + C.fmt(minNext(a)) + "." };
+  if (amount > STK.liquidity(p)) return { ok: false, error: "Tu n'as que " + C.fmt(STK.liquidity(p)) + " de disponible, placements compris." };
+  placeBid(g, a, seat, amount);
+  return { ok: true };
+}
+function botBid(g, a, at) {
+  const cand = Object.keys(a.bots).map(Number).filter((s) => s !== a.leader && g.players[s].alive && a.bots[s] >= minNext(a));
+  if (!cand.length) { a.botAt = Infinity; return false; }
+  const s = pick(g.rng, cand);
+  const step = Math.max(minStep(a), nice(Math.max(a.price, a.start) * (0.03 + g.rng() * 0.1)));
+  const amt = Math.min(a.bots[s], a.price > 0 ? a.price + step : a.start + Math.round(step * g.rng()));
+  placeBid(g, a, s, Math.max(amt, minNext(a)), at);
+  return true;
+}
+function finishAuction(g, a) {
+  a.state = "done";
+  const winner = a.leader === null ? null : g.players[a.leader];
+  const seller = a.seller === null ? null : g.players[a.seller];
+  const res = { winner: winner ? winner.seat : null, price: 0, value: a.value, text: "" };
+  g.liveHold = g.now() + HOLD_MS * g.timeScale;
+  if (!winner) {
+    res.text = "Personne n'a enchéri. La vente est annulée.";
+    if (a.type === "asset" && seller) { const as = seller.assets.find((x) => x.id === a.assetId); if (as) as.onAuction = false; }
+    a.result = res; return;
+  }
+  const paid = STK.take(winner, a.price);
+  res.price = paid;
+  const verdict = a.value > paid * 1.4 ? "une affaire en or" : a.value < paid * 0.6 ? "une très mauvaise affaire" : "un prix correct";
+  if (a.type === "estate") {
+    winner.cash += a.value;
+    winner.yearLog.push("🔨 Tu remportes " + a.name.toLowerCase() + " pour " + C.fmt(paid) + ". Sa vraie valeur était " + C.fmt(a.value) + ", " + verdict + ".");
+  } else if (a.type === "share") {
+    const SOC = require("./societes");
+    const co = (g.companies || []).find((c) => c.id === a.co);
+    if (!co || co.dead || !seller || (co.a !== seller.seat && co.b !== seller.seat)) { winner.cash += paid; res.text = "La société n'existe plus, la vente est annulée et tu es remboursé."; res.price = 0; a.result = res; return; }
+    const other = g.players[co.a === seller.seat ? co.b : co.a];
+    seller.cash += Math.round(paid * 0.95);
+    if (winner.seat === other.seat) SOC.soloOwner(g, co, other);
+    else {
+      seller.assets = seller.assets.filter((s) => s.partnerCompany !== co.id);
+      if (co.a === seller.seat) co.a = winner.seat; else co.b = winner.seat;
+      winner.assets.push({ id: "a" + (++winner.assetSeq), kind: "entreprise", name: co.name + " (société commune)", value: SOC.share(co), cost: paid, upkeep: 0, income: 0, partnerCompany: co.id });
+    }
+    seller.yearLog.push("🔨 Tes parts de " + co.name + " partent à " + C.fmt(paid) + ", tu touches " + C.fmt(Math.round(paid * 0.95)) + ".");
+    winner.yearLog.push("🔨 Tu remportes 50 % de " + co.name + " pour " + C.fmt(paid) + ". Valeur réelle environ " + C.fmt(a.value) + ", " + verdict + ".");
+    if (other.alive && other.seat !== winner.seat) other.yearLog.push("🔨 " + winner.name + " devient ton nouvel associé dans " + co.name + ".");
+  } else if (a.type === "asset") {
+    const as = seller.assets.find((x) => x.id === a.assetId);
+    if (!as) { winner.cash += paid; res.text = "Le bien a disparu, tu es remboursé."; res.price = 0; a.result = res; return; }
+    seller.assets = seller.assets.filter((x) => x !== as);
+    seller.cash += Math.round(paid * 0.95);
+    as.id = "a" + (++winner.assetSeq); as.cost = paid; as.onAuction = false; winner.assets.push(as);
+    seller.yearLog.push("🔨 " + as.name + " part à " + C.fmt(paid) + ", tu touches " + C.fmt(Math.round(paid * 0.95)) + ".");
+    winner.yearLog.push("🔨 Tu remportes " + as.name + " pour " + C.fmt(paid) + ". Sa vraie valeur était " + C.fmt(a.value) + ", " + verdict + ".");
+  } else {
+    winner.assets.push({ id: "a" + (++winner.assetSeq), kind: a.akind || "loufoque", name: a.name, value: a.value, cost: paid, upkeep: 0, income: 0 });
+    winner.yearLog.push("🔨 Tu remportes " + a.name.toLowerCase() + " pour " + C.fmt(paid) + ". Sa vraie valeur était " + C.fmt(a.value) + ", " + verdict + ".");
+  }
+  winner.stats.bonheur = C.clamp(winner.stats.bonheur + (a.value > paid ? 5 : -3), 0, 100);
+  const rivals = a.history.map((h) => h.seat).filter((s, i, arr) => s !== winner.seat && arr.indexOf(s) === i);
+  rivals.forEach((s) => { const q = g.players[s]; if (q && q.alive) { q.yearLog.push("🔨 Tu as enchéri sur " + a.name.toLowerCase() + ", mais " + winner.name + " l'emporte à " + C.fmt(paid) + "."); SK.touch(g, winner.seat, s, { riv: 3, aff: -1 }); } });
+  res.text = winner.name + " remporte la vente pour " + C.fmt(paid) + ". La vraie valeur était " + C.fmt(a.value) + ", " + verdict + ".";
+  g.news(winner, "🔨 " + winner.name + " remporte " + a.name.toLowerCase() + " aux enchères" + (g.settings.wealthView === "exact" ? " pour " + C.fmt(paid) : "") + ".", "money");
+  a.result = res;
+}
+
+// ---------- procès ----------
+const KIND_FACT = { steal: "a volé de l'argent à", rumor: "a répandu des rumeurs sur", arnaque: "a arnaqué", chantage: "a fait chanter", sabotage: "a saboté le travail de", denounce: "a dénoncé", saccager_biens: "a saccagé les biens de", ruiner_affaires: "a cherché à ruiner les affaires de", faire_licencier: "a fait licencier", fouiller_passe: "a fouillé dans le passé de", tendre_piege: "a tendu un piège à" };
+function canTrial(g, A, B) { return g.alivePlayers().some((p) => p !== A && p !== B && !p.prison); }
+function queueTrial(g, A, B, gr) {
+  queue(g).push({ type: "trial", plaintiff: A.seat, accused: B.seat, gkind: gr ? gr.kind : null, loot: gr ? gr.loot || 0 : 0 });
+}
+function buildTrial(g, q) {
+  const A = g.players[q.plaintiff], B = g.players[q.accused];
+  if (!A.alive || !B.alive) return null;
+  const jurors = g.alivePlayers().filter((p) => p !== A && p !== B && !p.prison).map((p) => p.seat);
+  if (!jurors.length) { settleTrial(g, { plaintiff: q.plaintiff, accused: q.accused, gkind: q.gkind, loot: q.loot }, "acquit", 0, true); return null; }
+  const facts = [A.name + " accuse " + B.name + " de lui avoir fait du tort. " + B.name + " " + (KIND_FACT[q.gkind] || "a causé du tort à") + " " + A.name + " l'an dernier."];
+  if (q.loot > 0) facts.push("La somme en jeu est de " + C.fmt(q.loot) + ".");
+  const bd = SK.bond(g, A.seat, B.seat);
+  facts.push(bd.riv >= 25 ? "Leur rivalité est connue de tous." : bd.aff >= 20 ? "Ils étaient plutôt proches avant cette affaire." : "Ils se connaissent peu.");
+  const opts = [
+    { id: "acquit", l: "Acquitter", d: "Les faits ne tiennent pas. " + A.name + " perd la face." },
+    { id: "mediation", l: "Imposer une médiation", d: "Pas d'argent, mais ils doivent faire la paix." },
+    { id: "amende", l: "Amende et excuses publiques", d: B.name + " paie une amende à " + A.name + " et perd en réputation." },
+    { id: "dommages", l: "Lourds dommages et intérêts", d: B.name + " rembourse " + A.name + " et paie davantage." },
+  ];
+  if (g.settings.mature && ["steal", "arnaque", "chantage", "sabotage", "saccager_biens"].includes(q.gkind)) opts.push({ id: "prison", l: "Peine de prison", d: B.name + " part en prison pour un à trois ans." });
+  const now = g.now();
+  const t = { id: nextId(g), kind: "trial", state: "vote", plaintiff: A.seat, accused: B.seat, gkind: q.gkind, loot: q.loot || 0, facts, opts, jurors, votes: {}, result: null, deadline: now + VOTE_MS * g.timeScale, botAt: now + (2000 + Math.floor(g.rng() * 3000)) * g.timeScale };
+  return t;
+}
+function voteTrial(g, t, seat, arg) {
+  if (t.state !== "vote") return { ok: false, error: "Le vote est terminé." };
+  if (!t.jurors.includes(seat)) return { ok: false, error: "Tu n'es pas juré dans cette affaire." };
+  if (!t.opts.some((o) => o.id === arg)) return { ok: false, error: "Choix inconnu." };
+  t.votes[seat] = arg; t.botAt = Math.min(t.botAt, g.now() + 600 * g.timeScale);
+  return { ok: true };
+}
+function botVote(g, t, seat) {
+  const p = g.players[seat]; const A = g.players[t.plaintiff], B = g.players[t.accused];
+  const bA = SK.bond(g, seat, A.seat), bB = SK.bond(g, seat, B.seat);
+  const lean = (bA.aff - bB.aff) / 100 + (bB.riv - bA.riv) / 120 + ((p.traits.honnete || 50) - 50) / 400 + (g.rng() - 0.5) * 0.7;
+  const has = (id) => t.opts.some((o) => o.id === id);
+  if (lean > 0.55 && has("prison") && g.rng() < 0.45) return "prison";
+  if (lean > 0.35) return "dommages";
+  if (lean > 0.1) return "amende";
+  if (lean > -0.15) return "mediation";
+  return "acquit";
+}
+const SOFT = ["acquit", "mediation", "amende", "dommages", "prison"];
+function closeTrial(g, t) {
+  const tally = {}; t.opts.forEach((o) => { tally[o.id] = 0; });
+  Object.keys(t.votes).forEach((s) => { tally[t.votes[s]]++; });
+  const max = Math.max.apply(null, Object.values(tally));
+  const top = SOFT.filter((id) => tally[id] === max);
+  const verdict = max === 0 ? "mediation" : top[0];
+  t.state = "done"; g.liveHold = g.now() + HOLD_MS * g.timeScale;
+  settleTrial(g, t, verdict, max);
+  t.tally = tally;
+}
+function settleTrial(g, t, verdict, votes, noJury) {
+  const A = g.players[t.plaintiff], B = g.players[t.accused];
+  const FX = require("./fx");
+  const nm = { acquit: "acquitté", mediation: "renvoyés à une médiation", amende: "condamné à une amende", dommages: "condamné à de lourds dommages et intérêts", prison: "condamné à de la prison" }[verdict];
+  let line = "";
+  const give = (amt) => (amt > 0 ? STK.settle(B, A, amt) : 0);
+  switch (verdict) {
+    case "acquit": A.stats.bonheur = C.clamp(A.stats.bonheur - 5, 0, 100); A.stats.repute = C.clamp(A.stats.repute - 2, 0, 100); B.stats.repute = C.clamp(B.stats.repute + 4, 0, 100); SK.touch(g, A.seat, B.seat, { riv: 6 }); line = B.name + " est acquitté(e). " + A.name + " en sort humilié(e)."; break;
+    case "mediation": SK.touch(g, A.seat, B.seat, { aff: 8, riv: -18 }); [A, B].forEach((x) => { x.stats.bonheur = C.clamp(x.stats.bonheur + 2, 0, 100); }); line = "Le jury impose une médiation. Les deux joueurs se serrent la main, du bout des doigts."; break;
+    case "amende": { const m = give(Math.min(20000, Math.round(STK.liquidity(B) * 0.05))); B.stats.repute = C.clamp(B.stats.repute - 6, 0, 100); A.stats.bonheur = C.clamp(A.stats.bonheur + 4, 0, 100); SK.touch(g, A.seat, B.seat, { riv: 6 }); line = B.name + " paie " + C.fmt(m) + " à " + A.name + " et présente ses excuses."; break; }
+    case "dommages": { const m = give(Math.round((t.loot || 0) + Math.min(80000, STK.liquidity(B) * 0.12))); B.stats.repute = C.clamp(B.stats.repute - 10, 0, 100); A.stats.repute = C.clamp(A.stats.repute + 2, 0, 100); A.stats.bonheur = C.clamp(A.stats.bonheur + 6, 0, 100); SK.touch(g, A.seat, B.seat, { riv: 10 }); line = B.name + " doit " + C.fmt(m) + " à " + A.name + "."; break; }
+    case "prison": FX.applyFx(g, B, { prison: C.rint(g.rng, 1, 3) }, null); B.stats.repute = C.clamp(B.stats.repute - 12, 0, 100); A.stats.bonheur = C.clamp(A.stats.bonheur + 6, 0, 100); SK.touch(g, A.seat, B.seat, { riv: 14 }); line = B.name + " part en prison."; break;
+  }
+  const how = noJury ? "Faute de jurés, le juge tranche. " : "Le jury vote (" + votes + " voix). ";
+  A.yearLog.push("⚖️ Procès contre " + B.name + ". " + how + line);
+  B.yearLog.push("⚖️ Procès de " + A.name + ". " + how + line);
+  g.alivePlayers().forEach((p) => { if (p !== A && p !== B) p.yearLog.push("⚖️ Tu as jugé " + B.name + " dans l'affaire de " + A.name + ". Verdict " + nm + "."); });
+  g.news(A, "⚖️ Procès entre " + A.name + " et " + B.name + ". " + B.name + " est " + nm + ".", "justice");
+  t.result = { verdict, text: line, label: nm };
+}
+
+// ---------- boucle ----------
+function tick(g, t) {
+  let changed = false;
+  for (const it of lives(g)) {
+    if (it.state === "done") continue;
+    if (it.kind === "trial") {
+      const A = g.players[it.plaintiff], B = g.players[it.accused];
+      if (!A.alive || !B.alive) { it.state = "done"; it.result = { verdict: "acquit", text: "L'affaire est abandonnée.", label: "abandonnée" }; changed = true; break; }
+      if (t >= it.botAt) {
+        it.jurors.forEach((s) => { const p = g.players[s]; if (it.votes[s] === undefined && g.controlled(p) && p.alive) { it.votes[s] = botVote(g, it, s); changed = true; } });
+        it.botAt = t + 1500 * g.timeScale;
+      }
+      it.jurors = it.jurors.filter((s) => g.players[s].alive);
+      const all = it.jurors.every((s) => it.votes[s] !== undefined);
+      if (all || t >= it.deadline) { closeTrial(g, it); changed = true; }
+      break;
+    }
+    // enchère, les robots enchérissent à leur rythme, même si l'horloge a sauté de plusieurs secondes
+    let guard = 0;
+    while (it.state === "live" && it.botAt <= t && it.botAt < it.endAt && guard++ < 300) { const at = it.botAt; if (botBid(g, it, at)) changed = true; else break; }
+    if (it.state === "live" && t >= it.endAt) { finishAuction(g, it); changed = true; }
+    break;
+  }
+  return changed;
+}
+
+// ---------- vue ----------
+function viewFor(g, seat) {
+  const cur = lives(g).find((x) => x.state !== "done") || lives(g).slice().reverse().find((x) => x.state === "done");
+  const done = lives(g).filter((x) => x.state === "done" && x !== cur).map((x) => (x.kind === "trial" ? { name: "Procès", ic: "⚖️", text: x.result ? x.result.text : "" } : { name: x.name, ic: x.ic, text: x.result ? x.result.text : "" }));
+  if (!cur) return { cur: null, done };
+  const p = g.players[seat];
+  if (cur.kind === "trial") {
+    const A = g.players[cur.plaintiff], B = g.players[cur.accused];
+    return { done, cur: { kind: "trial", id: cur.id, state: cur.state, ic: "⚖️", facts: cur.facts, opts: cur.opts, plaintiff: { seat: A.seat, name: A.name }, accused: { seat: B.seat, name: B.name }, role: seat === A.seat ? "plaignant" : seat === B.seat ? "accusé" : cur.jurors.includes(seat) ? "juré" : "spectateur",
+      myVote: cur.votes[seat] || null, voted: Object.keys(cur.votes).length, jurors: cur.jurors.map((s) => g.players[s].name), deadline: cur.deadline, result: cur.result, tally: cur.tally || null } };
+  }
+  const nm = (s) => (s === null || s === undefined ? null : { seat: s, name: g.players[s].name });
+  const liq = p && p.alive ? STK.liquidity(p) : 0;
+  return { done, cur: { kind: "auction", id: cur.id, state: cur.state, ic: cur.ic, name: cur.name, desc: cur.desc, lo: cur.lo, hi: cur.hi, label: cur.label, start: cur.start, price: cur.price, leader: nm(cur.leader), seller: nm(cur.seller),
+    history: cur.history.slice(-6).map((h) => ({ name: g.players[h.seat].name, amount: h.amount, you: h.seat === seat })).reverse(), endAt: cur.endAt, minNext: minNext(cur), minStep: minStep(cur), liquidity: liq,
+    canBid: cur.state === "live" && !!p && p.alive && !p.prison && cur.seller !== seat && cur.leader !== seat, iLead: cur.leader === seat, result: cur.result,
+    bidders: bidders(g, cur).map((q) => ({ name: q.name, you: q.seat === seat })) } };
+}
+module.exports = { queueEstate, queueAsset, queueShare, queueTrial, canTrial, rollTable, pending, open, act, tick, viewFor, fourchette, lives, minNext };

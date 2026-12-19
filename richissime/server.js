@@ -152,6 +152,7 @@ function forceStep(room) {
   if (["agenda", "respond", "recap"].includes(eng.phase)) eng.deadline = now - 1;
   else if (eng.phase === "review" && eng.review) eng.review.deadline = now - 1;
   else if (eng.phase === "group" && eng.group) eng.group.deadline = now - 1;
+  else if (eng.phase === "live") { (eng.lives || []).forEach((x) => { if (x.state !== "done") { if (x.kind === "trial") x.deadline = now - 1; else x.endAt = Math.min(x.endAt, now - 1); } }); eng.liveHold = 0; }
   else if (eng.phase === "mini") { (eng.minis || []).forEach((m) => { if (m.state === "play") m.deadline = now - 1; }); eng.miniHold = 0; }
   else if (eng.phase === "event") eng.players.forEach((p) => { if (p.alive && p.scene) p.scene.deadline = now - 1; });
 }
@@ -592,6 +593,12 @@ io.on("connection", (socket) => {
   socket.on("game:mini", safe(({ id, action, arg }) => {
     if (!inGame()) return;
     const r = ctx.room.engine.minigames.act(ctx.room.engine, seatOf(), Number(id), String(action || ""), arg);
+    if (!r.ok && r.error) toast(r.error);
+    after();
+  }));
+  socket.on("game:live", safe(({ id, action, arg }) => {
+    if (!inGame()) return;
+    const r = require("./lib/live").act(ctx.room.engine, seatOf(), Number(id), String(action || ""), arg);
     if (!r.ok && r.error) toast(r.error);
     after();
   }));

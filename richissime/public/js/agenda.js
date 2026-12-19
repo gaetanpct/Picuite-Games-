@@ -132,6 +132,27 @@
   const nice = (n) => { const t = String(n || "").replace(/^(un|une|le|la|l'|des) ?/i, ""); return t.charAt(0).toUpperCase() + t.slice(1); };
   const pct = (v) => (v * 100).toFixed(1).replace(".", ",") + " %";
   const RISK_NAME = ["Aucun risque", "Très prudent", "Prudent", "Équilibré", "Risqué", "Tout ou rien"];
+  // actions possibles pour une société à deux
+  function coPanel(co) {
+    const cur = val("co.id", "") === co.co ? val("co.act", "") : "";
+    const act = co.acts.find((x) => x.id === cur);
+    const choose = (x) => { setVal("co.id", co.co); setVal("co.act", x.id); setVal("co.amount", x.amount ? String(x.amount.hint) : ""); RD.render(); };
+    const clear = () => { setVal("co.id", ""); setVal("co.act", ""); setVal("co.amount", ""); RD.render(); };
+    const box = h("div.copanel",
+      h("p.small.muted", co.name + " avec " + co.partner.name + ". Valeur " + RD.money(co.value) + ", ta moitié environ " + RD.money(co.share) + ". Une seule action par année, elle est exécutée avec ton année."),
+      h("div.tiles", co.acts.map((x) => h("button.tile" + (cur === x.id ? ".sel" : ""), { type: "button", title: x.d, on: { click: () => (cur === x.id ? clear() : choose(x)) } }, h("span.ti", x.ic), h("span.tt", x.l)))));
+    if (act) {
+      box.appendChild(h("p.small", act.d + (act.consent ? " Ton associé devra accepter." : " Ton associé sera prévenu.")));
+      if (act.amount) {
+        box.appendChild(h("label.field", act.amount.label || "Montant"));
+        box.appendChild(numInput("co.amount", String(act.amount.hint), { min: act.amount.min, max: act.amount.max, step: 100 }));
+        box.appendChild(h("p.small.muted", "Entre " + RD.money(act.amount.min) + " et " + RD.money(act.amount.max) + "."));
+      }
+      box.appendChild(h("button.btn.small.light", { type: "button", on: { click: clear } }, "Annuler cette action"));
+    }
+    return box;
+  }
+
   function moneyTab(st) {
     const m = st.me, F = st.agenda.finance;
     const body = h("div");
@@ -161,8 +182,17 @@
       const wd = numInput("wd." + a.id, "", { min: 0, placeholder: "tout", style: { maxWidth: "110px" } });
       body.appendChild(h("div.own", h("span.oi", a.ic), h("div.on", h("b", a.name), h("span.os", RD.money(a.value))), wd, h("button.btn.small.light", { type: "button", on: { click: () => { RD.play("coin"); emit("game:finance", { op: "withdraw", id: a.id, amount: Number(val("wd." + a.id, 0)) || 0 }); setVal("wd." + a.id, ""); } } }, "Retirer")));
     });
-    goods.forEach((a) => body.appendChild(h("div.own", h("span.oi", a.ic), h("div.on", h("b", a.name), h("span.os", RD.money(a.value) + (a.income ? " · rapporte " + RD.money(a.income) + " par an" : ""))),
-      a.sellable ? h("button.btn.small.light", { type: "button", on: { click: () => { if (confirm("Vendre " + a.name + " pour " + RD.money(a.value * 0.9) + " (10 % de frais) ?")) { RD.play("coin"); emit("game:finance", { op: "sell", id: a.id }); } } } }, "Vendre") : null)));
+    const SOCS = (st.agenda && st.agenda.societes) || [];
+    const hasCo = (a) => a.co && SOCS.find((c) => c.co === a.co);
+    goods.forEach((a) => {
+      const co = hasCo(a), chosen = val("co.id", "") === a.co ? val("co.act", "") : "";
+      body.appendChild(h("div.own", h("span.oi", a.ic), h("div.on", h("b", a.name), h("span.os", RD.money(a.value) + (a.income ? " · rapporte " + RD.money(a.income) + " par an" : ""))),
+        co ? h("button.btn.small" + (S().ui.coOpen === a.co ? "" : ".light"), { type: "button", title: "Actions possibles pour cette société cette année", on: { click: () => { RD.play("click"); S().ui.coOpen = S().ui.coOpen === a.co ? null : a.co; RD.render(); } } }, "⚙ Actions" + (chosen ? " ✓" : "")) : null,
+        a.sellable && !a.co && !a.onAuction ? h("button.btn.small.light", { type: "button", title: "Mettre en vente aux enchères devant tout le monde", on: { click: () => { if (confirm("Mettre " + a.name + " aux enchères ? Tous les joueurs pourront miser en direct. 5 % de frais sur le prix final.")) { RD.play("coin"); emit("game:finance", { op: "auction", id: a.id }); } } } }, "Aux enchères") : null,
+        a.onAuction ? h("span.pill", "Aux enchères") : null,
+        a.sellable ? h("button.btn.small.light", { type: "button", on: { click: () => { if (confirm("Vendre " + a.name + " pour " + RD.money(a.value * 0.9) + " (10 % de frais) ?")) { RD.play("coin"); emit("game:finance", { op: "sell", id: a.id }); } } } }, "Vendre") : null));
+      if (co && S().ui.coOpen === a.co) body.appendChild(coPanel(co));
+    });
     vents.forEach((a) => {
       const V = a.venture, last = V.last === null || V.last === undefined ? "pas encore de bilan" : (V.last >= 0 ? "bénéfice " : "perte ") + RD.money(Math.abs(V.last));
       const lines = [V.catL + (V.city ? " à " + V.city : "") + ", acheté à " + V.since + " ans.", "Valeur actuelle " + RD.money(a.value) + " pour " + RD.money(a.cost) + " investis.", "Dernière année, " + last + "."];
@@ -204,7 +234,7 @@
   // ---------- assemblage ----------
   RD.agendaView = function (st) {
     const A = st.agenda, m = st.me, ui = S().ui;
-    if (ui.round !== st.round) { ui.round = st.round; setVal("project", ""); setVal("pro", ""); ui.atab = "vie"; setVal("soc.kind", ""); setVal("soc.amount", ""); setVal("proche.npc", ""); setVal("proche.act", ""); ui.procheOpen = null; ui.sPlayer = null; ui.drawer = null; }
+    if (ui.round !== st.round) { ui.round = st.round; setVal("project", ""); setVal("pro", ""); ui.atab = "vie"; setVal("soc.kind", ""); setVal("soc.amount", ""); setVal("proche.npc", ""); setVal("proche.act", ""); setVal("co.id", ""); setVal("co.act", ""); setVal("co.amount", ""); S().ui.coOpen = null; ui.procheOpen = null; ui.sPlayer = null; ui.drawer = null; }
     if (A.ready) {
       const pending = st.players.filter((p) => p.alive && !p.ready).map((p) => p.name);
       return waitCard("Ton année est prête", pending.length ? "On attend " + pending.join(", ") + "." : "Tout le monde est prêt.");
@@ -217,6 +247,8 @@
       if (kind && defA) plan.social = { kind, target: Number(val("soc.target", defA.targets[0].seat)), amount: Number(val("soc.amount", 0)), rate: Number(val("soc.rate", 8)), years: Number(val("soc.years", 3)), tier: val("soc.tier", "petit"), game: val("soc.game", "") || (defA.targets[0].games || [])[0] };
       const pn = val("proche.npc", ""), pa = val("proche.act", "");
       if (pn && pa) plan.proche = { npc: pn, act: pa };
+      const cid = val("co.id", ""), cact = val("co.act", "");
+      if (cid && cact && ((A.societes || []).find((c) => c.co === cid) || { acts: [] }).acts.some((x) => x.id === cact)) plan.company = { co: cid, act: cact, amount: Number(val("co.amount", 0)) || 0 };
       if (five) plan.cap = val("cap", A.cap || "carriere");
       return plan;
     };
@@ -244,6 +276,7 @@
     if (pn && pa) { const o = (A.proches || []).find((x) => x.npc === pn); const a = o && o.acts.find((x) => x.id === pa); if (a) picks.push("💬 " + a.l + " avec " + o.name); }
     const sa = (A.social.actions || []).find((a) => a.id === kind);
     if (sa) picks.push(sa.ic + " " + sa.l);
+    { const cid = val("co.id", ""), cact = val("co.act", ""); const so = (A.societes || []).find((c) => c.co === cid); const xa = so && so.acts.find((x) => x.id === cact); if (xa) picks.push(xa.ic + " " + xa.l + " pour " + so.name); }
     return h("div.card.agenda",
       h("div.agenda-head", h("div", h("div.kicker", "Année " + (st.round + 1) + " · " + m.age + " ans"), h("h2", five ? "Ton cap pour deux ans" : "Ton année")),
         infoBtn("Comment jouer", "Choisis une idée de vie, éventuellement une option de métier, une action avec un proche ou un autre joueur, puis valide. Tout est facultatif. Si tu ne choisis rien, l'année se déroule tranquillement. Les propositions changent chaque année et s'adaptent à ta vie." + (five ? " Les deux années se jouent selon l'orientation choisie ci-dessous." : ""))),

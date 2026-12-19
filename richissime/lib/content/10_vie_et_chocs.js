@@ -291,8 +291,13 @@ ev("achat_logement", {
 
 ev("invest_opportunite", {
   chainOnly: true, tags: ["argent"], ic: "🎰", roll: { mise: (p) => Math.max(1000, Math.min(Math.floor(p.cash * 0.5), Math.round(p.cash * 0.25 / 500) * 500)) },
-  t: "Un ami d'un ami d'un cousin te propose un plan d'investissement qui « va tout changer ». Il parle vite, avec des chiffres qui brillent. Tu peux placer $mise. Le niveau de risque est affiché sur chaque proposition.",
-  c: [
+  t: (p, x, g) => { const v = [
+    "Un conseiller que tu connais depuis quelques années te présente une sélection de placements, avec les chiffres des trois dernières années. Tu peux placer $mise. Le niveau de risque est affiché sur chaque proposition.",
+    "Un voisin qui travaille dans la finance te parle d'une occasion qu'il a étudiée sérieusement. Il t'envoie les documents et te laisse le temps de réfléchir. Tu peux placer $mise. Le niveau de risque est affiché sur chaque proposition.",
+    "Ta banque t'appelle pour un rendez-vous. Une offre de placement vient d'ouvrir, avec une brochure claire et des frais annoncés. Tu peux placer $mise. Le niveau de risque est affiché sur chaque proposition.",
+    "Un ami te montre comment il place une partie de son argent chaque année, avec de bons résultats jusqu'ici. Il te propose d'essayer à ton tour. Tu peux placer $mise. Le niveau de risque est affiché sur chaque proposition.",
+    "Un collègue te parle d'une opportunité qui lui a plu. Rien de garanti, mais le dossier est propre et les chiffres sont ouverts. Tu peux placer $mise. Le niveau de risque est affiché sur chaque proposition."
+  ]; let k = 0; const key = (p.name || "") + (p.age || 0); for (let i = 0; i < key.length; i++) k = (k * 31 + key.charCodeAt(i)) % 997; return v[k % v.length]; },  c: [
     C("Un fonds sécurisé, sans risque", "🛡️", [O(1, "Tu places ton argent sur un fonds sans histoire. Il rapportera peu, mais il ne t'empêchera jamais de dormir.", { placer: (p, x) => ({ kind: "obligations", amount: x.vals.mise }), prudent: 1 })], { cost: (p, x) => x.vals.mise, risk: 0 }),
     C("Une société d'immobilier de bureaux", "🏢", [O(0.8, "Les loyers tombent, les bureaux se remplissent. Tu touches de petits dividendes réguliers.", { placer: (p, x) => ({ kind: "pierre", amount: x.vals.mise }) }), O(0.2, "Le marché des bureaux s'effondre pendant la crise du télétravail. Ta part perd du terrain.", { placer: (p, x) => ({ kind: "pierre", amount: Math.round(x.vals.mise * 0.7) }), bonheur: -2 })], { cost: (p, x) => x.vals.mise, risk: 1 }),
     C("Une start-up inconnue qui promet monts et merveilles", "🦄", [

@@ -4,10 +4,12 @@
 // Tout est calculé sur le serveur, la main de l'adversaire n'est jamais envoyée avant la fin.
 // ============================================================
 const C = require("./core");
+const STK = require("./stake");
 
 const SUITS = ["♠", "♥", "♦", "♣"];
 const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
-const MINI_GAMES = { blackjack: { l: "Blackjack", ic: "🂡" }, pfc: { l: "Pierre, feuille, ciseaux", ic: "✊" }, chiffre: { l: "Le bon chiffre", ic: "🔢" } };
+const MINI_GAMES = { blackjack: { l: "Blackjack", ic: "🂡" }, pfc: { l: "Pierre, feuille, ciseaux", ic: "✊" }, chiffre: { l: "Le bon chiffre", ic: "🔢" },
+  poker: { l: "Poker à deux", ic: "🃏" }, menteur: { l: "Dés du menteur", ic: "🎲" }, portefeuille: { l: "Duel de portefeuille", ic: "📈" }, quete: { l: "Quête à deux", ic: "🗺️" } };
 // jeux à tours simultanés, au meilleur des trois manches
 const SIM = { pfc: 1, chiffre: 1 };
 const PFC = ["pierre", "feuille", "ciseaux"];
@@ -50,7 +52,7 @@ function stageDeadline(g, m) {
 
 function queue(g, f, t, game, amount) {
   g.minis = g.minis || [];
-  const amt = Math.max(0, Math.min(Math.floor(amount || 0), Math.floor(f.cash), Math.floor(t.cash)));
+  const amt = Math.max(0, Math.min(Math.floor(amount || 0), STK.liquidity(f), STK.liquidity(t)));
   const m = { id: g.minis.length + 1, kind: game, a: f.seat, b: t.seat, amount: amt, state: "play", deck: newDeck(g.rng), hands: {}, log: [], result: null, round: g.round };
   m.hands[f.seat] = []; m.hands[t.seat] = [];
   if (SIM[game]) { m.moves = {}; m.rounds = []; m.score = {}; m.score[f.seat] = 0; m.score[t.seat] = 0; m.stage = "jeu"; m.stood = {}; }
@@ -60,6 +62,7 @@ function queue(g, f, t, game, amount) {
     [f.seat, t.seat].forEach((s) => { if (bjTotal(m.hands[s]) >= 21) m.stood[s] = true; });
     m.stage = "jeu";
   }
+  if (K[game]) K[game].init(g, m);
   stageDeadline(g, m);
   g.minis.push(m);
   return m;
@@ -79,6 +82,7 @@ function act(g, seat, id, action, arg) {
   if (g.phase !== "mini") return { ok: false, error: "Pas de partie en cours." };
   const m = (g.minis || []).find((x) => x.id === Number(id));
   if (!m || m.state !== "play" || (seat !== m.a && seat !== m.b)) return { ok: false, error: "Cette partie n'existe pas." };
+  if (K[m.kind]) return m.kind === "menteur" ? K.menteur.act(g, m, seat, action, arg) : K[m.kind].act(g, m, seat, arg);
   if (SIM[m.kind]) return simAct(g, m, seat, arg);
   return bjAct(g, m, seat, action);
 }
@@ -157,8 +161,7 @@ function finish(g, m, winnerSeat, stake, info) {
     A.yearLog.push(ic + " " + MINI_GAMES[m.kind].l + " contre " + B.name + ", égalité."); B.yearLog.push(ic + " " + MINI_GAMES[m.kind].l + " contre " + A.name + ", égalité.");
   } else {
     const W = g.players[winnerSeat], L = g.players[other(m, winnerSeat)];
-    const amt = Math.max(0, Math.min(stake, Math.floor(L.cash)));
-    if (amt > 0) { L.cash -= amt; W.cash += amt; }
+    const amt = stake > 0 ? STK.settle(L, W, stake) : 0;
     W.stats.bonheur = C.clamp(W.stats.bonheur + 5, 0, 100); L.stats.bonheur = C.clamp(L.stats.bonheur - 4, 0, 100);
     W.stats.repute = C.clamp(W.stats.repute + 2, 0, 100);
     let how;
@@ -197,10 +200,36 @@ function autoMove(g, m, seat) {
   return { action: "stand" };
 }
 
+// ---------- autres jeux (poker, menteur, portefeuille, quête) ----------
+const K = require("./minigames2")({ finish: (...a) => finish(...a), stageDeadline: (...a) => stageDeadline(...a), other: (...a) => other(...a), C });
+function waitingSeats(m) {
+  if (m.kind === "menteur") return [m.turn];
+  const src = m.kind === "poker" ? m.moves : m.picks;
+  return [m.a, m.b].filter((s) => src[s] === undefined);
+}
+function kTick(g, m, t) {
+  let changed = false;
+  const late = m.deadline && t >= m.deadline;
+  for (const s of waitingSeats(m)) {
+    if (m.state !== "play") break;
+    const p = g.players[s];
+    if (!p.alive) { finish(g, m, other(m, s), m.amount, {}); return true; }
+    const bot = g.controlled(p);
+    if ((bot && t >= m.botAt) || late) {
+      const mv = K[m.kind].auto(g, m, s);
+      act(g, s, m.id, mv.action, mv.arg);
+      changed = true;
+      if (late && !bot) p.missed = (p.missed || 0) + 1;
+      if (m.state === "play") { m.botAt = g.now() + 300; if (late) stageDeadline(g, m); }
+    }
+  }
+  return changed;
+}
 function tick(g, t) {
   let changed = false;
   for (const m of (g.minis || [])) {
     if (m.state !== "play") continue;
+    if (K[m.kind]) { if (kTick(g, m, t)) changed = true; continue; }
     if (SIM[m.kind]) {
       const waiting = [m.a, m.b].filter((s) => m.moves[s] === undefined);
       const late = m.deadline && t >= m.deadline;
@@ -258,6 +287,7 @@ function viewFor(g, seat) {
     const op = other(m, seat);
     const mine = m.hands[seat], theirs = m.hands[op];
     base.you = seat;
+    if (K[m.kind]) { base.theirs = { name: g.players[op].name, count: 0, cards: [] }; base.mine = { cards: [] }; base.actions = []; K[m.kind].view(g, m, seat, base, done); out.push(base); return; }
     if (SIM[m.kind]) {
       base.sim = { score: { you: m.score[seat], them: m.score[op] }, need: 2, rounds: m.rounds.map((r) => ({ you: seat === m.a ? r.a : r.b, them: seat === m.a ? r.b : r.a, target: r.target, res: r.winner === null ? "draw" : r.winner === seat ? "win" : "lose" })), picked: m.moves[seat] !== undefined, theirPicked: m.moves[op] !== undefined };
       base.theirs = { name: g.players[op].name, count: 0, cards: [] }; base.mine = { cards: [] };

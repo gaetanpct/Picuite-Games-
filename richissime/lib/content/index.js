@@ -11,6 +11,7 @@ const FILES = [
   "70_variantes_evenements.js",
   "80_echos.js",
   "82_proches.js",
+  "84_plans.js",
 ];
 const kit = require("../kit");
 const { ev, flash, O, C, D } = kit;

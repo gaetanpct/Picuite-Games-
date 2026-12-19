@@ -15,6 +15,8 @@ const life = require("./life");
 const EXP = require("./experience");
 const JU = require("./justice");
 const PROCHE = require("./proche");
+const SOC = require("./societes");
+const LIVE = require("./live");
 const GF = require("./gifts");
 const PERSO = require("./persona");
 const PL = require("./placements");
@@ -285,7 +287,7 @@ class Game {
     });
     this.offers = [];
     this.group = null;
-    this.minis = []; this.miniHold = 0;
+    this.minis = []; this.miniHold = 0; this.lives = []; this.liveHold = 0;
     this.phase = "agenda";
     const ms = this.timerMs(0.9);
     this.deadline = ms ? this.now() + ms + 8000 * this.timeScale : 0;
@@ -395,6 +397,9 @@ class Game {
     } else if (this.phase === "mini") {
       if (this.minigames.tick(this, t)) changed = true;
       if (!this.minigames.pending(this)) { this._afterMini(); changed = true; }
+    } else if (this.phase === "live") {
+      if (LIVE.tick(this, t)) changed = true;
+      if (!LIVE.pending(this)) { this._afterLive(); changed = true; }
     } else if (this.phase === "group") {
       if (social.groupTick(this, t)) changed = true;
     } else if (this.phase === "event") {
@@ -477,9 +482,14 @@ class Game {
       const v = PROCHE.validate(this, p, plan.proche);
       if (v.ok) proche = v.sel; else if (strict) return { ok: false, error: v.error || "Action impossible." };
     }
+    let company = null;
+    if (plan.company && plan.company.co) {
+      const v = SOC.validate(this, p, plan.company);
+      if (v.ok) company = v.sel; else if (strict) return { ok: false, error: v.error || "Action impossible pour la société." };
+    }
     const cap = CAPS[plan.cap] ? plan.cap : (p.cap || null);
     if (cap) p.cap = cap;
-    return { ok: true, plan: { project: project.id, social: act, pro, proche, cap } };
+    return { ok: true, plan: { project: project.id, social: act, pro, proche, company, cap } };
   }
 
   submitAgenda(seat, plan) {
@@ -501,6 +511,7 @@ class Game {
     const clean = { project: String(plan.project || "").slice(0, 60), pro: plan.pro ? String(plan.pro).slice(0, 60) : null };
     if (plan.social && plan.social.kind) clean.social = Object.assign({}, plan.social, { kind: String(plan.social.kind).slice(0, 60) });
     if (plan.proche && plan.proche.npc) clean.proche = { npc: String(plan.proche.npc).slice(0, 40), act: String(plan.proche.act || "").slice(0, 40) };
+    if (plan.company && plan.company.co) clean.company = { co: String(plan.company.co).slice(0, 40), act: String(plan.company.act || "").slice(0, 40), amount: Number(plan.company.amount) || 0 };
     p.draft = clean;
     return { ok: true };
   }
@@ -587,7 +598,8 @@ class Game {
     if (keepPro && rng() < 0.6) pro = keepPro.id;
     let proche = null;
     if (!careful || rng() < 0.3) proche = PROCHE.botPick(this, p, careful);
-    p.plan = { project: pr.id, social: act, pro, proche };
+    const company = SOC.botPick(this, p);
+    p.plan = { project: pr.id, social: act, pro, proche, company };
     p.ready = true;
   }
 
@@ -597,7 +609,7 @@ class Game {
       if (!p.plan) {
         // joueur trop lent : on retient ses clics non validés, sinon une année tranquille
         const b = p.draft && !this.controlled(p) ? this._buildPlan(p, p.draft, false) : null;
-        if (b && b.ok && (b.plan.project !== "routine" || b.plan.social || b.plan.pro || b.plan.proche)) {
+        if (b && b.ok && (b.plan.project !== "routine" || b.plan.social || b.plan.pro || b.plan.proche || b.plan.company)) {
           p.plan = b.plan;
           p.yearLog.push("⏱️ Le temps était écoulé. Tes choix non validés ont été retenus pour cette année.");
           p.missed = 0;
@@ -654,11 +666,18 @@ class Game {
 
   _afterRespond() {
     this.deadline = 0;
+    LIVE.rollTable(this);
     if (this.minigames.pending(this)) { this.minigames.open(this); return; }
     this._afterMini();
   }
 
   _afterMini() {
+    this.deadline = 0;
+    if (LIVE.pending(this)) { LIVE.open(this); return; }
+    this._afterLive();
+  }
+
+  _afterLive() {
     this.deadline = 0;
     if (social.planGroup(this)) { this.phase = "group"; return; }
     this._startEvents();
@@ -722,6 +741,14 @@ class Game {
         p.cash += Math.round(a.value * 0.9);
         p.assets = p.assets.filter((x) => x !== a);
         p.yearLog.push("Tu as vendu " + a.name + " pour " + C.fmt(a.value * 0.9) + ".");
+        return { ok: true };
+      }
+      case "auction": {
+        const a = p.assets.find((x) => x.id === op.id);
+        if (!a || a.pool || a.partnerCompany || a.onAuction) return { ok: false, error: "Ce bien ne peut pas être mis aux enchères." };
+        if (this.alivePlayers().filter((q) => q !== p).length < 1) return { ok: false, error: "Il faut au moins un autre joueur en vie." };
+        LIVE.queueAsset(this, p, a);
+        p.yearLog.push("🔨 Tu mets " + a.name + " aux enchères. La vente se tient cette année, devant toute la table.");
         return { ok: true };
       }
       case "repay": {

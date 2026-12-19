@@ -241,16 +241,17 @@ reg({ id: "confidences", grp: "amitie", ic: "🤫", l: "Partager un secret", mod
 // Nouvelles interactions entre joueurs. Tables de jeu, paris communs et défis publics.
 const { reg } = require("../socialkit");
 
-const cash2 = (n) => (g, A, B) => Math.min(A.cash, B.cash) >= n;
+const STK = require("../stake");
+const cash2 = (n) => (g, A, B) => Math.min(STK.liquidity(A), STK.liquidity(B)) >= n;
 
-reg({ id: "table_blackjack", grp: "jeu", ic: "🂡", l: "Proposer une partie de blackjack", d: "Une table, un paquet de cartes et une mise qui dépend de vos fortunes. Le croupier, c'est le hasard.",
-  ages: [18, 110], w: 15, cool: 1, coolPair: 1, ok: cash2(300),
+reg({ id: "table_blackjack", grp: "jeu", ic: "🂡", l: "Proposer une partie de blackjack", d: "Une table, un paquet de cartes et la mise que tu choisis. Le croupier, c'est le hasard.",
+  stake: true, ages: [18, 110], w: 15, cool: 1, coolPair: 1, ok: cash2(300),
   yes: [{ w: 1, a: {}, b: {}, ta: "Tu t'assois à la table avec $B, les jetons alignés et le sourire en coin.", tb: "$A te propose une partie de blackjack. Tu t'assois sans trop réfléchir.", bond: { aff: 3 }, special: "mini_blackjack" }],
   no: { ta: "$B préfère garder ses jetons pour une autre fois.", bond: { aff: -1 } } });
 
-reg({ id: "tournoi_poker", grp: "jeu", ic: "🃏", l: "Lancer une partie de poker", d: "Bluff, regard glacé et grosse mise. Le plus malin ou le plus culotté repart avec le pot.",
-  ages: [18, 110], w: 10, cool: 1, coolPair: 2, ok: cash2(500),
-  yes: [{ w: 1, a: {}, b: {}, ta: "Tu bats les cartes devant $B. La partie de poker commence.", tb: "$A abat sa première carte avec un air de défi. Tu relèves.", bond: { aff: 2, riv: 1 }, special: "poker_table" }],
+reg({ id: "tournoi_poker", grp: "jeu", ic: "🃏", l: "Lancer une partie de poker", d: "Quatre tours de bluff, de relances et de regards glacés. La mise que tu choisis est le maximum que le perdant peut laisser.",
+  stake: true, ages: [18, 110], w: 10, cool: 1, coolPair: 2, ok: cash2(500),
+  yes: [{ w: 1, a: {}, b: {}, ta: "Tu bats les cartes devant $B. La partie de poker commence.", tb: "$A abat sa première carte avec un air de défi. Tu relèves.", bond: { aff: 2, riv: 1 }, special: "mini_poker" }],
   no: { ta: "$B refuse de jouer, au grand regret de ton paquet de cartes.", bond: { aff: -1 } } });
 
 reg({ id: "coinvest_duo", grp: "argent", ic: "📊", l: "Investir à deux dans une opportunité", d: "Vous mettez la même somme et vous partagez le résultat. Plus vous êtes lucides tous les deux, plus ça rapporte.",
