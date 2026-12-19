@@ -42,15 +42,26 @@ const CLUBS = {
     [2, [["CA Brive", "Brive"], ["Provence Rugby", "Aix-en-Provence"]]],
     [3, [["Rugby Club Toulonnais", "Toulon"], ["Stade Toulousain", "Toulouse"], ["Leinster Rugby", "Dublin"]]],
   ],
+  // le sport professionnel générique joue dans de vrais clubs d'omnisports, du municipal à la scène mondiale
   sportpro: [
-    [0, [["le club municipal", null], ["l'association sportive de la ville", null]]],
-    [1, [["un club de deuxième division", null]]],
-    [2, [["un grand club de première division", null]]],
-    [3, [["l'un des plus grands clubs du pays", null]]],
-    [4, [["le club le plus titré du monde", null]]],
+    [0, [["Sporting Club de Bastia", "Bastia"], ["Union Sportive de Créteil", "Créteil"], ["Association Sportive de Cannes", "Cannes"]]],
+    [1, [["Stade Lavallois", "Laval"], ["Nîmes Olympique", "Nîmes"], ["Chambéry Savoie", "Chambéry"]]],
+    [2, [["Olympique Lyonnais", "Lyon"], ["Olympique de Marseille", "Marseille"], ["Stade Rennais", "Rennes"]]],
+    [3, [["Paris Saint-Germain", "Paris"], ["Real Madrid", "Madrid"], ["Stade Toulousain", "Toulouse"]]],
+    [4, [["Real Madrid", "Madrid"], ["FC Barcelone", "Barcelone"], ["Paris Saint-Germain", "Paris"]]],
   ],
-  cyclisme: [[0, [["le vélo club local", null]]], [1, [["une équipe continentale", null]]], [2, [["une équipe du World Tour", null]]], [3, [["l'équipe la plus puissante du peloton", null]]]],
-  esport: [[0, [["une équipe amateur", null]]], [1, [["une équipe régionale", null]]], [2, [["une organisation européenne", null]]], [3, [["l'organisation la plus titrée de la planète", null]]]],
+  cyclisme: [
+    [0, [["Vélo Club de Montreuil", "Montreuil"], ["Union Cycliste de Nantes", "Nantes"], ["Cyclo Club de Lyon", "Lyon"]]],
+    [1, [["Go Sport Roubaix Lille Métropole", "Roubaix"], ["Équipe continentale Bretagne", "Rennes"]]],
+    [2, [["Groupama FDJ", "Cesson-Sévigné"], ["Decathlon AG2R La Mondiale", "Chambéry"], ["Cofidis", "Wasquehal"]]],
+    [3, [["UAE Team Emirates", "Dubaï"], ["Visma Lease a Bike", "Den Bosch"], ["Soudal Quick-Step", "Wevelgem"]]],
+  ],
+  esport: [
+    [0, [["Team Pizzeria Gaming", "Lille"], ["Les Rats de Cyber", "Lyon"]]],
+    [1, [["Solary", "Paris"], ["Karmine Corp Blue", "Paris"]]],
+    [2, [["Team Vitality", "Paris"], ["Karmine Corp", "Paris"], ["G2 Esports", "Berlin"]]],
+    [3, [["T1", "Séoul"], ["Fnatic", "Londres"], ["Team Liquid", "Los Angeles"]]],
+  ],
 };
 
 const pickOf = (rng, a) => a[Math.floor(rng() * a.length)];
@@ -85,21 +96,24 @@ function sync(g, p, rep) {
   const sport = !!(CLUBS[p.job.track]);
   // transfert de club tous les 3 à 5 ans, ou à chaque changement de niveau
   if (sport) {
-    const changedLevel = p.lieu.key !== key;
     const due = p.job.club && p.lieu.clubSince !== undefined && p.age - p.lieu.clubSince >= 3 && rng() < 0.28;
-    if (changedLevel || due || !p.job.club) {
+    if (due || !p.job.club) {
       const c = clubFor(p.job.track, p.job.level, rng);
       if (c && c[0] !== p.job.club) {
-        const old = p.job.club;
-        p.job.club = c[0];
-        p.lieu.clubSince = p.age;
-        const txt = old ? "Tu quittes " + old + " pour " + c[0] + "." : "Tu signes à " + c[0] + ".";
-        p.journal.push({ age: p.age, text: txt, ic: "🏟️", tag: "travail" });
-        if (rep) rep.lines.push("🏟️ " + txt);
-        if (c[1]) move(g, p, c[1], "Tu t'installes à $ville, près du club.", rep);
+        p.job.club = c[0]; p.job.boss = c[0]; p.job.city = c[1] || undefined;
+        p.job.title = require("./employeurs").titleFor(p.job.track, p.job.level, R.TRACKS[p.job.track].levels[p.job.level][0], p.job.city);
       }
     }
-  } else p.job.club = undefined;
+    // un nouveau club, qu'il vienne du contrat, d'une promotion ou d'un transfert
+    if (p.job.club && p.lieu.club !== p.job.club) {
+      const old = p.lieu.club;
+      p.lieu.club = p.job.club; p.lieu.clubSince = p.age;
+      const txt = old ? "Tu quittes " + old + " pour " + p.job.club + "." : "Tu signes à " + p.job.club + ".";
+      p.journal.push({ age: p.age, text: txt, ic: "🏟️", tag: "travail" });
+      if (rep) rep.lines.push("🏟️ " + txt);
+      if (p.job.city) move(g, p, p.job.city, "Tu t'installes à $ville, près du club.", rep);
+    }
+  } else { p.job.club = undefined; p.lieu.club = undefined; }
   if (p.lieu.key !== key) {
     const list = citiesFor(p.job.track, p.job.level);
     if (list && !sport) {

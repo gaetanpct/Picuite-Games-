@@ -131,7 +131,8 @@ function offers(g, p, opts) {
     else if (exp > 0 || hist) why = "dans ta spécialité";
     else if (statOf(p, T.stat) >= 62) why = "qui colle à ton profil";
     else if (T.lunar) why = "pour le moins original";
-    out.push({ track: k, level, title: T.levels[level][0], salary, mulReal: salary / T.levels[level][1], boss: require("./entreprises").employer(rng, k, !!T.illicit), why });
+    const EM = require("./employeurs"), emp = EM.bossFor(rng, k, level, !!T.illicit);
+    out.push({ track: k, level, title: EM.titleFor(k, level, T.levels[level][0], emp.city), salary, mulReal: salary / T.levels[level][1], boss: emp.boss, bossAt: EM.chez(k, emp.boss), city: emp.city, club: emp.club, why });
   });
   return out;
 }

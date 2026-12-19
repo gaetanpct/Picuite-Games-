@@ -29,6 +29,8 @@ const DUELS = {
   petanque: { l: "Pétanque", ic: "🎯", ages: [45, 120], score: (p) => p.stats.sport * 0.4 + p.stats.charme * 0.3 + p.stats.intel * 0.3 },
   poker: { l: "Poker", ic: "🃏", ages: [18, 120], score: (p) => p.stats.intel * 0.45 + p.stats.charme * 0.3 + p.traits.courage * 0.25 },
   debat: { l: "Débat public", ic: "🎤", ages: [18, 120], score: (p) => p.stats.intel * 0.5 + (p.traits.sociable || 50) * 0.3 + p.stats.charme * 0.2 },
+  pfc: { l: "Pierre, feuille, ciseaux", ic: "✊", ages: [6, 120], score: (p) => 50 },
+  chiffre: { l: "Le bon chiffre", ic: "🔢", ages: [8, 120], score: (p) => 50 },
   cartes: { l: "Belote de comptoir", ic: "🂡", ages: [30, 120], score: (p) => (p.stats.intel + p.stats.charme) / 2 },
 };
 function duelsFor(A, B) { return Object.keys(DUELS).filter((k) => [A, B].every((p) => p.age >= DUELS[k].ages[0] && p.age <= DUELS[k].ages[1])); }
@@ -65,7 +67,12 @@ function specAllowed(g, A, spec) {
 }
 
 // Calcule les actions de l'année d'un joueur. Elles tournent d'une année sur l'autre.
+const sfrac = (seed, str) => { let h = seed | 0; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 2654435761); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return ((h >>> 0) % 10000) / 10000; };
 function offerActions(g, A) {
+  if (A.socialSeed === undefined) A.socialSeed = Math.floor(g.rng() * 1e9);
+  A.socialCount = A.socialCount || {};
+  // goût propre à chaque joueur et usure des actions déjà beaucoup proposées, pour que ça tourne vraiment
+  const taste = (spec) => (0.5 + sfrac(A.socialSeed, spec.id) * 1.2) / (1 + 0.35 * (A.socialCount[spec.id] || 0));
   if (A.prison || !A.alive) return [];
   let N = clamp(Number(g.settings.socialChoices) || 5, 2, 10);
   A.socialSeen = A.socialSeen || {};
@@ -80,14 +87,14 @@ function offerActions(g, A) {
   });
   const picked = [];
   const used = {};
-  const take = (c) => { picked.push(c); used[c.spec.grp] = (used[c.spec.grp] || 0) + 1; A.socialSeen[c.spec.id] = g.round; };
+  const take = (c) => { picked.push(c); used[c.spec.grp] = (used[c.spec.grp] || 0) + 1; A.socialSeen[c.spec.id] = g.round; A.socialCount[c.spec.id] = (A.socialCount[c.spec.id] || 0) + 1; };
   // les étapes d'une relation (mariage, réconciliation, parrainage...) restent proposées tant qu'elles sont possibles
   cands.filter((c) => c.spec.prio > 0).sort((a, b) => (b.spec.prio - a.spec.prio) || ((A.socialSeen[a.spec.id] === undefined ? -1 : A.socialSeen[a.spec.id]) - (A.socialSeen[b.spec.id] === undefined ? -1 : A.socialSeen[b.spec.id]))).slice(0, N >= 5 ? 2 : 1).forEach(take);
   // Le statut des autres joueurs réserve des places. Un ennemi juré, un conjoint ou un prisonnier ne se contentent pas d'une action en passant.
   const present = {};
   others.forEach((B) => {
     const bd = SK.bond(g, A.seat, B.seat); const lv = FEUD.level(bd);
-    if (lv >= 2) present.ennemi = Math.max(present.ennemi || 0, lv >= 4 ? 4 : lv === 3 ? 3 : 2);
+    if (lv >= 2) present.ennemi = Math.max(present.ennemi || 0, lv >= 4 ? 2 : 1);
     if (SK.coupleWith(A, B)) present.couple = 3;
     else if (bd.tags.ex) present.ex = 1;
     if (bd.tags.allie) present.allie = 1;
@@ -103,7 +110,7 @@ function offerActions(g, A) {
       if (!pool.length) break;
       const ws = pool.map((c) => {
         const seen = A.socialSeen[c.spec.id]; const gap = seen === undefined ? 9 : g.round - seen;
-        return (c.spec.w === undefined ? 5 : c.spec.w) * c.fit * (gap <= 1 ? 0.4 : gap === 2 ? 0.7 : 1) * (0.6 + g.rng() * 0.8);
+        return (c.spec.w === undefined ? 5 : c.spec.w) * c.fit * taste(c.spec) * (gap <= 1 ? 0.2 : gap === 2 ? 0.5 : 1) * (0.6 + g.rng() * 0.8);
       });
       const tot = ws.reduce((x, y) => x + y, 0); let r = g.rng() * tot, idx = ws.length - 1;
       for (let i = 0; i < ws.length; i++) { r -= ws[i]; if (r <= 0) { idx = i; break; } }
@@ -120,7 +127,7 @@ function offerActions(g, A) {
       const gap = seen === undefined ? 9 : g.round - seen;
       const fresh = gap <= 1 ? 0.3 : gap === 2 ? 0.55 : gap === 3 ? 0.8 : 1;
       const lf = c.spec.loufoque ? C.lerp([0, 0.4, 1, 2.2], A.cfg.loufoque) || 1 : 1;
-      return (c.spec.w === undefined ? 5 : c.spec.w) * c.fit * fresh * lf * (0.65 + g.rng() * 0.7);
+      return (c.spec.w === undefined ? 5 : c.spec.w) * c.fit * taste(c.spec) * fresh * lf * (0.65 + g.rng() * 0.7);
     });
     const total = ws.reduce((x, y) => x + y, 0);
     if (total <= 0) break;
@@ -194,6 +201,8 @@ function applyBond(g, A, B, o) {
   const bd = SK.touch(g, A.seat, B.seat, o.bond || {});
   if (o.tag) bd.tags[o.tag] = g.round;
   if (o.untag) delete bd.tags[o.untag];
+  // une vraie paix efface la rancune pour de bon, sinon les robots repartent en guerre l'année suivante
+  if (o.tag === "paix") { bd.riv = Math.min(bd.riv, 8); bd.peaceNo = 0; delete bd.tags.betrayed; }
   return bd;
 }
 // effets spéciaux d'une issue
@@ -442,7 +451,7 @@ function applyOffer(g, o, yes, answer) {
       if (amt < 1000) { o.status = "void"; f.yearLog.push("Votre projet d'entreprise est tombé à l'eau, faute de fonds."); return; }
       f.cash -= amt; t.cash -= amt;
       const id = "c" + (g.companies.length + 1) + "_" + g.round;
-      const co = { id, a: f.seat, b: t.seat, value: amt * 2, name: pick(g.rng, POOLS.boites), born: g.round };
+      const co = { id, a: f.seat, b: t.seat, value: amt * 2, name: pick(g.rng, ["Maison", "Atelier", "Établissements", "Groupe", "Compagnie", "Studio"]) + " " + pick(g.rng, POOLS.noms).replace(/^de la /, "").replace(/^de /, ""), born: g.round };
       g.companies.push(co);
       [f, t].forEach((x) => { x.assets.push({ id: "a" + (++x.assetSeq), kind: "entreprise", name: co.name + " (société commune)", value: amt, cost: amt, upkeep: 0, income: 0, partnerCompany: id }); });
       f.yearLog.push("🤝 Tu fondes " + co.name + " avec " + t.name + "."); t.yearLog.push("🤝 Tu fondes " + co.name + " avec " + f.name + ".");
@@ -540,7 +549,7 @@ function botRespond(g, o) {
   const r = g.rng();
   const bd = SK.bond(g, o.from, o.to);
   let yes;
-  if ((a.kind === "duel" && a.game === "blackjack") || a.kind === "table_blackjack" || a.kind === "tournoi_poker") yes = r < 0.9; else if (a.kind === "coinvest_duo") yes = r < 0.6; else if (a.kind === "ask") yes = r < 0.4; else if (a.kind === "duel") yes = r < 0.6; else if (a.kind === "marry" || a.kind === "couple") yes = r < 0.55;
+  if ((a.kind === "duel" && (a.game === "blackjack" || a.game === "pfc" || a.game === "chiffre")) || a.kind === "table_blackjack" || a.kind === "tournoi_poker") yes = r < 0.9; else if (a.kind === "coinvest_duo") yes = r < 0.6; else if (a.kind === "ask") yes = r < 0.4; else if (a.kind === "duel") yes = r < 0.6; else if (a.kind === "marry" || a.kind === "couple") yes = r < 0.55;
   else if (a.kind === "faire_la_paix" || a.kind === "derniere_reconciliation") {
     // la rancune s'use, chaque refus rend l'acceptation suivante plus probable, et un caractère sage pardonne plus volontiers
     const kind = (t.traits.bonte || 50) / 400 + (t.traits.honnete || 50) / 600;
@@ -556,13 +565,14 @@ function botAction(g, p, peaceful) {
   // un robot rancunier frappe plus souvent, surtout si on lui a fait du mal ou s'il a un rival déclaré
   const heat = (o) => Math.max.apply(null, o.targets.map((s) => SK.bond(g, p.seat, s).riv));
   const mean = peaceful && !(p.traits.honnete < 35 && (p.hab ? p.hab.risk / Math.max(1, p.hab.n) : 0) >= 1.5);
-  const ws = offer.map((o) => { const sp = SK.byId[o.id]; if (mean && sp.hostile) return 0; return (sp.hostile ? (g.settings.aiStyle === "sage" ? 0.08 : g.settings.aiStyle === "enfer" ? 0.9 : 0.5) * PERSO.f(p, "hostile", 1) * (1 + heat(o) / (PERSO.f(p, "grudge", false) ? 5 : 12)) * (o.id === "contrat_tueur" ? 0.35 : 1) : 1) * (sp.prio > 0 ? 2 : 1) * (sp.grp === "reaction" ? 3 : 1); });
+  const calm = (o) => o.targets.some((s2) => { const b2 = SK.bond(g, p.seat, s2); return b2.tags.paix && g.round - b2.tags.paix <= 5 && !b2.tags.betrayed; });
+  const ws = offer.map((o) => { const sp = SK.byId[o.id]; if (mean && sp.hostile) return 0; if (sp.hostile && calm(o)) return 0; return (sp.hostile ? (g.settings.aiStyle === "sage" ? 0.08 : g.settings.aiStyle === "enfer" ? 0.9 : 0.5) * PERSO.f(p, "hostile", 1) * (1 + heat(o) / (PERSO.f(p, "grudge", false) ? 5 : 12)) * (o.id === "contrat_tueur" ? 0.35 : 1) : 1) * (sp.prio > 0 ? 2 : 1) * (sp.grp === "reaction" ? 3 : 1); });
   const tot = ws.reduce((x, y) => x + y, 0);
   if (tot <= 0) return null;
   let r = g.rng() * tot, o = offer[offer.length - 1];
   for (let i = 0; i < offer.length; i++) { r -= ws[i]; if (r <= 0) { o = offer[i]; break; } }
   const t = g.players[PERSO.f(p, "grudge", false) ? o.targets.reduce((b, s2) => (SK.bond(g, p.seat, s2).riv > SK.bond(g, p.seat, b).riv ? s2 : b), o.targets[0]) : pick(g.rng, o.targets)];
-  const v = validate(g, p, { kind: o.id, target: t.seat, amount: Math.max(100, Math.floor(p.cash * 0.1)), tier: "petit", game: duelsFor(p, t)[0], rate: 8, years: 3 });
+  const v = validate(g, p, { kind: o.id, target: t.seat, amount: Math.max(100, Math.floor(p.cash * 0.1)), tier: "petit", game: (() => { const dl = duelsFor(p, t); return dl[Math.floor(g.rng() * dl.length)]; })(), rate: 8, years: 3 });
   return v.ok ? v.action : null;
 }
 function botActChance(g, p) {

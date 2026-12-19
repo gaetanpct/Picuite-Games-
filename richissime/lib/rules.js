@@ -36,18 +36,7 @@ const STAGE_LABEL = { enfance: "Enfance", ado: "Adolescence", jeune: "Jeunesse",
 // dépenses = 14 500 x needs + comfort x confort(revenu net propre), plus wealth x fortune propre au dessus de 200 000.
 // Les facteurs sont réglables ici. short est la ligne toujours visible, d est le détail caché derrière un bouton.
 const LIFESTYLES = {
-  frugal: { l: "Sobre", ic: "🥔", cost: 0.7, needs: 0.8, comfort: 0.6, wealth: 0, bonheur: -1,
-    short: "Tu dépenses peu et tu gardes de la marge. Moins de sorties et de rencontres.",
-    d: "Le besoin et le confort sont réduits, environ un tiers du salaire part en dépenses. Tu gardes de la marge, ton argent travaille un peu mieux (un petit bonus d'épargne), ta santé tient. En contrepartie tu sors moins, tu rencontres moins de monde, ton réseau et ton moral baissent un peu, et les occasions mondaines passent sans toi." },
-  normal: { l: "Normal", ic: "🏠", cost: 1, needs: 1, comfort: 1, wealth: 0, bonheur: 0,
-    short: "Un train de vie tranquille, sans bonus ni risque particulier.",
-    d: "Un train de vie tranquille. À petit salaire environ deux tiers du revenu part en dépenses, puis la part diminue quand le revenu monte. Aucun bonus, aucun risque particulier." },
-  luxe: { l: "Luxueux", ic: "🥂", cost: 2.2, needs: 1.15, comfort: 1.5, wealth: 0.003, bonheur: 2,
-    short: "Plus de confort, de réseau et de réputation. Les dépenses suivent, et les scandales rôdent.",
-    d: "Les dépenses montent nettement, environ les trois quarts d'un salaire de cent mille euros, avec en plus une charge sur ta fortune (résidences, personnel). Tu gagnes du bonheur, du charme, de la réputation et un réseau qui s'élargit. De nouveaux choix mondains apparaissent (clubs privés, galas, voyages haut de gamme). En contrepartie, des dépenses imprévues et des scandales légers. Si ton argent ne suit plus pendant deux ans, tu redescends d'un cran." },
-  folie: { l: "Démesuré", ic: "🛥️", cost: 4, needs: 1.3, comfort: 2.2, wealth: 0.01, bonheur: 3,
-    short: "Yachts, caviar, paparazzis. Contacts de haut vol, santé qui en pâtit, ruine possible.",
-    d: "Presque tout ton salaire y passe jusqu'à des revenus très élevés, et une part de ta fortune s'envole chaque année (yacht, équipage, résidences). Beaucoup de bonheur, de réputation et de contacts de haut vol, accès aux grandes affaires. Mais la santé en pâtit, les scandales sont fréquents et un salaire modeste ne suffit pas. Si ton argent ne suit plus pendant deux ans, tu redescends d'un cran avec fracas." },
+  normal: { l: "Normal", ic: "🏠", cost: 1, needs: 1, comfort: 1, wealth: 0, bonheur: 0, short: "", d: "" },
 };
 // Part du revenu net propre qui devient du confort, par tranche (taux marginaux). Réglable.
 const COMFORT_BRACKETS = [[22000, 80000, 0.55], [80000, 300000, 0.35], [300000, 2000000, 0.18], [2000000, 1e12, 0.06]];

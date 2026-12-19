@@ -10,10 +10,8 @@ function group(n) {
   if (n.kind === "partner" || n.kind === "spouse") return "couple";
   if (n.kind === "ex") return "ex";
   if (n.kind === "friend" || n.kind === "bestfriend") return "ami";
-  if (n.kind === "rival" || n.kind === "enemy") return "rival";
-  if (n.kind === "star") return "star";
+  // seuls les amis et les amours se prêtent à des actions. Famille, rivaux, stars et connaissances restent dans les scènes seulement.
   if (n.kind === "crush") return "crush";
-  if (FAMILY.includes(n.kind)) return "famille";
   return null;
 }
 function bump(n, d) { n.close = clamp(n.close + d, 0, 100); }

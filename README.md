@@ -1999,3 +1999,98 @@ Seul le dossier deadlight change.
 
 ### Ce qu'il faut déposer sur GitHub
 - Les fichiers de ce ZIP, en gardant leurs dossiers. Rien à supprimer.
+
+
+## Soixante-treizième mise à jour, confort sur téléphone et petits défauts
+
+- Gaeboub-up sur téléphone, les noms des cases sur les côtés du plateau ne se cassent plus lettre par lettre. Ces cases passent en colonne comme celles du haut et du bas, et l'argent des joueurs n'est plus recouvert. Le titre de l'accueil tient sur une seule ligne.
+- Le petit bouton de retour vers Picuite Games, quand il est posé au milieu du bord gauche, devient plus petit, collé au bord et plus discret sur écran étroit. Il ne passe plus sur les textes.
+- Cristal Tordu et Main Morte, le bouton des réglages en haut à droite était un rectangle blanc brut. Il est maintenant rond et translucide comme dans les autres jeux, grâce à un style de bouton rond rangé une seule fois dans le kit commun.
+- Vertigogo, une petite pastille « Chargement du parcours » s'affiche pendant l'attente des modèles ou du parcours, puis disparaît au départ de la partie.
+- Constaté en vérifiant l'audit, le grand bazar de Vertigogo n'était déjà chargé que quand une partie en a besoin. Mine de Rien, Cristal Tordu, Main Morte et Mauvaises Langues sont déjà soignés en jeu, rien d'autre n'y a été changé.
+
+### Vérifié
+- Les douze jeux s'ouvrent sans erreur. Gaeboub-up a été vu en partie réelle à deux joueurs et une IA dans un écran de téléphone de 390 pixels, avant et après la correction. Les écrans de Cristal Tordu et de Main Morte ont été revus après le changement du bouton.
+- Non vérifié, le rendu sur un vrai téléphone, et la pastille de Vertigogo sur une connexion lente, où elle reste visible plus longtemps.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers de ce ZIP, en gardant leurs dossiers. Rien à supprimer.
+
+
+## Soixante-quatorzième mise à jour, Richissime Destiny
+
+- La sauvegarde automatique des parties, toutes les vingt secondes, s'écrit maintenant hors de la boucle principale du jeu, donc elle ne peut plus provoquer le moindre à-coup pendant une partie. La sauvegarde de sécurité à l'arrêt du serveur reste immédiate. Le fichier n'est toujours réécrit que si l'état a changé.
+- Sur téléphone et tablette, le titre Richissime Destiny était en partie caché par le bouton de retour vers Picuite Games, il est décalé.
+- Constaté en vérifiant l'audit, la mise en page téléphone de Richissime Destiny est déjà bonne, avec trois onglets en bas, Jeu, Moi et Autres. Bouskaille, Zoomalou, Pagaille Party et l'accueil du site sont déjà soignés, rien n'y a été changé.
+- Non fait, volontairement, les illustrations par âge de la vie, l'avatar qui vieillit et la frise animée. Ils demandent des images que je ne peux pas créer, ou ajouteraient beaucoup d'éléments à un jeu qui est déjà dense. Ils restent possibles plus tard avec des images venues de ChatGPT gratuit.
+
+### Vérifié
+- Une vie solo jouée sur un écran de téléphone, sans erreur, et la sauvegarde asynchrone a bien écrit le fichier sans laisser de fichier temporaire.
+- Non vérifié, une longue partie à plusieurs sur Render.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers de ce ZIP, en gardant leurs dossiers. Rien à supprimer.
+
+
+## Soixante-quinzième mise à jour, Richissime Destiny, le moteur et l'équilibre
+
+Première des trois parties de la grande refonte de Richissime Destiny. Celle-ci touche le moteur du jeu, pas l'écran.
+
+- Les trains de vie, les prêts au noir et le choix du gérant des placements sont supprimés. Chaque placement concret est géré par un gérant honnête, sans choix à faire.
+- Le blanchiment est automatique. Chaque année, l'argent sale passe par un circuit propre, avec des frais, sans ajouter de pression policière. Il ne t'envoie plus en prison pour rien.
+- Les proches se limitent aux amis et aux amours. La famille, les voisins, les rivaux et les ennemis ne sont plus proposés dans les listes ni dans les actions.
+- Les noms d'entreprises et les domaines sont cohérents. Les métiers ont maintenant un vrai employeur adapté au secteur, et les titres de sport ressemblent à « vedette nationale du club de Toulouse ». Un nouveau fichier lib/employeurs.js s'en occupe.
+- Les dépenses restent raisonnables par rapport au salaire. Sur douze parties simulées, les années où les dépenses dépassent 3 pour cent du patrimoine sont passées de 13 à 3 pour cent des années adultes. Les frais sur la fortune sont aussi plus doux.
+- Placements, les offres excluent les noms déjà possédés, adaptent leur prix à ta fortune et n'affichent plus de petites offres quand tu es riche. Le forage a changé. Une campagne tous les trois ans au plus, environ une chance sur cinq de réussir, et le message annonce le coût, l'apport et la part empruntée.
+- Le relais ne s'arrête plus à 55 ans. Quel que soit l'âge de ta mort, tu reprends un joueur automatique encore en vie.
+- La paix dure. Après une réconciliation, aucune hostilité ne repart pendant plusieurs années, ni de la part des robots, ni par les querelles automatiques.
+- Les actions entre joueurs tournent davantage. Chaque joueur a ses goûts, les actions déjà vues reviennent moins, et deux jeux interactifs s'ajoutent aux défis, pierre feuille ciseaux et le chiffre mystère, en plus du blackjack et du poker. Les duels entre robots utilisent aussi ces jeux.
+- Les choix de vie sont plus variés d'une partie à l'autre. Le jeu s'adapte à la vie en cours, avec de temps en temps un choix hors du commun,.
+- Cohérence des choix. Un sportif de haut niveau ou un artiste ne reçoit plus des propositions de bureau, de stage ou de fête d'entreprise. Les études et les métiers scientifiques demandent le bon parcours.
+- Nouvelles suites de choix, 33 scènes « parce que tu as choisi... » rangées dans lib/content/80_echos.js. Elles reviennent après un projet, entre 2 et 9 ans plus tard, environ une fois sur trois et au plus deux en attente.
+- Bug des cases impossibles à cliquer, qui laissait une année vide. L'écran ne se redessine plus quand rien n'a changé, et il attend la fin d'un appui en cours avant de se redessiner.
+
+### Vérifié
+- Huit parties complètes en rythme annuel et six en rythme deux ans par deux ans, sans erreur.
+- Le relais testé sur dix parties avec un joueur humain piloté par le moteur, il s'est déclenché à 53, 59, 64, 66, 67, 70 ans et plus.
+- Les deux nouveaux jeux interactifs jouent leurs manches et rendent un résultat.
+- Les douze jeux du site s'ouvrent sans erreur.
+- Non vérifié, une vraie partie à plusieurs sur Render, et la qualité de lecture des 33 nouvelles scènes sur de longues parties.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v75, en gardant leurs dossiers. Rien à supprimer.
+
+
+## Soixante-seizième mise à jour, Richissime Destiny, la nouvelle interface
+
+Deuxième partie, tout l'écran est refait. Aucune fonction du jeu n'est retirée en dehors de celles que tu as demandées.
+
+- Le salon propose trois ambiances en un clic, Classique, Express et Chaos. Tous les anciens réglages restent là, repliés dans « Réglages avancés ». Les explications longues passent dans une petite bulle « i ».
+- L'écran de jeu est aéré. Le haut montre l'âge, l'argent et le patrimoine. À gauche, des jauges sans texte. À droite, les joueurs en barres de fortune.
+- L'année se prépare avec quatre grands onglets, Ma vie, Mon métier, Relations et Argent. Chaque idée est une tuile avec une icône et un titre, le détail est dans la bulle « i » qui ouvre un tiroir sur le côté.
+- L'onglet Argent est plus clair. Les placements sont des tuiles avec leur niveau de risque, les offres à saisir sont rangées par famille et les biens possédés restent visibles avec les boutons Vendre et Forage.
+- Le bilan de l'année tient sur une seule carte, la variation du patrimoine, les jauges et les trois faits marquants. Le détail complet est replié.
+- Le graphique de fortune est linéaire par défaut, donc 10 millions et 500 millions ne se ressemblent plus. Un bouton passe à l'échelle compressée.
+- Le style garde le bleu nuit et l'or, avec des cartes plus douces. Un nouveau fichier public/js/agenda.js porte le nouvel écran d'agenda.
+
+### Vérifié
+- Une vie complète à deux joueurs, du salon jusqu'au vote final, sans erreur dans la console, sur ordinateur.
+- Le salon, l'agenda, les scènes, le bilan et les joueurs sur un écran de 390 pixels de large, sans défilement latéral.
+- Un placement d'argent, une action avec un proche et une action envers un autre joueur envoyés et pris en compte.
+- Non vérifié, un vrai téléphone, un mode sombre, et le comportement du tiroir sur de très petits écrans.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v76, en gardant leurs dossiers. Rien à supprimer.
+
+
+## Soixante-dix-septième mise à jour, Richissime Destiny, explications
+
+Troisième partie, elle ne contient que ce fichier d'explications, avec le détail des trois étapes et ce qui a été vérifié ou non. Les finitions de dernière minute (suites de choix un peu moins fréquentes, texte du réglage de rythme sans les quêtes, cartes du vote final au style doux) sont déjà dans les ZIP v75 et v76.
+
+### Vérifié
+- Une vie complète jusqu'au vote et à l'écran de fin, avec le graphique et son bouton d'échelle.
+- Aucun deux-points dans les textes du jeu et de ce fichier.
+
+### Ce qu'il faut déposer sur GitHub
+- Dépose dans l'ordre les ZIP v75, v76 puis v77, en gardant les dossiers. Les derniers écrasent les premiers.
+- Rien à supprimer. Trois nouveaux fichiers apparaissent, richissime/lib/employeurs.js, richissime/lib/content/80_echos.js et richissime/public/js/agenda.js.

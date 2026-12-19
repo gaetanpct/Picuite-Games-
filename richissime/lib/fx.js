@@ -82,12 +82,13 @@ function canWork(p, track) {
   if (T.minStat) { const cur = T.minStat[0] in p.stats ? p.stats[T.minStat[0]] : p.traits[T.minStat[0]]; if (cur < T.minStat[1]) return false; }
   return true;
 }
-function hire(p, track, level, salaryMul) {
+function hire(p, track, level, salaryMul, given) {
   const T = R.TRACKS[track];
   level = C.clamp(level === undefined ? trackLevelFor(p, track) : level, 0, T.levels.length - 1);
   if (p.job) p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "changement" });
   const [title, sal] = T.levels[level];
   p.job = { track, level, title, salary: Math.round(sal * (salaryMul || 1)), since: p.age, perf: 50 };
+  try { const rng = require("./core").rngOf ? require("./core").rngOf(p) : Math.random; require("./employeurs").apply(p, T, rng, level, given); } catch (e) { /* employeur par défaut */ }
   p.retired = false;
   p.exp = p.exp || {};
   require("./pro").lift(p, false);
@@ -99,6 +100,7 @@ function setLevel(p, level) {
   const prevLevel = p.job.level;
   p.job.level = level;
   p.job.title = T.levels[level][0];
+  try { require("./employeurs").apply(p, T, Math.random, level, level > prevLevel && p.job.club ? null : { boss: p.job.boss, city: p.job.city, club: p.job.club }); } catch (e) { /* titre par défaut */ }
   p.job.salary = Math.round(T.levels[level][1] * mul);
   if (level > prevLevel) require("./pro").lift(p, true); else require("./pro").lift(p, false);
 }
@@ -176,7 +178,7 @@ function applyFx(g, p, fx, x) {
       case "next": x.next = Array.isArray(v) ? pick(rng, v) : v; break;
       case "job": {
         if (typeof v === "string") { const [tr, lv] = v.split(":"); hire(p, tr, lv === undefined ? undefined : Number(lv)); }
-        else hire(p, v.track, v.level, v.mul);
+        else hire(p, v.track, v.level, v.mul, v.boss ? { boss: v.boss, city: v.city, club: v.club } : null);
         if (R.TRACKS[p.job.track].illicit) p.flags.illicite = 1;
         break;
       }
@@ -238,7 +240,7 @@ function applyFx(g, p, fx, x) {
       case "badge": p.badges[v] = (p.badges[v] || 0) + 1; break;
       case "home": p.home = v; break;
       case "city": p.city = typeof v === "string" ? v : pick(rng, require("./pools").POOLS.villes); break;
-      case "lifestyle": p.lifestyle = v; break;
+      case "lifestyle": break;
       case "placer": {
         const spec = val(v, p, x, g);
         if (!spec || !spec.amount || spec.amount < 1 || !R.ASSET_KINDS[spec.kind]) break;
@@ -271,4 +273,4 @@ function giveDiploma(p, id) {
   p.school.edu = Math.max(p.school.edu, D.rank);
 }
 
-module.exports = { applyFx, ITEMS, addAsset, hire, setLevel, canWork, trackLevelFor, giveDiploma, val, NUM_STATS, NUM_TRAITS };
+module.exports = { becauseText, applyFx, ITEMS, addAsset, hire, setLevel, canWork, trackLevelFor, giveDiploma, val, NUM_STATS, NUM_TRAITS };

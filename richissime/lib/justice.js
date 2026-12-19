@@ -44,7 +44,7 @@ const CHANNELS = {
   facade: { l: "Entreprise en façade", ic: "🏭", fee: 0.08, cap: 80000, d: "Tes recettes passent par une vraie entreprise que tu possèdes. Frais de 8 pour cent, 80 000 euros par an au plus, et il faut une entreprise." },
 };
 function feeFactor(p) { return Math.max(0.2, 1 - (p.launderDiscount || 0)); }
-function launderVia(g, p, amount, channel) {
+function launderVia(g, p, amount, channel, quiet) {
   const ch = CHANNELS[channel];
   if (!ch) return { ok: false, error: "Canal inconnu." };
   let a = Math.min(dirty(p), Math.max(0, Math.floor(Number(amount) || 0)));
@@ -56,7 +56,7 @@ function launderVia(g, p, amount, channel) {
     p.launderedFacade = (p.launderedFacade || 0) + a;
   }
   const r = launder(g, p, a, ch.fee * feeFactor(p));
-  try { const PS = require("./pro").state(p); PS.heat = Math.min(100, (PS.heat || 0) + Math.min(6, a / 60000) * (1 - GF.mod(p, "heat"))); } catch (e) { /* jauge absente */ }
+  if (!quiet) try { const PS = require("./pro").state(p); PS.heat = Math.min(100, (PS.heat || 0) + Math.min(6, a / 60000) * (1 - GF.mod(p, "heat"))); } catch (e) { /* jauge absente */ }
   return { ok: true, used: r.used, net: r.net, channel: ch.l };
 }
 
@@ -197,9 +197,20 @@ function onRelease(g, p, rep) {
 }
 
 // ---------- chaque année dehors ----------
+// Blanchiment automatique, chaque année, sans clic et sans risque supplémentaire. Les frais restent perdus.
+function autoLaunder(g, p, rep) {
+  const d = dirty(p);
+  if (p.prison || d < 1000) return;
+  let left = d, got = 0, fees = 0;
+  const hasCo = p.assets.some((x) => x.kind === "entreprise" && !x.partnerCompany && x.value > 0);
+  const order = hasCo ? ["facade", "resto"] : ["resto"];
+  order.forEach((k) => { if (left < 500) return; const r = launderVia(g, p, left, k, true); if (r.ok) { left -= r.used; got += r.net; fees += r.used - r.net; } });
+  if (got > 0 && got + fees >= 5000) rep.lines.push("🧺 Ton argent sale passe discrètement par des circuits propres. " + C.fmt(got + fees) + " traités, " + C.fmt(got) + " récupérés, " + C.fmt(fees) + " de frais.");
+}
 function yearly(g, p, rep) {
   const rng = g.rng;
   const PS = require("./pro").state(p);
+  if (!p.bot) autoLaunder(g, p, rep);
   // l'argent sale peut disparaître
   const d = dirty(p);
   if (d > 20000 && !p.prison) {
@@ -231,7 +242,7 @@ function yearly(g, p, rep) {
 
 // couverture automatique d'un découvert avec l'argent sale (au prix d'une commission)
 function coverDeficit(p, rep) {
-  if (p.cash >= 0 || dirty(p) <= 0 || p.noAutoLaunder) return;
+  if (p.cash >= 0 || dirty(p) <= 0) return;
   const need = -p.cash;
   const usable = Math.min(dirty(p), Math.ceil(need / 0.7));
   const got = Math.round(usable * 0.7);

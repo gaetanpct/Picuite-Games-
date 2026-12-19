@@ -241,13 +241,12 @@ class Game {
     this._beginRound();
   }
 
-  // Un humain mort avant 55 ans reprend la vie d'une IA au hasard. Sa partie d'origine reste celle qui compte.
+  // Un humain mort, quel que soit son âge, reprend la vie d'une IA au hasard. Sa partie d'origine reste celle qui compte.
   _relayCheck() {
     if (!this.relay) { this.relay = {}; this.relayOf = {}; }
     this.players.forEach((h) => {
       if (h.bot || h.alive || h.relayDone || !h.death || h.death.survivor) return;
       h.relayDone = true;
-      if (h.death.age >= 55 || this.settings.ending === "vote" && false) return;
       const cands = this.alivePlayers().filter((q) => q.bot && q.relayOf === undefined);
       if (!cands.length) return;
       const q = cands[Math.floor(this.rng() * cands.length)];
@@ -572,7 +571,6 @@ class Game {
     // le bot gère un peu son argent
     this._botLaunder(p);
     if (p.bot) PL.botPlay(this, p);
-    if (p.bot && p.persona && p.age >= 18) { const ls = PERSO.lifestyleFor(p, p.lastNetSalary || 0); if (ls && R.LIFESTYLES[ls] && p.lifestyle !== ls && !(p.mem && p.mem.strain)) p.lifestyle = ls; }
     if (careful) this._pilotFinance(p); else { if (p.cash > 8000 && rng() < 0.4) social.botFinance(this, p); }
     let act = null;
     if ((!silent || p.bot) && this.alivePlayers().length > 1 && rng() < (careful ? 0.45 : social.botActChance(this, p)) * PERSO.f(p, "act", 1)) act = social.botAction(this, p, careful);
@@ -671,11 +669,26 @@ class Game {
     if (pr.hook && hookFlags[pr.hook]) { p.flags[hookFlags[pr.hook]] = 1; p.flagTtl[hookFlags[pr.hook]] = 1; }
     if (!isPro) p.project = pr.id;
     p.lifeDone[pr.id] = this.round;
+    this._planEcho(p, pr);
     if (pr.flag) { p.flags[pr.flag] = 1; p.flagTtl[pr.flag] = 1; }
     if (pr.scene) {
       const s = typeof pr.scene === "function" ? pr.scene(p, this) : pr.scene;
       (Array.isArray(s) ? s : [s]).forEach((f) => { if (f) p.forced.push(typeof f === "string" ? { id: f } : f); });
     }
+  }
+
+  // Un choix peut avoir un écho des années plus tard, avec la phrase « parce que tu as choisi ... »
+  _planEcho(p, pr) {
+    try {
+      const pending = p.queue.filter((q) => /^echo_/.test(q.id));
+      if (pending.length >= 2 || p.prison || this.rng() > 0.28) return;
+      const cands = kit.EVENTS.filter((e) => e.echo === pr.grp && !pending.some((q) => q.id === e.id) && !(p.seen && p.seen[e.id] && this.round - p.seen[e.id] < 6));
+      if (!cands.length) return;
+      const e = cands[Math.floor(this.rng() * cands.length)];
+      const lab = typeof pr.l === "function" ? pr.l(p, this) : pr.l;
+      const d = 2 + Math.floor(this.rng() * 8);
+      p.queue.push({ id: e.id, at: p.age + d, slots: null, because: FX.becauseText(p, { choiceLabel: lab }, {}, d) });
+    } catch (err) { /* un écho manqué ne bloque jamais l'année */ }
   }
 
   // ---------- finance (instantané pendant l'agenda) ----------
@@ -717,17 +730,9 @@ class Game {
         p.cash -= amt; p.debt -= amt;
         return { ok: true };
       }
-      case "lifestyle": {
-        if (!R.LIFESTYLES[op.value]) return { ok: false };
-        p.lifestyle = op.value; return { ok: true };
-      }
       case "venture": return PL.buy(this, p, op);
-      case "venturemgr": return PL.setManager(this, p, op);
       case "venturesell": { const a = p.assets.find((x) => x.id === op.id && x.venture); if (!a) return { ok: false, error: "Placement introuvable." }; return PL.sell(this, p, a); }
       case "drill": return PL.drill(this, p, op);
-      case "blacklend": return PL.blackLend(this, p, op);
-      case "blackborrow": return p.bankrupt ? { ok: false, error: "Tu es en faillite personnelle." } : PL.blackBorrow(this, p, op);
-      case "blackrepay": return PL.blackRepay(this, p, op);
       case "launder": return JU.launderVia(this, p, op.amount, op.channel);
       case "autolaunder": p.noAutoLaunder = !op.value; return { ok: true };
       case "heir": {
@@ -1248,35 +1253,7 @@ class Game {
   }
 
   // Effets du train de vie. Le luxe ouvre des portes mais coûte et expose
-  _lifestyleYear(p, rep) {
-    if (p.prison || p.age < 18) return;
-    const rng = this.rng, PS = require("./pro").state(p), ls = p.lifestyle;
-    const st = (k, d) => { p.stats[k] = C.clamp(p.stats[k] + d, 0, 100); };
-    if (ls === "frugal") {
-      p.traits.prudent = C.clamp(p.traits.prudent + 0.8, 0, 100);
-      if (rng() < 0.18) { st("sante", 1); }
-      if (rng() < 0.12) { const g1 = Math.round(Math.max(0, Math.min(p.cash, 40000)) * 0.03); if (g1 > 100) { p.cash += g1; rep.income += g1; rep.lines.push("🥔 Ta vie sobre te laisse de la marge. Tu mets de côté " + C.fmt(g1) + " de plus."); } }
-      if (rng() < 0.10) st("repute", -1);
-      return;
-    }
-    if (ls !== "luxe" && ls !== "folie") return;
-    const big = ls === "folie";
-    st("repute", big ? (rng() < 0.7 ? 2 : -1) : (rng() < 0.65 ? 1.5 : 0));
-    st("charme", big ? 0.6 : 0.4);
-    PS.net = Math.min(100, PS.net + (big ? 3 : 2));
-    if (rng() < (big ? 0.2 : 0.15)) {
-      PS.net = Math.min(100, PS.net + 3); st("bonheur", 3);
-      rep.lines.push(big ? "🥂 Une soirée privée te met en contact avec des gens très haut placés. Un nouveau projet professionnel devient possible." : "🥂 Ton train de vie te fait croiser des gens utiles. Un contact intéressant pour tes projets.");
-      if (rng() < 0.4) { const nf = C.getOrMakeNpc(p, rng, "friend"); if (nf) nf.close = C.clamp(nf.close + 8, 0, 100); }
-    }
-    if (rng() < (big ? 0.25 : 0.12)) {
-      const extra = Math.round(Math.max(1500, Math.min(60000, Math.max(0, p.cash) * (big ? 0.06 : 0.03))));
-      p.cash -= extra; rep.expenses += extra; st("bonheur", -2);
-      if (big && rng() < 0.4) { st("repute", -6); st("sante", -2); rep.lines.push("📸 Une soirée trop arrosée fait scandale. Les photos circulent, ta santé et ta réputation prennent un coup."); }
-      else rep.lines.push("💸 Tu as dépensé sans compter cette année, " + C.fmt(extra) + " de plus que prévu. Les jaloux commencent à parler.");
-    }
-    if (big) st("sante", -1.2);
-  }
+  _lifestyleYear() {}
 
   // La réputation revient vers un niveau moyen, plus vite quand elle est basse. Elle pèse sur les offres et les promotions
   _reputationYear(p, rep) {
@@ -1418,7 +1395,7 @@ class Game {
     // dépenses de vie
     let cost = 0;
     if (!p.prison && p.age >= 18) {
-      const L = R.LIFESTYLES[p.lifestyle];
+      p.lifestyle = "normal"; const L = R.LIFESTYLES.normal;
       // le train de vie suit le revenu net propre, jamais l'argent sale
       const ns = p.lastNetSalary || 0;
       let base = 14500 * (L.needs || 1) + R.comfortOf(ns) * (L.comfort || 1);
@@ -1435,13 +1412,15 @@ class Game {
       if (p.retired) base *= 0.9;
       base *= 1 + GF.mod(p, "expense");
       cost = Math.round(base);
+      // quand les revenus sont faibles, on se serre la ceinture au lieu de s'endetter, sauf si on a de l'argent de côté
+      cost = Math.min(cost, Math.round(Math.max(7500, 0.92 * Math.max(0, rep.income) + 0.05 * Math.max(0, p.cash))));
       // charge sur la fortune propre des trains de vie hauts (résidences, personnel, yacht)
       if (L.wealth) cost += Math.round(L.wealth * Math.max(0, JU.cleanWorth(p) - 200000));
     } else if (p.age < 18) {
       // l'argent de poche
       const ap = p.flags.classe_aisee ? 400 : p.flags.classe_modeste ? 90 : 200;
       if (p.age >= 8) { p.cash += ap; rep.income += ap; }
-      cost = p.age >= 8 ? Math.round(ap * 0.8 * (R.LIFESTYLES[p.lifestyle].cost > 1 ? 1.15 : 1)) : 0;
+      cost = p.age >= 8 ? Math.round(ap * 0.8 * 1) : 0;
     }
     p.cash -= cost; rep.expenses += cost;
     // inflation sur l'argent qui dort, et charges des grandes fortunes
@@ -1450,16 +1429,16 @@ class Game {
     if (nw > 150000) {
       // charges d'une fortune, qui s'allègent chez les très grandes fortunes (elles s'organisent)
       const seg = (lo, hi, r) => Math.max(0, Math.min(nw, hi) - lo) * r;
-      const wt = Math.round(seg(150000, 1e6, 0.01) + seg(1e6, 4e6, 0.025) + seg(4e6, 3e7, 0.042) + seg(3e7, 3e8, 0.017) + seg(3e8, 1e12, 0.007));
+      let wt = Math.round(seg(150000, 1e6, 0.005) + seg(1e6, 4e6, 0.012) + seg(4e6, 3e7, 0.016) + seg(3e7, 3e8, 0.007) + seg(3e8, 1e12, 0.003));
+      wt = Math.min(wt, Math.round(0.006 * nw + 0.3 * Math.max(0, rep.income)));
       p.cash -= wt; rep.expenses += wt;
       if (wt >= 5000) rep.lines.push("🏛️ Impôts et charges liés à ta fortune, " + C.fmt(wt) + " cette année.");
     }
     // bonheur selon le niveau de vie
-    p.stats.bonheur = C.clamp(p.stats.bonheur + R.LIFESTYLES[p.lifestyle].bonheur, 0, 100);
+    p.stats.bonheur = C.clamp(p.stats.bonheur, 0, 100);
     this._lifestyleYear(p, rep);
     this._reputationYear(p, rep);
     // découvert, ensuite couvert par la vente d'actifs liquides
-    const strained = p.cash < 0;
     if (p.cash < 0) {
       const liq = p.assets.filter((a) => (R.ASSET_KINDS[a.kind] || {}).liquid && a.value > 0).sort((a, b) => b.value - a.value);
       let sold = 0; const names = [];
@@ -1473,16 +1452,6 @@ class Game {
     }
     // en dernier recours seulement, l'argent sale passe par des circuits discrets (avec une commission), sauf si le joueur l'a interdit
     JU.coverDeficit(p, rep);
-    // un train de vie trop haut pour les moyens finit par céder, après deux années de suite à puiser dans ses réserves
-    if (p.lifestyle === "luxe" || p.lifestyle === "folie") {
-      p.mem.strain = (strained || p.cash < 0) ? (p.mem.strain || 0) + 1 : 0;
-      if (p.mem.strain >= 2) {
-        p.mem.strain = 0;
-        const was = p.lifestyle; p.lifestyle = was === "folie" ? "luxe" : "normal";
-        p.stats.repute = C.clamp(p.stats.repute - (was === "folie" ? 8 : 3), 0, 100); p.stats.bonheur = C.clamp(p.stats.bonheur - 4, 0, 100);
-        rep.lines.push(was === "folie" ? "🚪 Les huissiers frappent à la porte. Le yacht est vendu, les domestiques partent, tu redescends au train de vie luxueux sous les moqueries." : "🚪 Tes finances ne suivent plus. Tu reviens à un train de vie normal.");
-      }
-    } else p.mem.strain = 0;
     // découvert et intérêts
     if (p.cash < 0) { p.debt += Math.round(-p.cash); p.cash = 0; }
     if (p.debt > 0) {
@@ -1506,7 +1475,6 @@ class Game {
     let drift = 0;
     if (a > 30) drift -= (a - 30) * 0.045;
     drift += (p.stats.sport - 50) * 0.012;
-    if (p.lifestyle === "folie") drift -= 0.8;
     if (p.stats.bonheur < 25) drift -= 1;
     if (p.stats.bonheur > 75) drift += 0.4;
     drift += (rng() - 0.5) * 2 + GF.mod(p, "health");

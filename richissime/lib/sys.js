@@ -20,8 +20,8 @@ function jobhunt(g, p, vals) {
   offs.forEach((o) => {
     const T = R.TRACKS[o.track];
     const tail = o.why ? ", " + o.why : "";
-    choices.push(Ch("Accepter le poste de " + o.title.toLowerCase() + " chez " + o.boss + " pour " + C.fmt(o.salary) + " par an" + tail, T.ic,
-      [O(1, "Tu signes ton contrat. Te voilà " + o.title.toLowerCase() + " chez " + o.boss + ", " + (o.salary >= 60000 ? "avec un salaire dont tu te souviendras." : o.salary >= 25000 ? "avec un salaire correct et un badge." : "avec un petit salaire, mais un vrai début."), { job: { track: o.track, level: o.level, mul: o.mulReal }, bonheur: 3, flag: "nouveau_job", unflag: "piston", arcreset: ["emploi_essais"] })]));
+    choices.push(Ch("Accepter le poste de " + o.title.toLowerCase() + " " + o.bossAt + " pour " + C.fmt(o.salary) + " par an" + tail, T.ic,
+      [O(1, "Tu signes ton contrat. Te voilà " + o.title.toLowerCase() + " " + o.bossAt + ", " + (o.salary >= 60000 ? "avec un salaire dont tu te souviendras." : o.salary >= 25000 ? "avec un salaire correct et un badge." : "avec un petit salaire, mais un vrai début."), { job: { track: o.track, level: o.level, mul: o.mulReal, boss: o.boss, city: o.city, club: o.club }, bonheur: 3, flag: "nouveau_job", unflag: "piston", arcreset: ["emploi_essais"] })]));
   });
   choices.push(Ch("Refuser et continuer à chercher", "🙅", [O(1, "Tu gardes ta liberté pour l'instant. D'autres offres arriveront.", { bonheur: -1, arc: { emploi_essais: 1 } })]));
   let t;
@@ -36,23 +36,27 @@ function jobswitch(g, p) {
   const rng = g.rng;
   const T = R.TRACKS[p.job.track];
   const choices = [];
-  const boss1 = pick(rng, POOLS.boites), boss2 = pick(rng, POOLS.boites);
+  const EM = require("./employeurs");
+  const nl0 = Math.min(T.levels.length - 1, p.job.level + 1);
+  const e1 = EM.bossFor(rng, p.job.track, nl0, !!T.illicit), e2 = EM.bossFor(rng, p.job.track, p.job.level, !!T.illicit);
   const nl = p.job.level + 1;
   if (nl < T.levels.length && (!T.gate || T.gate[nl] <= p.school.edu)) {
     const sal = Math.round(Math.max(p.job.salary * 1.12, T.levels[nl][1] * (0.95 + rng() * 0.15)) / 100) * 100;
-    choices.push(Ch("Devenir " + T.levels[nl][0].toLowerCase() + " chez " + boss1 + " pour " + C.fmt(sal) + " par an", T.ic,
-      [O(1, "Tu quittes ton ancien patron avec un pot de départ plein de sourires crispés. Te voilà " + T.levels[nl][0].toLowerCase() + " chez " + boss1 + ".", { job: { track: p.job.track, level: nl, mul: sal / T.levels[nl][1] }, bonheur: 4, ambition: 2 })]));
+    const t1 = EM.titleFor(p.job.track, nl, T.levels[nl][0], e1.city).toLowerCase(), w1 = EM.chez(p.job.track, e1.boss);
+    choices.push(Ch("Devenir " + t1 + " " + w1 + " pour " + C.fmt(sal) + " par an", T.ic,
+      [O(1, "Tu quittes ton ancien patron avec un pot de départ plein de sourires crispés. Te voilà " + t1 + " " + w1 + ".", { job: { track: p.job.track, level: nl, mul: sal / T.levels[nl][1], boss: e1.boss, city: e1.city, club: e1.club }, bonheur: 4, ambition: 2 })]));
   }
   const sal2 = Math.round(p.job.salary * (1.1 + rng() * 0.15) / 100) * 100;
-  choices.push(Ch("Garder ton poste de " + p.job.title.toLowerCase() + " chez " + boss2 + " pour " + C.fmt(sal2) + " par an", T.ic,
-    [O(1, "Même métier, autre entreprise, meilleure paye. Ton ancien patron te souhaite bonne chance avec un visage d'enterrement.", { job: { track: p.job.track, level: p.job.level, mul: sal2 / T.levels[p.job.level][1] }, bonheur: 3 })]));
+  const t2 = EM.titleFor(p.job.track, p.job.level, T.levels[p.job.level][0], e2.city).toLowerCase(), w2 = EM.chez(p.job.track, e2.boss);
+  choices.push(Ch("Garder ton poste de " + t2 + " " + w2 + " pour " + C.fmt(sal2) + " par an", T.ic,
+    [O(1, "Même métier, autre employeur, meilleure paye. Ton ancien patron te souhaite bonne chance avec un visage d'enterrement.", { job: { track: p.job.track, level: p.job.level, mul: sal2 / T.levels[p.job.level][1], boss: e2.boss, city: e2.city, club: e2.club }, bonheur: 3 })]));
   if (rng() < 0.6) {
     const alt = jobs.offers(g, p, { n: 1 })[0];
     if (alt) {
       const AT = R.TRACKS[alt.track];
       const altSal = Math.round(Math.max(alt.salary, p.job.salary * 0.9) / 100) * 100;
-      choices.push(Ch("Changer de voie, " + alt.title.toLowerCase() + " chez " + alt.boss + " pour " + C.fmt(altSal) + " par an" + (alt.why ? ", " + alt.why : ""), AT.ic,
-        [O(1, "Tu changes complètement de décor. C'est un peu fou, très excitant, et ta famille te regarde avec une inquiétude affectueuse.", { job: { track: alt.track, level: alt.level, mul: altSal / AT.levels[alt.level][1] }, bonheur: 4, courage: 2 })]));
+      choices.push(Ch("Changer de voie, " + alt.title.toLowerCase() + " " + alt.bossAt + " pour " + C.fmt(altSal) + " par an" + (alt.why ? ", " + alt.why : ""), AT.ic,
+        [O(1, "Tu changes complètement de décor. C'est un peu fou, très excitant, et ta famille te regarde avec une inquiétude affectueuse.", { job: { track: alt.track, level: alt.level, mul: altSal / AT.levels[alt.level][1], boss: alt.boss, city: alt.city, club: alt.club }, bonheur: 4, courage: 2 })]));
     }
   }
   choices.push(Ch("Rester où tu es", "🙂", [O(1, "Tu déclines poliment. Ton patron l'apprend et te propose une petite augmentation pour la peine.", { raise: 0.04, perf: 4, bonheur: 1 })]));
@@ -96,7 +100,7 @@ function startup(g, p) {
   secs.forEach((s, i) => {
     const inv = useTiers[Math.min(useTiers.length - 1, Math.max(0, useTiers.length - 1 - (i % useTiers.length)))];
     if (inv > p.cash) return;
-    const name = pick(rng, POOLS.boites);
+    const name = pick(rng, ["Maison", "Atelier", "Établissements", "Groupe", "Compagnie", "Studio"]) + " " + pick(rng, POOLS.noms).replace(/^de la /, "").replace(/^de /, "");
     const good = Math.round(inv * s.hi), mid = Math.round(inv * 1.1), bad = Math.round(inv * s.lo);
     const fxBase = { ambition: 3 };
     const jobFx = p.job ? {} : { job: { track: "libre", level: 0 } };

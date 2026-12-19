@@ -80,13 +80,19 @@ function offersFor(g, p) {
   const rng = g.rng, net = Math.max(1, C.netWorth(p));
   const out = [];
   const budget = Math.max(0, p.cash + 1.5 * Math.max(0, net * 0.4));
-  const price = (r, t) => roundTo(r[0] + (r[1] - r[0]) * (t !== undefined ? t : Math.pow(rng(), 1.7)));
-  const afford = (c) => c <= budget * (net > 3e6 ? 1 : 0.7);
-  // commerces, quatre à cinq offres
-  const shops = SHOPS.filter((s) => s.cost[0] <= budget * 0.9 && (s.tier <= 2 || net >= (s.tier === 3 ? 1.2e6 : 6e6))).sort(() => rng() - 0.5).slice(0, 5);
-  shops.forEach((s) => { const c = price(s.cost); if (afford(c)) out.push({ ...s, cat: "commerce", cost: c, name: s.l }); });
-  if (net >= 120000) LANDS.slice().sort(() => rng() - 0.5).slice(0, 2).forEach((s) => { const c = price(s.cost); if (afford(c)) out.push({ ...s, cat: "terres", cost: c, name: s.l }); });
-  if (net >= 40000) COLLECTIONS.slice().sort(() => rng() - 0.5).slice(0, 3).forEach((s) => { const c = price(s.cost); if (afford(c) && c >= 1500) out.push({ ...s, cat: "collection", cost: c, name: s.l }); });
+  // jamais deux fois le même nom ni le même type que ce que le joueur possède déjà
+  const ownedNames = new Set(p.assets.map((a) => a.name));
+  const ownedTypes = new Set(p.assets.filter((a) => a.venture).map((a) => a.venture.type));
+  const fresh = (s) => !ownedNames.has(s.l) && !ownedTypes.has(s.id);
+  // un prix toujours à l'échelle de la fortune, pour ne pas proposer un kebab à un milliardaire
+  const price = (r, floor) => { const lo = Math.max(r[0], floor || 0); if (lo > r[1]) return null; return roundTo(lo + (r[1] - lo) * Math.pow(rng(), 1.7)); };
+  const afford = (c) => c !== null && c <= budget * (net > 3e6 ? 1 : 0.7);
+  const shuffle = (a) => a.slice().sort(() => rng() - 0.5);
+  // commerces, trois à quatre offres
+  const shops = shuffle(SHOPS.filter((s) => fresh(s) && s.cost[0] <= budget * 0.9 && (s.tier <= 2 || net >= (s.tier === 3 ? 1.2e6 : 6e6)))).map((s) => ({ s, c: price(s.cost, net * 0.02) })).filter((x) => afford(x.c)).slice(0, 4);
+  shops.forEach((x) => out.push({ ...x.s, cat: "commerce", cost: x.c, name: x.s.l }));
+  if (net >= 120000) shuffle(LANDS.filter(fresh)).map((s) => ({ s, c: price(s.cost, net * 0.02) })).filter((x) => afford(x.c)).slice(0, 2).forEach((x) => out.push({ ...x.s, cat: "terres", cost: x.c, name: x.s.l }));
+  if (net >= 40000) shuffle(COLLECTIONS.filter(fresh)).map((s) => ({ s, c: price(s.cost, Math.max(1500, net * 0.004)) })).filter((x) => afford(x.c)).slice(0, 2).forEach((x) => out.push({ ...x.s, cat: "collection", cost: x.c, name: x.s.l }));
   // clubs réels
   if (net >= 600000) {
     const LI = require("./lieux");
@@ -98,11 +104,11 @@ function offersFor(g, p) {
       const lv = lvls[lvls.length - 1], club = pickOf(rng, lv[1]);
       const base = [250000, 3000000, 25000000, 400000000][lv[0]] || 250000;
       const c = roundTo(base * (0.8 + rng() * 0.5));
-      if (c <= budget * 0.9 && !out.some((o) => o.name === club[0])) out.push({ id: "club_" + sp, cat: "club", l: club[0], name: club[0], ic: sp === "rugby" ? "🏉" : "⚽", cost: c, sport: sp, level: lv[0], city: club[1], kind: "club", d: "Un vrai club à la ville de " + club[1] + ". Entre promotions, relégations et trophées, les caisses suivent rarement le cœur." });
+      if (c <= budget * 0.9 && !ownedNames.has(club[0]) && !out.some((o) => o.name === club[0])) out.push({ id: "club_" + sp, cat: "club", l: club[0], name: club[0], ic: sp === "rugby" ? "🏉" : "⚽", cost: c, sport: sp, level: lv[0], city: club[1], kind: "club", d: "Un vrai club de la ville de " + club[1] + ". Entre promotions, relégations et trophées, les caisses suivent rarement le cœur." });
     }
   }
-  // ressources
-  if (net >= 5e6) RESOURCES.slice().sort(() => rng() - 0.5).slice(0, 2).forEach((s) => { const c = price(s.cost); if (c <= budget * 1.2) out.push({ ...s, cat: "ressource", cost: c, name: s.l }); });
+  // ressources, plus rares
+  if (net >= 8e6 && rng() < 0.6) shuffle(RESOURCES.filter(fresh)).map((s) => ({ s, c: price(s.cost, net * 0.05) })).filter((x) => x.c !== null && x.c <= budget * 1.2).slice(0, 1).forEach((x) => out.push({ ...x.s, cat: "ressource", cost: x.c, name: x.s.l }));
   return out;
 }
 
@@ -117,7 +123,7 @@ function buy(g, p, op) {
   if (p.bankrupt) return { ok: false, error: "Tu es en faillite personnelle, tu ne peux rien acheter." };
   const offer = ensureOffers(g, p).find((o) => o.oid === Number(op.oid));
   if (!offer) return { ok: false, error: "Cette offre n'existe plus." };
-  const mgr = MGR[op.mgr] ? op.mgr : "hon";
+  const mgr = "hon"; // une seule gestion, plus de choix à faire
   const credit = !!op.credit && (offer.cat === "ressource" || offer.cat === "club" || offer.cat === "commerce");
   const down = credit ? Math.ceil(offer.cost * 0.3) : offer.cost;
   if (p.cash < down) return { ok: false, error: credit ? "Il faut au moins 30 % en apport." : "Il te manque de l'argent." };
@@ -131,28 +137,25 @@ function buy(g, p, op) {
   return { ok: true };
 }
 
-function setManager(g, p, op) {
-  const a = p.assets.find((x) => x.id === op.id && x.venture);
-  if (!a || !MGR[op.mgr] || a.venture.cat === "collection") return { ok: false, error: "Placement introuvable." };
-  a.venture.mgr = op.mgr; return { ok: true };
-}
+function setManager() { return { ok: false, error: "La gestion est automatique." }; }
 
-// forage ou prospection financé par un emprunt
+// forage ou prospection financé par un emprunt. Rare, mesuré, et jamais deux années de suite
 function drill(g, p, op) {
   const a = p.assets.find((x) => x.id === op.id && x.venture && x.venture.cat === "ressource");
   if (!a) return { ok: false, error: "Concession introuvable." };
-  if (a.venture.drilled === g.round) return { ok: false, error: "Une campagne par an." };
+  if (a.venture.producing) return { ok: false, error: "Cette concession produit déjà." };
+  if (a.venture.drilledAge !== undefined && p.age - a.venture.drilledAge < 3) return { ok: false, error: "Une campagne tous les trois ans au plus." };
   const cost = Math.round(a.value * 0.25);
   const down = Math.round(cost * 0.3);
   if (p.cash < down) return { ok: false, error: "Il faut au moins " + C.fmt(down) + " en apport." };
-  p.cash -= down; p.debt += cost - down; a.venture.drilled = g.round; a.venture.drill = (a.venture.drill || 0) + 1;
+  p.cash -= down; p.debt += cost - down; a.venture.drilled = g.round; a.venture.drilledAge = p.age; a.venture.drill = (a.venture.drill || 0) + 1;
   const rng = g.rng;
-  const hit = rng() < 0.3;
-  if (hit) {
-    const m = 3 + rng() * 6; a.value = Math.round(a.value * m); a.venture.producing = true;
-    p.yearLog.push("🛢️ La campagne sur " + a.name + " frappe un grand coup, la valeur est multipliée par " + Math.round(m) + ".");
-  } else if (rng() < 0.5) { a.value = Math.round(a.value * 0.55); p.yearLog.push("🕳️ La campagne sur " + a.name + " tombe à vide. La concession perd presque la moitié de sa valeur."); }
-  else p.yearLog.push("🕳️ La campagne sur " + a.name + " ne donne rien. Tu as emprunté pour rien.");
+  const paid = "Coût " + C.fmt(cost) + ", dont " + C.fmt(down) + " payés et " + C.fmt(cost - down) + " empruntés.";
+  if (rng() < 0.22) {
+    const m = 2 + rng() * 2; a.value = Math.round(a.value * m); a.venture.producing = true;
+    p.yearLog.push("🛢️ La campagne sur " + a.name + " trouve de quoi produire, la valeur est multipliée par " + m.toFixed(1).replace(".", ",") + ". " + paid);
+  } else if (rng() < 0.5) { a.value = Math.round(a.value * 0.6); p.yearLog.push("🕳️ La campagne sur " + a.name + " tombe à vide et la concession perd 40 % de sa valeur. " + paid); }
+  else p.yearLog.push("🕳️ La campagne sur " + a.name + " ne donne rien. " + paid + " La dette reste à ta charge.");
   return { ok: true };
 }
 
@@ -168,6 +171,7 @@ function yearly(g, p, rep) {
   const rng = g.rng; const M = g.market || 0;
   p.assets.forEach((a) => {
     const v = a.venture; if (!v) return;
+    if (v.cat === "pret") { p.dirty = (p.dirty || 0) + a.value; a.value = 0; return; } // ancien prêt au noir, rendu en argent sale
     const line = (t) => rep.lines.push(a.ic + " " + t);
     const mg = MGR[v.mgr] || MGR.hon;
     let profit = 0;
@@ -209,12 +213,12 @@ function yearly(g, p, rep) {
       a.value = Math.round(a.value * (1 + 0.01 + 0.03 * gauss(rng)));
     } else if (v.cat === "ressource") {
       const price = 1 + M * 0.5 + 0.25 * gauss(rng);
-      const out = v.producing ? a.value * 0.11 * price * mg.mult : 0;
+      const out = v.producing ? a.value * 0.08 * price * mg.mult : 0;
       profit = out - a.value * 0.01;
       if (v.producing && rng() < 0.07) { const fine = Math.round(a.value * 0.1); profit -= fine; line("Un accident environnemental sur " + a.name + " te vaut " + C.fmt(fine) + " d'amende et beaucoup de mauvaise presse."); p.stats.repute = C.clamp(p.stats.repute - 6, 0, 100); }
       a.value = Math.round(a.value * (v.producing ? 1 + 0.03 * gauss(rng) : 1 + 0.04 + 0.12 * gauss(rng)));
       if (!v.producing && rng() < 0.05) { a.value = Math.round(a.value * 1.8); line("Des sondages prometteurs relancent l'intérêt pour " + a.name + "."); }
-    } else if (v.cat === "pret") {
+    } else if (v.cat === "pret_ancien") {
       profit = a.value * v.m;
       if (rng() < 0.1) { a.value = Math.round(a.value * 0.2); line("Ton emprunteur disparaît avec une partie de l'argent."); } else if (rng() < 0.06) { try { require("./pro").bump(p, { heat: 8 }); } catch (e) { /* jauge absente */ } line("Un recouvrement musclé attire l'attention de la police."); }
     }
@@ -231,44 +235,10 @@ function yearly(g, p, rep) {
   p.assets = p.assets.filter((a) => a.value > 0 || a.income || a.partnerCompany);
 }
 
-// ---- prêts au noir
-function blackLend(g, p, op) {
-  const amt = Math.floor(Number(op.amount) || 0);
-  if (amt < 5000) return { ok: false, error: "Minimum 5 000 €." };
-  if ((p.dirty || 0) < amt) return { ok: false, error: "Il faut de l'argent sale." };
-  p.dirty -= amt;
-  p.assets.push({ id: "a" + (++p.assetSeq), kind: "venture", name: "un prêt au noir", ic: "🤲", value: amt, cost: amt, upkeep: 0, income: 0, venture: { cat: "pret", type: "pret", mgr: "self", since: p.age, m: 0.25, log: [] }, info: "Tu prêtes de l'argent sale à 25 % par an. Certains ne rendent pas, et certains recouvrements font du bruit." });
-  return { ok: true };
-}
-function blackBorrow(g, p, op) {
-  const amt = Math.floor(Number(op.amount) || 0);
-  if (amt < 2000) return { ok: false, error: "Minimum 2 000 €." };
-  const cap = Math.max(20000, Math.round((p.lastNetSalary || 0) * 3));
-  if (amt > cap) return { ok: false, error: "Le prêteur ne te prête pas plus de " + C.fmt(cap) + "." };
-  p.cash += amt; p.blackDebt = (p.blackDebt || 0) + amt; p.blackSince = p.blackSince === undefined ? p.age : p.blackSince;
-  return { ok: true };
-}
-function blackRepay(g, p, op) {
-  const amt = Math.min(Math.floor(Number(op.amount) || 0), Math.floor(p.cash), Math.ceil(p.blackDebt || 0));
-  if (amt < 1) return { ok: false, error: "Rien à rembourser." };
-  p.cash -= amt; p.blackDebt -= amt; if (p.blackDebt <= 0) { p.blackDebt = 0; p.blackSince = undefined; }
-  return { ok: true };
-}
-
 // ---- dettes, saisies, faillite personnelle
 function debtCheck(g, p, rep) {
   const rng = g.rng, FX = require("./fx");
-  // le prêt au noir grossit vite et finit mal
-  if (p.blackDebt > 0) {
-    const i = Math.round(p.blackDebt * 0.35); p.blackDebt += i; rep.expenses += 0;
-    const pay = Math.min(p.blackDebt, Math.max(0, p.cash - 300)); if (pay > 0) { p.cash -= pay; p.blackDebt -= pay; rep.lines.push("🤲 Tu rembourses " + C.fmt(pay) + " à ton prêteur."); }
-    if (p.blackDebt <= 0) { p.blackDebt = 0; p.blackSince = undefined; }
-    else if (p.age - (p.blackSince || p.age) >= 2) {
-      const bad = rng();
-      if (bad < 0.5) { p.stats.sante = C.clamp(p.stats.sante - 18, 0, 100); p.stats.bonheur = C.clamp(p.stats.bonheur - 8, 0, 100); rep.lines.push("🧨 Les hommes de ton prêteur te rendent une visite très convaincante. Tu t'en sors à l'hôpital."); }
-      else { const take = Math.min(p.blackDebt, Math.round(C.assetsValue(p) * 0.5)); let taken = 0; p.assets.slice().sort((a, b) => b.value - a.value).forEach((a) => { if (taken < take && !a.partnerCompany) { taken += a.value; p.assets = p.assets.filter((x) => x !== a); } }); p.blackDebt = Math.max(0, p.blackDebt - taken); rep.lines.push("🧨 Ton prêteur se paie sur tes biens. " + C.fmt(taken) + " de biens disparaissent."); }
-    }
-  }
+  if (p.blackDebt > 0) { p.debt += Math.round(p.blackDebt); p.blackDebt = 0; p.blackSince = undefined; } // ancienne dette au noir, intégrée à la dette normale
   const net = C.netWorth(p);
   const sal = Math.max(0, p.lastNetSalary || 0);
   if (p.bankrupt) {
@@ -302,9 +272,9 @@ function botPlay(g, p) {
   const rng = g.rng;
   if (p.age < 25 || p.bankrupt || p.prison) return;
   p.assets.filter((a) => a.venture).forEach((a) => {
-    const v = a.venture; if (v.cat === "ressource" && !v.producing && !v.drilled && rng() < 0.4 && p.cash > a.value * 0.1) drill(g, p, { id: a.id });
+    const v = a.venture; if (v.cat === "ressource" && !v.producing && !v.drilled && rng() < 0.12 && p.cash > a.value * 0.1) drill(g, p, { id: a.id });
     if ((v.log.length >= 3 && v.log.slice(-3).every((x) => x < 0)) || a.value < a.cost * 0.4) if (rng() < 0.6) sell(g, p, a);
-    if (v.cat !== "collection" && v.mgr === "self" && rng() < 0.5) v.mgr = "hon";
+    
   });
   const net = C.netWorth(p);
   const owned = p.assets.filter((a) => a.venture).length;
@@ -316,4 +286,4 @@ function botPlay(g, p) {
   buy(g, p, { oid: o.oid, mgr: rng() < 0.7 ? "hon" : "brillant", credit: false });
 }
 
-module.exports = { SHOPS, LANDS, COLLECTIONS, RESOURCES, MGR, ensureOffers, buy, setManager, drill, sell, yearly, blackLend, blackBorrow, blackRepay, debtCheck, botPlay };
+module.exports = { SHOPS, LANDS, COLLECTIONS, RESOURCES, MGR, ensureOffers, buy, setManager, drill, sell, yearly, debtCheck, botPlay };

@@ -231,7 +231,7 @@ function tick(g) {
     // incidents d'une rivalité qui s'envenime
     const lv = level(bd);
     bd._lv = lv;
-    if (lv >= 1 && PROB[lv] > 0 && !a.prison && !b.prison && g.rng() < PROB[lv]) {
+    if (lv >= 1 && PROB[lv] > 0 && !a.prison && !b.prison && !(bd.tags.paix && g.round - bd.tags.paix <= 5) && g.rng() < PROB[lv]) {
       const [agg, vic] = aggressorOf(g, a, b);
       incident(g, agg, vic, bd, lv);
     }

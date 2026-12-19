@@ -9,6 +9,7 @@ const FILES = [
   "50_amour_sante_monde_sagas.js",
   "60_carrieres_exceptionnelles.js",
   "70_variantes_evenements.js",
+  "80_echos.js",
 ];
 const kit = require("../kit");
 const { ev, flash, O, C, D } = kit;

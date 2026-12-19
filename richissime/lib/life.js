@@ -54,7 +54,27 @@ function passion(p, pr) {
   return !!(t && t.v >= 0.9 && IN.domainsOfProject(pr).includes(t.d));
 }
 
+// Cohérence des propositions avec la vie réelle du joueur. Un sportif de haut niveau ne demande pas une augmentation à son patron,
+// un adulte en activité ne passe pas en alternance, une star ne détourne pas un budget de bureau.
+const EMPLOYEE_ONLY = new Set(["travail_carriere", "travail_augmentation", "travail_changer", "travail_demission", "travail_reseau", "heures_sup", "heures_sup_dette", "projet_fou", "syndicat", "mutation", "teletravail", "poste_prestige", "deux_boulots", "sabotage_collegue", "detournement", "fausse_maladie"]);
+const STUDENT_ONLY = (id) => /^(e_|a_)/.test(id) || ["stage", "formation_metier", "e_alternance"].includes(id);
+const SMALL_TRICKS = new Set(["magouille", "fausses_montres", "contrebande", "pari_clandestin", "faux_diplome", "casse_bande", "incendie_assurance", "fausse_maladie", "brocante", "vide_grenier", "entrer_mafia", "reseau_clandestin", "pari_fou"]);
+function coherent(g, p, pr) {
+  let PRO; try { PRO = require("./pro"); } catch (e) { return true; }
+  const ctxs = PRO.contexts(p), main = PRO.mainContext(p);
+  if (EMPLOYEE_ONLY.has(pr.id)) {
+    // des salariés seulement. Un artiste, un sportif, un indépendant, un patron ou un criminel n'ont pas de patron à convaincre
+    if (!p.job || !["bureau", "terrain"].includes(main)) return false;
+  }
+  if (STUDENT_ONLY(pr.id) && !ctxs.includes("etudes") && !ctxs.includes("apprenti")) return false;
+  if (/^sci_/.test(pr.id) && !(p.job && p.job.track === "science") && !(p.school.edu >= 4 && p.stats.intel >= 60)) return false;
+  if (/^esp_/.test(pr.id) && !(p.job && p.job.track === "astronaute") && !(p.school.edu >= 4 && p.stats.sport >= 55)) return false;
+  if (SMALL_TRICKS.has(pr.id) && p.job && p.job.level >= 3 && p.stats.repute >= 72 && ["scene", "sport"].includes(main)) return false;
+  return true;
+}
+
 function isEligible(g, p, pr) {
+  if (!coherent(g, p, pr)) return false;
   const inPrison = !!p.prison;
   const prisonOnly = !!(pr.need && pr.need.prison === true);
   if (inPrison !== prisonOnly && !pr.anywhere) return false;
@@ -77,6 +97,33 @@ function freshness(p, g, pr) {
   const done = p.lifeDone[pr.id];
   if (done !== undefined) { const gap = g.round - done; f *= gap <= 1 ? 0.2 : gap <= 3 ? 0.5 : 0.85; }
   return f;
+}
+
+// Goûts propres à chaque joueur et à chaque partie. Deux parties n'ont pas les mêmes propositions favorites, et une même proposition
+// qui revient trop souvent s'use. La vie du moment (célibat, enfants, santé, dettes, âge) oriente aussi les propositions.
+const frac = (seed, str) => { let h = seed | 0; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 2654435761); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return ((h >>> 0) % 10000) / 10000; };
+function tune(g, p, pr) {
+  if (p.tasteSeed === undefined) p.tasteSeed = Math.floor(g.rng() * 1e9);
+  let m = (0.45 + frac(p.tasteSeed, pr.id) * 1.3) * (0.55 + frac(p.tasteSeed, "g" + pr.grp) * 1.2);
+  const cnt = (p.lifeCount && p.lifeCount[pr.id]) || 0;
+  m /= 1 + 0.45 * cnt;
+  if (p.lifeSeen[pr.id] === undefined) m *= 1.35;
+  const kids = p.npcs.filter((n) => n.kind === "child" && n.alive && n.age < 18).length;
+  const single = !p.partner;
+  const t = pr.grp;
+  if (single && p.age >= 18 && p.age <= 42 && t === "amour") m *= 1.4;
+  if (p.partner && (t === "famille" || t === "voyage")) m *= 1.25;
+  if (kids && t === "famille") m *= 1.4;
+  if (p.stats.sante < 45 && t === "sante") m *= 2;
+  if (p.debt > 15000 && (pr.id === "epargne" || pr.id === "side" || pr.id === "petit_boulot")) m *= 1.8;
+  if (!p.job && !p.retired && p.age >= 18 && (t === "emploi" || t === "etudes")) m *= 1.5;
+  if (p.age >= 60 && (t === "sante" || t === "famille" || t === "culture" || t === "voyage")) m *= 1.35;
+  if (p.stats.bonheur < 35 && (t === "loisir" || t === "social" || t === "amour")) m *= 1.4;
+  return m;
+}
+function noteSeen(p, ids) {
+  p.lifeCount = p.lifeCount || {};
+  ids.forEach((id) => { p.lifeCount[id] = (p.lifeCount[id] || 0) + 1; });
 }
 
 function chosenRecently(p, g, pr) {
@@ -128,7 +175,7 @@ function offer(g, p) {
       const fit = pr.fit ? pr.fit(p, g) : 1;
       let lf = 1;
       if (pr.tag === "loufoque") lf = C.lerp([0, 0.4, 1, 2.2], p.cfg.loufoque) || 1;
-      return base * fit * lf * freshness(p, g, pr) * (0.65 + rng() * 0.7);
+      return base * fit * lf * tune(g, p, pr) * freshness(p, g, pr) * (0.65 + rng() * 0.7);
     });
     const total = ws.reduce((a, b) => a + b, 0);
     if (total <= 0) break;
@@ -137,8 +184,18 @@ function offer(g, p) {
     const pr = rest.splice(idx, 1)[0];
     picked.push(pr); used[pr.grp] = (used[pr.grp] || 0) + 1;
   }
+  // une carte surprise, hors du lot habituel, une année sur deux. Une chose que ce joueur n'a encore jamais vue, de préférence
+  if (!p.prison && picked.length >= 3 && rng() < 0.5) {
+    const fresh = pool.filter((pr) => !picked.includes(pr) && !pr.prio && p.lifeSeen[pr.id] === undefined && (pr.fit ? pr.fit(p, g) : 1) > 0);
+    if (fresh.length) {
+      const wild = fresh[Math.floor(rng() * fresh.length)];
+      let k = picked.length - 1; while (k > 0 && picked[k].prio > 0) k--;
+      picked[k] = wild;
+    }
+  }
   const ids = picked.map((pr) => pr.id);
   ids.forEach((id) => { p.lifeSeen[id] = g.round; });
+  noteSeen(p, ids);
   return ids;
 }
 
@@ -172,7 +229,7 @@ function offerPro(g, p) {
         const cap = Math.max(2, Math.ceil(n / 2));
         if ((used[pr.grp] || 0) >= cap) return 0;
         const mainBoost = Array.isArray(pr.ctx) && pr.ctx.includes(main) ? 1.5 : 1;
-        return base * fit * lf * mainBoost * freshness(p, g, pr) * (0.65 + rng() * 0.7);
+        return base * fit * lf * mainBoost * tune(g, p, pr) * freshness(p, g, pr) * (0.65 + rng() * 0.7);
       });
       const total = ws.reduce((a, b) => a + b, 0);
       if (total <= 0) break;
@@ -189,6 +246,7 @@ function offerPro(g, p) {
   draw(spec.filter((pr) => !picked.includes(pr)), target);
   const ids = picked.map((pr) => pr.id);
   ids.forEach((id) => { p.lifeSeen[id] = g.round; });
+  noteSeen(p, ids);
   return ids;
 }
 

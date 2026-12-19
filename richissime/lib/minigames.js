@@ -7,7 +7,11 @@ const C = require("./core");
 
 const SUITS = ["♠", "♥", "♦", "♣"];
 const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
-const MINI_GAMES = { blackjack: { l: "Blackjack", ic: "🂡" } };
+const MINI_GAMES = { blackjack: { l: "Blackjack", ic: "🂡" }, pfc: { l: "Pierre, feuille, ciseaux", ic: "✊" }, chiffre: { l: "Le bon chiffre", ic: "🔢" } };
+// jeux à tours simultanés, au meilleur des trois manches
+const SIM = { pfc: 1, chiffre: 1 };
+const PFC = ["pierre", "feuille", "ciseaux"];
+const PFC_L = { pierre: "la pierre", feuille: "la feuille", ciseaux: "les ciseaux" };
 
 function newDeck(rng) {
   const d = [];
@@ -49,6 +53,7 @@ function queue(g, f, t, game, amount) {
   const amt = Math.max(0, Math.min(Math.floor(amount || 0), Math.floor(f.cash), Math.floor(t.cash)));
   const m = { id: g.minis.length + 1, kind: game, a: f.seat, b: t.seat, amount: amt, state: "play", deck: newDeck(g.rng), hands: {}, log: [], result: null, round: g.round };
   m.hands[f.seat] = []; m.hands[t.seat] = [];
+  if (SIM[game]) { m.moves = {}; m.rounds = []; m.score = {}; m.score[f.seat] = 0; m.score[t.seat] = 0; m.stage = "jeu"; m.stood = {}; }
   if (game === "blackjack") {
     m.stood = {}; m.stood[f.seat] = false; m.stood[t.seat] = false;
     for (let i = 0; i < 2; i++) { m.hands[f.seat].push(m.deck.pop()); m.hands[t.seat].push(m.deck.pop()); }
@@ -74,7 +79,40 @@ function act(g, seat, id, action, arg) {
   if (g.phase !== "mini") return { ok: false, error: "Pas de partie en cours." };
   const m = (g.minis || []).find((x) => x.id === Number(id));
   if (!m || m.state !== "play" || (seat !== m.a && seat !== m.b)) return { ok: false, error: "Cette partie n'existe pas." };
+  if (SIM[m.kind]) return simAct(g, m, seat, arg);
   return bjAct(g, m, seat, action);
+}
+
+// ---------- jeux à tours simultanés ----------
+function simAct(g, m, seat, arg) {
+  if (m.moves[seat] !== undefined) return { ok: false, error: "Tu as déjà joué cette manche." };
+  let mv;
+  if (m.kind === "pfc") { if (!PFC.includes(arg)) return { ok: false, error: "Coup inconnu." }; mv = arg; }
+  else { mv = Math.floor(Number(arg)); if (!(mv >= 1 && mv <= 9)) return { ok: false, error: "Choisis un chiffre de 1 à 9." }; }
+  m.moves[seat] = mv;
+  m.botAt = g.now() + 400 * g.timeScale;
+  if (m.moves[m.a] !== undefined && m.moves[m.b] !== undefined) simRound(g, m);
+  return { ok: true };
+}
+function simRound(g, m) {
+  const ma = m.moves[m.a], mb = m.moves[m.b];
+  let winner = null, target = null;
+  if (m.kind === "pfc") {
+    if (ma !== mb) winner = (PFC.indexOf(ma) + 1) % 3 === PFC.indexOf(mb) ? m.b : m.a;
+  } else {
+    target = 1 + Math.floor(g.rng() * 9);
+    const da = Math.abs(ma - target), db = Math.abs(mb - target);
+    if (da !== db) winner = da < db ? m.a : m.b;
+  }
+  m.rounds.push({ a: ma, b: mb, target, winner });
+  if (winner !== null) m.score[winner]++;
+  m.moves = {};
+  const end = m.score[m.a] >= 2 || m.score[m.b] >= 2 || m.rounds.length >= 5;
+  if (end) {
+    const w = m.score[m.a] > m.score[m.b] ? m.a : m.score[m.b] > m.score[m.a] ? m.b : null;
+    const L = w === null ? null : other(m, w);
+    finish(g, m, w, m.amount, { text: w === null ? "" : g.players[w].name + " gagne " + m.score[w] + " manche" + (m.score[w] > 1 ? "s" : "") + " à " + m.score[L] + ".", score: w === null ? "" : " (" + m.score[w] + " à " + m.score[L] + ")" });
+  } else stageDeadline(g, m);
 }
 
 function bjAct(g, m, seat, action) {
@@ -124,10 +162,11 @@ function finish(g, m, winnerSeat, stake, info) {
     W.stats.bonheur = C.clamp(W.stats.bonheur + 5, 0, 100); L.stats.bonheur = C.clamp(L.stats.bonheur - 4, 0, 100);
     W.stats.repute = C.clamp(W.stats.repute + 2, 0, 100);
     let how;
-    if (info && info.folded !== undefined) how = L.name + " s'est couché(e).";
+    if (info && info.text) how = info.text;
+    else if (info && info.folded !== undefined) how = L.name + " s'est couché(e).";
     else how = W.name + " " + bjTotal(m.hands[W.seat]) + " contre " + (bjTotal(m.hands[L.seat]) > 21 ? "une main qui a sauté" : L.name + " " + bjTotal(m.hands[L.seat])) + ".";
     m.result = { winner: winnerSeat, text: how, pub: W.name + " bat " + L.name + (amt ? " et empoche " + C.fmt(amt) : "") + ".", stake: amt };
-    const score = info && info.folded !== undefined ? " (" + L.name + " s'est couché)" : " (" + bjTotal(m.hands[W.seat]) + " contre " + (bjTotal(m.hands[L.seat]) > 21 ? "main sautée" : bjTotal(m.hands[L.seat])) + ")";
+    const score = info && info.text ? (info.score || "") : info && info.folded !== undefined ? " (" + L.name + " s'est couché)" : " (" + bjTotal(m.hands[W.seat]) + " contre " + (bjTotal(m.hands[L.seat]) > 21 ? "main sautée" : bjTotal(m.hands[L.seat])) + ")";
     W.yearLog.push(ic + " " + MINI_GAMES[m.kind].l + " contre " + L.name + ", gagné" + (amt ? " " + C.fmt(amt) : "") + score + ".");
     L.yearLog.push(ic + " " + MINI_GAMES[m.kind].l + " contre " + W.name + ", perdu" + (amt ? " " + C.fmt(amt) : "") + score + ".");
     social.recordLoss(g, L, W, m.kind, amt);
@@ -141,6 +180,8 @@ function finish(g, m, winnerSeat, stake, info) {
 function autoMove(g, m, seat) {
   const p = g.players[seat];
   const rng = g.rng;
+  if (m.kind === "pfc") return { action: "play", arg: PFC[Math.floor(rng() * 3)] };
+  if (m.kind === "chiffre") return { action: "play", arg: Math.max(1, Math.min(9, Math.round(5 + (rng() + rng() - 1) * 4))) };
   {
     const mine = bjTotal(m.hands[seat]);
     const oppUp = m.hands[other(m, seat)][0];
@@ -160,6 +201,25 @@ function tick(g, t) {
   let changed = false;
   for (const m of (g.minis || [])) {
     if (m.state !== "play") continue;
+    if (SIM[m.kind]) {
+      const waiting = [m.a, m.b].filter((s) => m.moves[s] === undefined);
+      const late = m.deadline && t >= m.deadline;
+      for (const s of waiting) {
+        if (m.state !== "play") break;
+        const p = g.players[s];
+        if (!p.alive) { finish(g, m, other(m, s), m.amount, {}); changed = true; break; }
+        const bot = g.controlled(p);
+        if ((bot && t >= m.botAt) || late) {
+          const mv = autoMove(g, m, s);
+          act(g, s, m.id, mv.action, mv.arg);
+          changed = true;
+          if (late && !bot) p.missed = (p.missed || 0) + 1;
+          if (m.state === "play") m.botAt = g.now() + 300;
+        }
+      }
+      if (m.state === "play" && m.deadline && t >= m.deadline + 6000 * g.timeScale) { const w = m.score[m.a] > m.score[m.b] ? m.a : m.score[m.b] > m.score[m.a] ? m.b : null; finish(g, m, w, m.amount, { text: w === null ? "" : g.players[w].name + " mène à la fin du temps.", score: "" }); changed = true; }
+      continue;
+    }
     // deux mains déjà terminées (par exemple deux blackjacks à la distribution), personne n'agira, on conclut tout de suite
     if (m.stood[m.a] && m.stood[m.b]) { bjFinish(g, m); changed = true; continue; }
     const seats = [m.a, m.b].filter((s) => !m.stood[s]);
@@ -198,6 +258,12 @@ function viewFor(g, seat) {
     const op = other(m, seat);
     const mine = m.hands[seat], theirs = m.hands[op];
     base.you = seat;
+    if (SIM[m.kind]) {
+      base.sim = { score: { you: m.score[seat], them: m.score[op] }, need: 2, rounds: m.rounds.map((r) => ({ you: seat === m.a ? r.a : r.b, them: seat === m.a ? r.b : r.a, target: r.target, res: r.winner === null ? "draw" : r.winner === seat ? "win" : "lose" })), picked: m.moves[seat] !== undefined, theirPicked: m.moves[op] !== undefined };
+      base.theirs = { name: g.players[op].name, count: 0, cards: [] }; base.mine = { cards: [] };
+      base.canAct = !done && m.moves[seat] === undefined; base.actions = base.canAct ? ["play"] : [];
+      out.push(base); return;
+    }
     base.mine = { cards: mine.map(cardView) };
     const reveal = done;
     base.theirs = { name: g.players[op].name, count: theirs.length, cards: theirs.map((c, i) => (reveal || i === 0 ? cardView(c) : null)) };

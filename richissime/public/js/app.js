@@ -50,15 +50,22 @@
     socket.on("room:kicked", () => { RD.toast("Tu as été retiré du salon.", "error"); resetRoom(); });
     socket.on("room:lobbyAgain", () => { S.game = null; render(); });
     socket.on("room:state", (r) => {
+      const sig = JSON.stringify(r);
+      if (sig === S.roomSig) return;
+      S.roomSig = sig;
       S.room = r;
-      render();
+      softRender();
     });
     socket.on("game:state", (st) => {
       RD.serverOffset = st.serverTime - Date.now();
+      // un état identique à l'ancien ne change rien à l'écran. Reconstruire la page pour rien fait perdre des clics
+      const sig = JSON.stringify(st, (k, v) => (k === "serverTime" ? undefined : v));
+      if (sig === S.gameSig) return;
+      S.gameSig = sig;
       const prev = S.game;
       S.game = st;
       RD.onGameState && RD.onGameState(prev, st);
-      render();
+      softRender();
     });
     socket.on("chat:history", (list) => { S.chat = list.slice(); RD.refreshChat && RD.refreshChat(); });
     socket.on("chat:message", (m) => { S.chat.push(m); if (S.chat.length > 60) S.chat.shift(); RD.refreshChat && RD.refreshChat(); });
@@ -90,6 +97,15 @@
     RD.$$("[data-keepscroll]").forEach((n) => { if (inner[n.dataset.keepscroll] !== undefined) n.scrollTop = inner[n.dataset.keepscroll]; });
   };
 
+  // Pas de reconstruction de la page pendant qu'un doigt ou une souris est enfoncé, sinon le clic en cours est perdu
+  let pressed = false, pendingRender = false;
+  let pressTimer = null;
+  window.addEventListener("pointerdown", () => { pressed = true; clearTimeout(pressTimer); pressTimer = setTimeout(release, 2500); }, true);
+  const release = () => { pressed = false; if (pendingRender) { pendingRender = false; setTimeout(() => render(), 0); } };
+  window.addEventListener("pointerup", () => setTimeout(release, 30), true);
+  window.addEventListener("pointercancel", release, true);
+  window.addEventListener("blur", release);
+  function softRender() { if (pressed) { pendingRender = true; return; } render(); }
   let screenKey = "";
   function render() {
     const root = $("#app");

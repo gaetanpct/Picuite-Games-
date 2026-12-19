@@ -29,6 +29,28 @@
       state ? h("p.muted", { style: { textAlign: "center" } }, state) : null);
   }
 
+  const PFC_IC = { pierre: "✊", feuille: "✋", ciseaux: "✌️" };
+  const PFC_L = { pierre: "Pierre", feuille: "Feuille", ciseaux: "Ciseaux" };
+  // jeux à tours simultanés, au meilleur des trois manches
+  function sim(m) {
+    const done = m.state === "done", S = m.sim, th = m.theirs;
+    const show = (v) => (m.kind === "pfc" ? PFC_IC[v] + " " + PFC_L[v] : String(v));
+    const rounds = S.rounds.map((r, i) => h("div.row", { style: { justifyContent: "center", gap: "12px" } },
+      h("span.muted", "Manche " + (i + 1)), h("span", show(r.you)), h("span.muted", "contre"), h("span", show(r.them)),
+      m.kind === "chiffre" ? h("span.muted", "cible " + r.target) : null,
+      h("span.pill" + (r.res === "win" ? ".good" : r.res === "lose" ? ".bad" : ""), r.res === "win" ? "gagnée" : r.res === "lose" ? "perdue" : "égalité")));
+    const buttons = !done && m.canAct ? (m.kind === "pfc"
+      ? h("div.row", { style: { justifyContent: "center", marginTop: "12px" } }, ["pierre", "feuille", "ciseaux"].map((k) => h("button.btn.big", { on: { click: () => send(m, "play", k) } }, PFC_IC[k] + " " + PFC_L[k])))
+      : h("div", { style: { textAlign: "center", marginTop: "12px" } }, h("p.muted.small", "Un chiffre cible est tiré entre 1 et 9. Le plus proche gagne la manche."),
+          h("div.row", { style: { justifyContent: "center" } }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => h("button.btn", { on: { click: () => send(m, "play", n) } }, String(n)))))) : null;
+    const state = done ? null : S.picked ? "Choix fait. " + th.name + (S.theirPicked ? " a joué aussi." : " réfléchit encore.") : S.theirPicked ? th.name + " a déjà joué." : th.name + " réfléchit aussi.";
+    return h("div.minibox",
+      h("div", { style: { textAlign: "center", fontSize: "1.6rem", fontWeight: 800 } }, "Toi " + S.score.you + " · " + S.score.them + " " + th.name),
+      h("p.muted.small", { style: { textAlign: "center" } }, "Première personne à deux manches gagnées"),
+      h("div", { style: { display: "grid", gap: "6px", marginTop: "8px" } }, rounds), buttons,
+      state ? h("p.muted", { style: { textAlign: "center" } }, state) : null);
+  }
+
   function one(m) {
     if (!m.involved) {
       return h("div.offer", h("p", m.ic + " " + m.a.name + " et " + m.b.name + " jouent au " + m.label.toLowerCase() + (m.amount ? " pour " + RD.money(m.amount) : " pour l'honneur") + "."),
@@ -37,7 +59,7 @@
     const done = m.state === "done";
     return h("div.card", h("div.kicker", m.ic + " " + m.label + " contre " + m.theirs.name), h("h2", done ? "La partie est finie" : "À la table"),
       h("p.muted", stakeText(m)), !done && m.deadline ? RD.timerBar(m.deadline, 30000) : null,
-      blackjack(m),
+      m.sim ? sim(m) : blackjack(m),
       done ? h("div.mini-result" + (m.result.winner === null ? "" : m.result.winner === m.you ? ".good" : ".bad"),
         h("strong", m.result.winner === null ? "Égalité" : m.result.winner === m.you ? "Tu as gagné" + (m.result.stake ? " " + RD.money(m.result.stake) : "") : "Tu as perdu" + (m.result.stake ? " " + RD.money(m.result.stake) : "")), h("div", m.result.text)) : null);
   }

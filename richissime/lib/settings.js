@@ -21,7 +21,7 @@ const SCHEMA = [
         { value: "180", label: "3 minutes", icon: "🐢", desc: "Pour tout commenter à l'oral." },
         { value: "none", label: "Sans limite", icon: "♾️", desc: "On attend tous les votes." },
       ] },
-      { id: "pace", label: "Rythme de la partie", type: "choice", default: "annuel", info: "En mode année par année, tu décides de tout chaque année. En mode deux ans par deux ans, tu fais tous tes choix une année sur deux, avec un cap pour l'année suivante, et l'année intermédiaire se joue en entier (argent, placements, santé, proches, événements marquants, quêtes) sans que tu aies à ouvrir les menus. Tu ne réponds qu'aux décisions clés qui changent vraiment une vie. Les propositions des autres joueurs reçues pendant l'année intermédiaire t'attendent dans ton courrier.", options: [
+      { id: "pace", label: "Rythme de la partie", type: "choice", default: "annuel", info: "En mode année par année, tu décides de tout chaque année. En mode deux ans par deux ans, tu fais tous tes choix une année sur deux, avec un cap pour l'année suivante, et l'année intermédiaire se joue en entier (argent, placements, santé, proches, événements marquants) sans que tu aies à ouvrir les menus. Tu ne réponds qu'aux décisions clés qui changent vraiment une vie. Les propositions des autres joueurs reçues pendant l'année intermédiaire t'attendent dans ton courrier.", options: [
         { value: "annuel", label: "Année par année", icon: "📅", desc: "Tu joues chaque année, avec tous les choix de vie et toutes les scènes." },
         { value: "biennal", label: "Deux ans par deux ans", icon: "⏩", desc: "Une année de choix sur deux. L'année entre les deux se joue toute seule avec ton cap, mais toutes les mécaniques tournent. Seules les décisions clés te sont posées." },
       ] },
@@ -36,10 +36,10 @@ const SCHEMA = [
         { value: "piquant", label: "Piquants", icon: "😈", desc: "Ils prennent de gros risques de vie, se lancent dans la mafia, vont en prison, nouent des alliances, déclenchent des rivalités et des guerres." },
         { value: "enfer", label: "Sans pitié", icon: "🔥", desc: "Ils cherchent le conflit, les coups bas et les grands coups de poker, quitte à tout perdre." },
       ] },
-      { id: "lifeChoices", label: "Choix de vie par année", type: "choice", default: "5", info: "Le nombre de propositions que chaque joueur reçoit pour son année. Elles changent chaque année et collent à sa vie (âge, travail, couple, argent, goûts). Moins il y en a, plus la partie est rapide.", options: [
+      { id: "lifeChoices", label: "Choix de vie par année", type: "choice", default: "4", info: "Le nombre de propositions que chaque joueur reçoit pour son année. Elles changent chaque année et collent à sa vie (âge, travail, couple, argent, goûts). Moins il y en a, plus la partie est rapide.", options: [
         { value: "3", label: "3 choix", icon: "⚡", desc: "Partie express, ça va droit au but." },
-        { value: "4", label: "4 choix", icon: "🏃", desc: "Court et varié." },
-        { value: "5", label: "5 choix", icon: "⚖️", desc: "Le bon équilibre." },
+        { value: "4", label: "4 choix", icon: "⚖️", desc: "Le bon équilibre, des choix qui changent d'une année à l'autre." },
+        { value: "5", label: "5 choix", icon: "🏃", desc: "Un peu plus de choix." },
         { value: "7", label: "7 choix", icon: "🧭", desc: "Davantage de liberté, parties plus longues." },
       ] },
       { id: "proChoices", label: "Choix professionnels par année", type: "choice", default: "5", info: "Le nombre d'options que chaque joueur reçoit dans l'onglet Professionnel. Elles dépendent de son activité du moment (métier sérieux, métier manuel, scène, sport, indépendant, milieu, mafia, études, chômage, retraite). On peut en choisir une par année, en plus de son choix de vie.", options: [

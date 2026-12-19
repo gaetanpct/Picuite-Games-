@@ -76,11 +76,11 @@ function meView(g, p) {
     stats: Object.keys(R.STATS).map((k) => ({ id: k, l: R.STATS[k].l, ic: R.STATS[k].ic, v: Math.round(p.stats[k]) })),
     traits: Object.keys(R.TRAITS).map((k) => ({ id: k, l: R.TRAITS[k].l, ic: R.TRAITS[k].ic, v: Math.round(p.traits[k]) })),
     cash: Math.round(p.cash), dirty: Math.round(p.dirty || 0), org: p.org ? { name: p.org.name, rank: require("./justice").rankLabel(p) } : null, pris: p.prison && p.pris ? { gang: p.pris.gang, rep: Math.round(p.pris.rep), plan: Math.round(p.pris.plan), dossier: Math.round(p.pris.dossier), bribed: p.pris.bribed } : null, debt: Math.round(p.debt), net: nw, tier: C.wealthTier(nw).l, tierK: C.wealthTier(nw).k,
-    lifestyle: p.lifestyle, home: p.home, prison: p.prison ? { left: p.prison.left, total: p.prison.total } : null, record: p.record,
+    home: p.home, prison: p.prison ? { left: p.prison.left, total: p.prison.total } : null, record: p.record,
     retired: !!p.retired, pension: Math.round(p.pension || 0),
     job: p.job ? { title: p.job.title + (p.job.club ? " · " + p.job.club : ""), salary: p.job.salary, level: p.job.level, since: p.job.since, perf: Math.round(p.job.perf), track: T.l, ic: T.ic, illicit: !!T.illicit, next: T.levels[p.job.level + 1] ? T.levels[p.job.level + 1][0] : null, levels: T.levels.map((l) => l[0]) } : null,
     school: { phase: SCHOOL_LABEL[p.school.phase] || "", grade: Math.round(p.school.grade), diplomas: p.school.diplomas.filter((d) => d !== "aucun").map((d) => R.DIPLOMAS[d].l), edu: p.school.edu, eduLabel: Object.values(R.DIPLOMAS).filter((d) => d.rank === p.school.edu).map((d) => d.l)[0] || "", studying: p.school.phase === "sup", inSchool: ["primaire", "college", "lycee"].includes(p.school.phase), endAge: p.school.endAge },
-    relations: p.npcs.filter((n) => !n.out && (n.alive || n.deadAge !== undefined)).map((n) => ({ id: n.id, name: n.name, age: n.alive ? n.age : n.deadAge, gender: n.gender, kind: n.kind, label: relLabel(n), ic: KIND_ICON[n.kind] || "👤", close: Math.round(n.close), g: n.g || null, alive: n.alive, tag: n.tag })),
+    relations: p.npcs.filter((n) => !n.out && n.alive && ["partner", "spouse", "ex", "crush", "friend", "bestfriend"].includes(n.kind)).map((n) => ({ id: n.id, name: n.name, age: n.alive ? n.age : n.deadAge, gender: n.gender, kind: n.kind, label: relLabel(n), ic: KIND_ICON[n.kind] || "👤", close: Math.round(n.close), g: n.g || null, alive: n.alive, tag: n.tag })),
     partner: marital(g, p),
     others: g.players.filter((q) => q.seat !== p.seat).map((q) => { const r = feud.roleOf(g, p, q); return { seat: q.seat, name: q.name, avatar: q.avatar, alive: q.alive, age: q.alive ? q.age : (q.death ? q.death.age : q.age), role: r.word, ic: r.ic, tone: r.tone, stage: r.stage, level: r.level, aff: r.aff, riv: r.riv, notes: r.notes, log: r.log }; }),
     assets: p.assets.map((a) => ({ id: a.id, kind: a.kind, name: a.name, value: Math.round(a.value), cost: Math.round(a.cost || 0), ic: (R.ASSET_KINDS[a.kind] || {}).ic || "📦", pool: !!a.pool, sellable: !a.pool && !a.partnerCompany && !a.destin, income: a.income || 0, upkeep: a.upkeep || 0, shared: !!a.partnerCompany, venture: a.venture ? ventureSheet(a) : null })),
@@ -135,12 +135,12 @@ function ventureSheet(a) {
 function financeInfo(g, p) {
   return {
     kinds: R.INVEST_KINDS.map((k) => { const K = R.ASSET_KINDS[k]; return { id: k, l: K.l, ic: K.ic, rate: K.g, vol: K.v, risk: K.risk, d: K.d || "", jackpot: K.jackpot ? K.jackpot[1] : 0, jackpotP: K.jackpot ? K.jackpot[0] : 0, fee: k === "startup" ? 0.1 : 0 }; }),
-    lifestyles: Object.keys(R.LIFESTYLES).map((k) => ({ id: k, l: R.LIFESTYLES[k].l, ic: R.LIFESTYLES[k].ic, short: R.LIFESTYLES[k].short, d: R.LIFESTYLES[k].d, cost: R.LIFESTYLES[k].cost })),
+    lifestyles: [],
     cache: (p.dirty || 0) > 0 || p.org || p.flags.mafia ? { dirty: Math.round(p.dirty || 0), auto: !p.noAutoLaunder, spendLeft: Math.max(0, require("./justice").DIRTY_SPEND_CAP - (p.dirtySpent || 0)), channels: Object.keys(require("./justice").CHANNELS).map((k) => { const c = require("./justice").CHANNELS[k]; return { id: k, l: c.l, ic: c.ic, fee: Math.round(c.fee * (require("./justice").feeFactor ? require("./justice").feeFactor(p) : 1) * 1000) / 10, d: c.d }; }) } : null,
     canInherit: !!g.settings.inheritance,
-    place: p.age >= 18 && !p.bot ? { bankrupt: p.bankrupt ? { until: p.bankrupt.until } : null, blackDebt: Math.round(p.blackDebt || 0), dirty: Math.round(p.dirty || 0),
+    place: p.age >= 18 && !p.bot ? { bankrupt: p.bankrupt ? { until: p.bankrupt.until } : null, dirty: Math.round(p.dirty || 0),
       offers: (p.placeOffers || []).map((o) => ({ oid: o.oid, name: o.name, ic: o.ic, cat: o.cat, cost: o.cost, d: o.d || "", tier: o.tier || 0, m: o.m || 0, risk: o.risk || 0, credit: o.cat === "ressource" || o.cat === "club" || o.cat === "commerce" })),
-      mgrs: Object.keys(PLC.MGR).map((k) => ({ id: k, l: PLC.MGR[k].l, d: PLC.MGR[k].d })) } : null,
+      mgrs: [] } : null,
   };
 }
 

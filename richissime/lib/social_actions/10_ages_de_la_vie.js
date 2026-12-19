@@ -129,7 +129,7 @@ reg({ id: "faire_la_paix", grp: "paix", ic: "🕊️", l: "Faire la paix", d: "T
   ages: [8, 120], w: 9, prio: 1, cool: 2, coolPair: 2, ok: (g, A, B, b) => b.riv >= 22,
   yes: [
     { w: 0.8, a: { bonheur: 5, bonte: 2 }, b: { bonheur: 5, bonte: 2 }, ta: "Vous vous expliquez sans crier, vous reconnaissez chacun vos torts et vous vous serrez la main. Le poids disparaît.", tb: "Tu acceptes la main tendue de $A. La vieille histoire s'éteint doucement.", bond: { riv: -35, aff: 8 }, tag: "paix" },
-    { w: 0.2, a: { bonheur: 2 }, b: { bonheur: 2 }, ta: "Vous vous parlez, vous ne vous aimez pas plus, mais vous cessez de vous détester. C'est déjà un progrès.", tb: "Avec $A, ça n'ira pas plus loin qu'une trêve. C'est mieux que rien.", bond: { riv: -18 } },
+    { w: 0.2, a: { bonheur: 2 }, b: { bonheur: 2 }, ta: "Vous vous parlez, vous ne vous aimez pas plus, mais vous cessez de vous détester. C'est déjà un progrès.", tb: "Avec $A, ça n'ira pas plus loin qu'une trêve. C'est mieux que rien.", bond: { riv: -18 }, tag: "paix" },
   ],
   no: { a: { bonheur: -3 }, ta: "$B refuse la paix d'un haussement d'épaules. La rancune a la vie dure.", bond: { riv: 4 } } });
 }
@@ -356,7 +356,7 @@ reg({ id: "derniere_reconciliation", grp: "paix", ic: "🤍", l: "Se réconcilie
   ages: [60, 120], w: 14, prio: 2, cool: 1, coolPair: 2, ok: (g, A, B, b) => b.riv >= 15,
   yes: [
     { w: 0.85, a: { bonheur: 8, bonte: 3 }, b: { bonheur: 8, bonte: 3 }, ta: "Vous parlez longtemps, de tout et de rien, de la querelle aussi. Quand elle revient, vous en riez. C'est fini.", tb: "Tu raccroches avec $A après deux heures de conversation. Le plus dur a été la première phrase.", bond: { riv: -50, aff: 15 }, tag: "paix" },
-    { w: 0.15, a: { bonheur: 3 }, b: { bonheur: 3 }, ta: "$B ne revient pas sur le passé, mais accepte un café. C'est une belle trêve.", tb: "Tu acceptes un café avec $A. Le sujet n'est pas abordé, mais le silence est paisible.", bond: { riv: -25 } },
+    { w: 0.15, a: { bonheur: 3 }, b: { bonheur: 3 }, ta: "$B ne revient pas sur le passé, mais accepte un café. C'est une belle trêve.", tb: "Tu acceptes un café avec $A. Le sujet n'est pas abordé, mais le silence est paisible.", bond: { riv: -25 }, tag: "paix" },
   ],
   no: { a: { bonheur: -4 }, ta: "$B garde ses vieilles rancunes, comme d'autres gardent leurs boutons de manchette.", bond: { riv: 3 } } });
 
