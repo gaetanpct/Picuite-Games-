@@ -114,16 +114,16 @@
       parts.push(h("div.sitline", h("b", op.name), " · ", op.label || "", op.sit ? h("span.sit", " · " + op.sit) : null));
       parts.push(h("div.tiles", op.acts.map((a) => {
         const on = pn === op.npc && pa === a.id;
-        return tile({ ic: ACT_IC[a.id] || "💬", t: a.l, cost: a.cost, sel: on, disabled: a.cost > m.cash, hostile: /bannir|rompre|vengeance|carriere_frein|toutquitter/.test(a.id), info: [a.l, a.d, a.cost ? ["Coût " + RD.money(a.cost) + "."] : []], onClick: () => { RD.play("select"); setVal("proche.npc", on ? "" : op.npc); setVal("proche.act", on ? "" : a.id); RD.render(); } });
+        return tile({ ic: ACT_IC[a.id] || "💬", t: a.l, cost: a.cost, sel: on, disabled: a.cost > m.cash, hostile: /bannir|rompre|vengeance|coup_bas|carriere_frein|toutquitter/.test(a.id), info: [a.l, a.d, a.cost ? ["Coût " + RD.money(a.cost) + "."] : []], onClick: () => { RD.play("select"); setVal("proche.npc", on ? "" : op.npc); setVal("proche.act", on ? "" : a.id); RD.render(); } });
       })));
       parts.push(h("p.hint", "Un geste envers un proche ne compte pas comme une action envers un joueur."));
     } else if (open && String(open).indexOf("pl:") === 0) {
-      parts.push(h("div.sitline", h("b", (bonded.find((o) => "pl:" + o.seat === open) || {}).name || ""), h("span.sit", " · une seule action envers un joueur par année"), infoBtn("Actions entre joueurs", "Une seule action par année, envers un seul joueur. C'est facultatif. Toutes les actions possibles avec cette personne sont listées, même avec un ami ou ton amour. Les plus étoilées sont celles tirées pour toi cette année.")));
+      parts.push(h("div.sitline", h("b", (bonded.find((o) => "pl:" + o.seat === open) || {}).name || ""), h("span.sit", " · une seule action envers un joueur par année"), infoBtn("Actions entre joueurs", "Une seule action par année, envers un seul joueur. C'est facultatif. Tu choisis parmi la sélection de l'année, la même pour tout le monde. Le nombre d'idées est celui des réglages de la partie. Elles valent pour tous les joueurs, même pour un ami ou ton amour, sauf quelques actions très particulières qui ne concernent qu'une relation précise.")));
       parts.push(U.socialBody(st));
     } else if (tiles.length) parts.push(h("p.hint", "Touche une personne pour voir ce que tu peux faire avec elle."));
     return h("div", parts);
   }
-  const ACT_IC = { confier: "🗝️", escapade: "🧳", service: "💶", couple: "💞", renouer: "🔄", bannir: "🚪", declarer: "💌", rdv: "🍷", geste: "🌹", liaison: "🤫", voyage: "✈️", avenir: "🏡", mariage: "💍", rompre: "💔", parler: "💬", reconquerir: "🔥", vengeance: "😈", toutquitter: "🧳",
+  const ACT_IC = { coup_bas: "🗡️", confier: "🗝️", escapade: "🧳", service: "💶", couple: "💞", renouer: "🔄", bannir: "🚪", declarer: "💌", rdv: "🍷", geste: "🌹", liaison: "🤫", voyage: "✈️", avenir: "🏡", mariage: "💍", rompre: "💔", parler: "💬", reconquerir: "🔥", vengeance: "😈", toutquitter: "🧳",
     rupture_la: "🫂", rupture_sortir: "🎉", argent_depanner: "💶", argent_franc: "🗣️", projet_investir: "📈", projet_aider: "📝", emploi_reco: "📨", emploi_prepa: "🧑‍💼", sante_chevet: "🏥", sante_payer: "💊", fete_surprise: "🎂", fete_cadeau: "🎁", conflit_parti: "🛡️", conflit_mediateur: "⚖️", tension_parler: "🗣️", tension_therapie: "🛋️", carriere_soutenir: "📣", carriere_frein: "✋" };
 
   // ---------- onglet Argent ----------

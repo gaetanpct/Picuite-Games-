@@ -272,7 +272,7 @@ function voteTrial(g, t, seat, arg) {
 function botVote(g, t, seat) {
   const p = g.players[seat]; const A = g.players[t.plaintiff], B = g.players[t.accused];
   const bA = SK.bond(g, seat, A.seat), bB = SK.bond(g, seat, B.seat);
-  const lean = (bA.aff - bB.aff) / 100 + (bB.riv - bA.riv) / 120 + ((p.traits.honnete || 50) - 50) / 400 + (g.rng() - 0.5) * 0.7;
+  const lean = (bA.aff - bB.aff) / 100 + (bB.riv - bA.riv) / 120 + ((p.traits.honnete || 50) - 50) / 400 + (g.rng() - 0.5) * 0.7 + (p.bot ? require("./cerveau").jurorHarshness(g, p) * 2 : 0);
   const has = (id) => t.opts.some((o) => o.id === id);
   if (lean > 0.55 && has("prison") && g.rng() < 0.45) return "prison";
   if (lean > 0.35) return "dommages";

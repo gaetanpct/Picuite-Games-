@@ -38,7 +38,7 @@ function capacity(p) {
   try { net = Math.floor(require("./core").netWorth(p)); } catch (e) { net = 0; }
   // un robot flambeur accepte de s'endetter pour jouer, même s'il est déjà dans le rouge
   let extra = 0;
-  if (p.bot || p.auto) { const d = require("./persona").f(p, "debt", 0.2); extra = d * (net > 0 ? net * 0.5 : 15000); }
+  if (p.bot || p.auto) { const d = require("./persona").f(p, "debt", 0.2) * (p.aiStyle === "enfer" ? 1.8 : p.aiStyle === "sage" ? 0.6 : 1); extra = d * (net > 0 ? net * 0.5 : 15000); }
   return Math.max(liq, net > 0 ? net : 0, Math.floor(liq + extra));
 }
 // le perdant paie le gagnant. Ce qui manque est emprunté, le gagnant touche la somme entière.

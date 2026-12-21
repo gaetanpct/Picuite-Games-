@@ -19,7 +19,7 @@ reg({ id: "pari_fou", grp: "argent", l: "Tout miser sur une idée folle", ic: "�
   need: Object.assign({ money: [3000, null] }, adult), cool: 6, w: 5, j: true, fit: (p) => (p.traits.courage >= 45 ? 1.4 * bold(p) : 0.5),
   outs: [
     out(0.03, "L'impossible arrive. Ton idée devient une entreprise colossale, le genre dont on parle dans les écoles de commerce. Tu n'as plus jamais besoin de regarder le prix de rien.",
-      { argent: (p) => -stake(p), item: { kind: "entreprise", name: "Empire né d'une idée folle", value: (p) => cap(Math.max(stake(p) * 14, 40000), 400000000) }, repute: 20, bonheur: 14, ambition: 6, pub: "🦄 $nom a tout misé sur une idée folle, et gagné." }, true),
+      { argent: (p) => -stake(p), item: { kind: "entreprise", name: "Empire né d'une idée folle", value: (p) => cap(Math.max(stake(p) * 30, 40000), 1500000000) }, repute: 20, bonheur: 14, ambition: 6, pub: "🦄 $nom a tout misé sur une idée folle, et gagné." }, true),
     out(0.12, "Ton pari paie bien. Tu doubles ta mise et tu t'offres un dîner dont tu te souviendras.", { argent: (p) => stake(p), bonheur: 7, courage: 2 }),
     out(0.35, "Ça marche à moitié. Tu récupères la moitié de ta mise et une belle histoire.", { argent: (p) => -Math.round(stake(p) / 2), bonheur: -2, courage: 2 }),
     out(0.5, "Tout est perdu. L'idée était brillante, le marché n'a jamais suivi.", { argent: (p) => -stake(p), bonheur: -8, prudent: 3 }, true),
@@ -29,7 +29,7 @@ reg({ id: "emprunt_demesure", grp: "argent", l: "Emprunter énormément pour sp�
   need: Object.assign({ net: [20000, null], ages: [24, 70] }, { nostudy: true, noprison: true, school: false }), cool: 8, w: 3, j: true,
   fit: (p) => (p.traits.courage >= 55 && p.traits.prudent < 60 ? 1.6 : 0.4),
   outs: [
-    out(0.06, "Le coup de poker du siècle. Ton levier explose le plafond, tu rembourses tout, et il reste une fortune.", { argent: (p) => cap(Math.max(250000, net(p) * 4), 60000000), bonheur: 12, repute: 8, pub: "🚀 $nom empoche une fortune après un pari à effet de levier." }, true),
+    out(0.06, "Le coup de poker du siècle. Ton levier explose le plafond, tu rembourses tout, et il reste une fortune.", { argent: (p) => cap(Math.max(250000, net(p) * 7), 250000000), bonheur: 12, repute: 8, pub: "🚀 $nom empoche une fortune après un pari à effet de levier." }, true),
     out(0.30, "Le pari rapporte, sans miracle. Tu rembourses l'emprunt et tu gardes un joli bénéfice.", { argent: (p) => cap(Math.max(15000, net(p) * 0.3), 2000000), bonheur: 4 }),
     out(0.64, "Le marché se retourne. La banque te réclame tout, et les intérêts continuent de courir.", { dette: (p) => cap(Math.max(60000, net(p) * 3), 80000000), bonheur: -12, repute: -3, prudent: 4 }, true),
   ] });
@@ -138,7 +138,7 @@ CART.forEach((L) => {
   reg({ id: "cartel_" + L.n, grp: "argent", tag: "mature", l: L.name, ic: "🕴️", d: L.d + " Chaque étape te rapporte énormément, et tout peut s'arrêter du jour au lendemain, avec des peines de prison très lourdes.",
     need: Object.assign({ flag: L.n === 1 ? "parrain" : ["parrain", "cartel_" + (L.n - 1)], noflag: "cartel_" + L.n, ages: [28, 85] }, base), cool: 3, w: 8, j: true, fit: (p) => (has(p, "parrain") ? 1.8 * crooked(p) : 0),
     outs: [
-      out(L.win, L.ok, { argent: pct(L.gain, 150000000), flag: "cartel_" + L.n, honnete: -6, repute: -3, bonheur: 4, pub: "🕴️ La rumeur dit que $nom dirige un réseau très puissant." }, true),
+      out(L.win, L.ok, { argent: pct(L.gain, 500000000), flag: "cartel_" + L.n, honnete: -6, repute: -3, bonheur: 4, pub: "🕴️ La rumeur dit que $nom dirige un réseau très puissant." }, true),
       out(L.flat, "Les affaires continuent, sans grand changement. Tu restes prudent.", { argent: pct(0.04, 80000000), honnete: -2 }),
       out(1 - L.win - L.flat, L.ko, { prison: 18 + L.n * 6, argent: lose(0.85), unflag: ["mafia", "parrain", "cartel_1", "cartel_2", "cartel_3"], repute: -30, bonheur: -15, pub: "🚔 Le réseau de $nom est démantelé, une peine historique est prononcée." }, true),
     ] });

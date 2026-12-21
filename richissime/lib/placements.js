@@ -284,11 +284,11 @@ function botPlay(g, p) {
   });
   const net = C.netWorth(p);
   const owned = p.assets.filter((a) => a.venture).length;
-  const t = require("./persona").f(p, "invest", 1);
-  if (owned >= 3 + Math.floor(net / 3e6) || rng() > 0.09 * t * (net > 400000 ? 1.3 : 1)) return;
+  const BR = require("./cerveau");
+  if (owned >= 3 + Math.floor(net / 3e6) || rng() > BR.placeRate(g, p) * (net > 400000 ? 1.3 : 1)) return;
   const offs = ensureOffers(g, p).filter((o) => o.cost <= p.cash * 0.75 && p.cash - o.cost >= 20000);
   if (!offs.length) return;
-  const o = pickOf(rng, offs);
+  const o = BR.sample(g, offs, (x) => BR.catWeight(p, x.cat), 1.5);
   buy(g, p, { oid: o.oid, mgr: rng() < 0.7 ? "hon" : "brillant", credit: false });
 }
 

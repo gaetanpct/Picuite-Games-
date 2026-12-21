@@ -23,6 +23,7 @@ const GEST = require("./gestion");
 const LIVE = require("./live");
 const GF = require("./gifts");
 const PERSO = require("./persona");
+const BR = require("./cerveau");
 const PL = require("./placements");
 
 const HABITS = {
@@ -241,6 +242,7 @@ class Game {
 
   // ---------- démarrage ----------
   start() {
+    this.players.forEach((p) => BR.imprint(this, p));
     this.round = 0;
     this.age = this.startAge;
     this.news(null, "🎓 La rentrée ! " + this.players.map((p) => p.name).join(", ") + " entrent dans la même classe, à " + this.startAge + " ans.", "start");
@@ -581,9 +583,10 @@ class Game {
     const habW = (x) => { if (!H) return 1; const gsum = Math.max(1, Object.values(H.grp).reduce((a, b) => a + b, 0)); return 1 + Math.min(3, (H.proj[x.id] || 0) * 0.8) + 3 * ((H.grp[x.grp] || 0) / gsum); };
     const CP = silent ? CAPS[p.cap] : null;
     const capW = (x) => (!CP ? 1 : (CP.g.test(x.grp || "") ? CP.w : 1) * (CP.avoid && CP.avoid.test(x.grp || "") ? 0.3 : 1) * (CP.routine && x.id === "routine" ? CP.routine : 1));
-    const ws = avail.map((x) => capW(x) * habW(x) * PERSO.grpWeight(p, x.grp) * GIFTS_M.pull(p, x) * (x.step ? 3 : 1) * (/mafia|monter_en_grade|prendre_la_tete|cartel_|pari_fou/.test(x.id) ? AI.ill * 1.5 : 1) * (x.id === "routine" ? 0.3 : 1) * (x.cost && x.cost > p.cash * 0.5 ? 0.3 : 1));
+    const ws = avail.map((x) => capW(x) * habW(x) * PERSO.grpWeight(p, x.grp) * GIFTS_M.pull(p, x) * (x.step ? 3 : 1) * (/mafia|monter_en_grade|prendre_la_tete|cartel_|pari_fou/.test(x.id) ? AI.ill * 1.5 : 1) * (x.id === "routine" ? 0.3 : 1) * (x.cost && x.cost > p.cash * 0.5 ? 0.3 : 1) * (p.bot ? BR.projectWeight(this, p, x) : 1));
     let r = rng() * ws.reduce((a, b) => a + b, 0), pr = avail[avail.length - 1];
-    for (let i = 0; i < avail.length; i++) { r -= ws[i]; if (r <= 0) { pr = avail[i]; break; } }
+    if (p.bot) pr = BR.sample(this, avail.map((x, i) => ({ x, w: ws[i] })), (y) => y.w, 1 + (BR.styleOf(this).sharp - 1) * 0.5).x;
+    else for (let i = 0; i < avail.length; i++) { r -= ws[i]; if (r <= 0) { pr = avail[i]; break; } }
     // pendant les années silencieuses, on garde le cap choisi par le joueur quand c'est encore possible
     const keep = (silent || careful) && p.lastPick && p.lastPick.project ? avail.find((x) => x.id === p.lastPick.project && x.id !== "routine") : null;
     if (keep && rng() < 0.6) pr = keep;
@@ -596,7 +599,9 @@ class Game {
     // et une option professionnelle dans la plupart des années
     let pro = null;
     const opts = this.availablePro(p).filter((x) => (!SHADY.includes(x.id) || (!careful && rng() < Math.min(0.85, 0.2 * AI.shady))) && !(careful && x.ill) && !(x.cost && x.cost > p.cash * 0.6));
-    if (opts.length && rng() < 0.75) {
+    if (opts.length && p.bot && rng() < (BR.isHell(this) ? 0.97 : 0.9)) {
+      pro = BR.pickPro(this, p, opts).id;
+    } else if (opts.length && rng() < 0.75) {
       const w = opts.map((x) => (x.step ? 3 : 1) * (x.ill ? (p.traits.honnete < 45 ? 1 : 0.25) * AI.ill : 1));
       let r2 = rng() * w.reduce((a, b) => a + b, 0), pick = opts[opts.length - 1];
       for (let i = 0; i < opts.length; i++) { r2 -= w[i]; if (r2 <= 0) { pick = opts[i]; break; } }
@@ -976,6 +981,7 @@ class Game {
       for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) { idx = i; break; } }
       return this._resolveChoice(p, pool[idx]);
     }
+    if (p.bot && pool.length > 1) return this._resolveChoice(p, BR.pickScene(this, p, BR.isHell(this) ? sc.choices.filter((c) => c.ok) : pool));
     this._resolveChoice(p, pick(this.rng, pool));
   }
 
@@ -1341,7 +1347,7 @@ class Game {
       // performance
       const statv = T.stat in p.traits ? p.traits[T.stat] : p.stats[T.stat];
       p.job.perf = C.clamp(p.job.perf + (statv - 50) * 0.06 + (rng() - 0.5) * 8, 0, 100);
-      sal = Math.round(sal);
+      sal = Math.round(sal * 1.4); // échelle des chiffres de la v81
       const net = sal - incomeTax(sal);
       let dirtyPart = 0;
       if (T.illicit) dirtyPart = JU.earn(p, net, 0.7); else p.cash += net;
@@ -1417,10 +1423,10 @@ class Game {
           p.flags["empire_" + a.level] && delete p.flags["empire_" + a.level];
         } else if (rate > 0.4) rep.lines.push("📈 Ton empire connaît une année extraordinaire.");
         const div = Math.round(Math.max(0, a.value) * 0.02); p.cash += div; rep.income += div;
-      } else if (a.kind === "entreprise" && !a.partnerCompany && a.value >= 30000 && rng() < 0.007) {
+      } else if (a.kind === "entreprise" && !a.partnerCompany && a.value >= 30000 && rng() < 0.010) {
         // plus l'entreprise est déjà grosse, moins le saut est spectaculaire
-        const sf = Math.min(1, Math.sqrt(1500000 / Math.max(1, a.value)));
-        const m = 1 + (3 + rng() * 12) * sf; rate = m - 1;
+        const sf = Math.min(1, Math.sqrt(6000000 / Math.max(1, a.value)));
+        const m = 1 + (4 + rng() * 18) * sf; rate = m - 1;
         rep.lines.push("🦄 Ton entreprise devient une licorne. Sa valeur est multipliée par " + Math.round(m) + ".");
         this.news(p, "🦄 L'entreprise de " + p.name + " explose, valorisation multipliée par " + Math.round(m) + ".", "eco");
       }
@@ -1485,7 +1491,7 @@ class Game {
     if (nw > 150000) {
       // charges d'une fortune, qui s'allègent chez les très grandes fortunes (elles s'organisent)
       const seg = (lo, hi, r) => Math.max(0, Math.min(nw, hi) - lo) * r;
-      let wt = Math.round(seg(150000, 1e6, 0.005) + seg(1e6, 4e6, 0.012) + seg(4e6, 3e7, 0.016) + seg(3e7, 3e8, 0.013) + seg(3e8, 1e12, 0.01));
+      let wt = Math.round(seg(150000, 1e6, 0.005) + seg(1e6, 4e6, 0.012) + seg(4e6, 3e7, 0.011) + seg(3e7, 3e8, 0.006) + seg(3e8, 1e12, 0.004));
       // le train de vie des grandes fortunes, résidences, personnel, voyages, gonfle avec la fortune
       wt += Math.round(Math.min(0.02 * nw, 0.004 * Math.max(0, nw - 2e6)));
       wt = Math.min(wt, Math.round(0.02 * nw + 0.3 * Math.max(0, rep.income)));

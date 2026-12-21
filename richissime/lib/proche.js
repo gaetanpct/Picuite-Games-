@@ -194,6 +194,20 @@ const ACTS = {
       run(g, p, n) { bump(n, -20); if (g.rng() < 0.45) { st(p, "repute", -8); return "Ta petite vengeance contre " + n.name + " a fait du bruit et t'a nui."; } st(p, "bonheur", 2); return "Ta vengeance contre " + n.name + " est restée secrète."; } },
   ],
   ami: [
+    // le même coup bas que celui des actions entre joueurs, ouvert à tes amis comme à tes meilleurs amis. Le lien change de nature.
+    { id: "coup_bas", l: "Faire un coup bas", d: "Une trahison, une rumeur, un mauvais tour. Même à un ami, même à un meilleur ami. Le lien n'en sortira pas intact.", cost: 0,
+      cond: (g, p, n) => g.settings.hostile !== false && p.age >= 10 && n.close > 0,
+      run(g, p, n) {
+        const best = n.kind === "bestfriend";
+        const drop = Math.round(25 + g.rng() * 30 + (best ? 10 : 0));
+        const seen = g.rng() < 0.4;
+        bump(n, -drop);
+        if (seen) { st(p, "repute", -4); st(p, "bonheur", -3); } else st(p, "bonheur", 1);
+        p.traits.bonte = clamp(p.traits.bonte - 2, 0, 100); p.traits.honnete = clamp(p.traits.honnete - 2, 0, 100);
+        if (n.close <= 12) { n.kind = "rival"; n.out = true; n.outAge = p.age; return "Ton coup bas contre " + n.name + " a tout brisé. " + L(n, "Il", "Elle") + " ne te parle plus, vous êtes désormais rivaux."; }
+        if (best && n.close < 55) n.kind = "friend";
+        return seen ? n.name + " a compris que le coup venait de toi. " + L(n, "Il", "Elle") + " ne te le pardonnera pas de sitôt." : "Ton coup bas contre " + n.name + " est passé inaperçu, mais l'amitié s'est un peu fissurée sans que " + L(n, "il", "elle") + " sache pourquoi.";
+      } },
     { id: "confier", l: "Se confier", d: "Raconter ce que tu gardes pour toi. Tout dépend de la solidité du lien, et la suite peut se jouer des années plus tard.", k: 0, cond: (g, p) => p.age >= 9,
       run(g, p, n) {
         if (g.rng() < clamp(0.35 + n.close / 130, 0.3, 0.9)) {
@@ -423,7 +437,7 @@ function run(g, p, sel) {
 // Choix d'un robot. L'IA piquante ose davantage, l'IA sage reste calme.
 function botPick(g, p, peaceful) {
   const style = (g.settings && g.settings.aiStyle) || "piquant";
-  const base = style === "sage" ? 0.15 : style === "enfer" ? 0.5 : 0.32;
+  const base = Math.min(0.95, (style === "sage" ? 0.15 : style === "enfer" ? 0.5 : 0.32) * (0.6 + 0.5 * require("./cerveau").psy(p).love + 0.3 * require("./cerveau").psy(p).power));
   if (g.rng() > base) return null;
   const os = offer(g, p);
   if (!os.length) return null;
@@ -437,7 +451,9 @@ function botPick(g, p, peaceful) {
     if (a.id === "bannir" || a.id === "rompre" || a.id === "toutquitter") w = style === "enfer" ? 0.3 : style === "sage" ? 0.02 : 0.08;
     if (a.id === "liaison" || a.id === "ecraser") w = peaceful || style === "sage" ? 0 : style === "enfer" ? 0.8 : 0.2;
     if (a.id === "geste" || a.id === "passion" || a.id === "seduire") w = 1;
+    if (w) w *= require("./cerveau").procheWeight(p, a.id);
     if (a.cost > p.cash * 0.3) w = 0;
+    if (w && style === "enfer" && require("./cerveau").ruthless(g, p) >= 1.2 && (a.id === "paix" || a.id === "excuses")) w = 0;
     if (w) pool.push({ sel: { npc: o.npc, act: a.id }, w });
   }));
   let r = g.rng() * pool.reduce((s, x) => s + x.w, 0);

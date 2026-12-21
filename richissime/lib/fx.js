@@ -180,6 +180,9 @@ function applyFx(g, p, fx, x) {
       }
       case "next": x.next = Array.isArray(v) ? pick(rng, v) : v; break;
       case "job": {
+        { // un métier hors de la voie choisie est refusé, quelle que soit la scène qui l'offre
+          const tr0 = typeof v === "string" ? v.split(":")[0] : v.track;
+          if (!require("./voies").allows(p, tr0)) break; }
         if (typeof v === "string") { const [tr, lv] = v.split(":"); hire(p, tr, lv === undefined ? undefined : Number(lv)); }
         else hire(p, v.track, v.level, v.mul, v.boss ? { boss: v.boss, city: v.city, club: v.club } : null);
         if (R.TRACKS[p.job.track].illicit) p.flags.illicite = 1;

@@ -9,7 +9,8 @@
 const R = require("./rules");
 
 // Petits métiers ouverts à tout le monde, avec un poids réduit. Ils évitent de se retrouver sans offre.
-const COMMON = ["resto", "commerce", "animateur", "facteur", "vtc", "chauffeur_bus", "public", "libre", "assistant_direction", "aide_domicile"];
+// plus aucun métier de base commun à toutes les voies, chaque voie a ses propres métiers d entrée
+const COMMON = [];
 
 // id, nom, icône, domaines d'intérêt, métiers, et ce qui change chez le joueur quand il choisit cette voie
 // act = ce qu'un proche a fait, moment = un souvenir, gift = ce qu'un proche t'a fait découvrir, school = ce qui s'est passé à l'école
@@ -27,27 +28,27 @@ const VOIES = [
     act: "a rempli sa maison de tableaux, de carnets et de tissus qu'elle ou il a cousus ou peints soi-même", moment: "Un musée, un jour de pluie, et une toile devant laquelle tu restes une heure sans bouger",
     gift: "un atelier d'artiste où tout sentait la peinture et le bois", school: "ton dessin est affiché dans tout le couloir, et un prof te demande si tu comptes en faire ton métier" },
   { id: "numerique", l: "Le numérique et les jeux", ic: "💻", dom: ["tech", "screen"], bump: { intel: 2, creatif: 2 },
-    tracks: ["tech", "gamedev", "esport", "streamer_esport", "createur", "ingenierie", "hacker"],
+    tracks: ["tech", "gamedev", "esport", "streamer_esport", "createur", "ingenierie", "hacker", "support_it"],
     act: "a bricolé le premier ordinateur de la famille avec des pièces récupérées partout", moment: "Une nuit blanche sur un jeu en ligne te fait comprendre que quelqu'un a bien dû inventer tout ça",
     gift: "ton premier vrai ordinateur et ses mystères", school: "le prof d'informatique te confie la salle des machines parce que tu règles tout en dix minutes" },
   { id: "affaires", l: "Les affaires et la finance", ic: "💼", dom: ["business"], bump: { intel: 2, ambition: 3 },
-    tracks: ["finance", "commerce", "immo", "consultant", "comptable", "assureur", "gestionnaire_fortune", "chasseur_tetes", "notaire", "lobbyiste", "ressources_humaines", "logisticien", "actuaire", "admin_ca", "brocanteur"],
+    tracks: ["finance", "commerce", "immo", "consultant", "comptable", "assureur", "gestionnaire_fortune", "chasseur_tetes", "notaire", "lobbyiste", "ressources_humaines", "logisticien", "actuaire", "admin_ca", "brocanteur", "gestion_admin"],
     act: "a monté trois commerces, perdu un peu, regagné beaucoup, et raconte tout à table", moment: "Tu vends tes vieux jouets à la brocante du quartier, et tu prends goût au bruit des pièces dans la poche",
     gift: "la salle d'une bourse un jour de grande agitation", school: "ton exposé sur l'argent impressionne tout le monde, même le prof d'économie" },
   { id: "pouvoir", l: "Le droit et la politique", ic: "⚖️", dom: ["social", "intel"], bump: { sociable: 2, intel: 2 },
-    tracks: ["droit", "politique", "diplomate_honneur", "negociateur_crise", "interprete", "lobbyiste", "ong_humanitaire", "detective"],
+    tracks: ["droit", "politique", "diplomate_honneur", "negociateur_crise", "interprete", "lobbyiste", "ong_humanitaire", "detective", "clerc_droit", "cabinet_pol"],
     act: "a été conseiller municipal puis maire, et connaissait tous les habitants par leur prénom", moment: "Un débat télévisé te scotche à l'écran, et tu te surprends à répondre aux candidats à voix haute",
     gift: "une audience de tribunal, le bruit des robes noires et des phrases bien pesées", school: "tu es élu délégué de classe et tu règles trois conflits avant la récréation" },
   { id: "armee", l: "L'armée et la sécurité", ic: "🎖️", dom: ["order", "sport"], bump: { courage: 3, sport: 1 },
-    tracks: ["militaire", "ordre", "pompier", "mercenaire_pro", "secouriste_montagne", "controleur_aerien", "detective", "marin"],
+    tracks: ["militaire", "ordre", "pompier", "mercenaire_pro", "secouriste_montagne", "controleur_aerien", "detective", "marin", "cadet_defense", "agent_securite"],
     act: "a servi sous les drapeaux pendant trente ans, et gardait son béret dans le tiroir de la cuisine", moment: "Un défilé du quatorze juillet te fait vibrer plus que tous les feux d'artifice",
     gift: "une caserne de pompiers un jour de portes ouvertes", school: "le jour du cross, tu termines premier et on te dit que tu as l'étoffe d'un chef" },
   { id: "soin", l: "La santé et le soin des autres", ic: "🩺", dom: ["care"], bump: { bonte: 3, intel: 1 },
-    tracks: ["sante", "veto", "psy", "pharmacien", "dentiste", "aide_domicile", "educateur", "coach_de_vie", "ong_humanitaire"],
+    tracks: ["sante", "veto", "psy", "pharmacien", "dentiste", "aide_domicile", "educateur", "coach_de_vie", "ong_humanitaire", "aide_soin", "prepa_pharma"],
     act: "a soigné la moitié du village, jour et nuit, sans jamais compter ses heures", moment: "Une chute à vélo, un médecin rassurant, et l'envie de devenir celui ou celle qui rassure les autres",
     gift: "une salle de soins et des gestes que tu n'oublieras pas", school: "tu soignes un camarade blessé pendant le cours de sport, et l'infirmière te félicite" },
   { id: "science", l: "La science et l'exploration", ic: "🔬", dom: ["intel", "tech"], bump: { intel: 3, creatif: 1 },
-    tracks: ["science", "astronaute", "ingenierie", "explorateur", "geometre", "urbaniste", "actuaire", "installateur_solaire"],
+    tracks: ["science", "astronaute", "ingenierie", "explorateur", "geometre", "urbaniste", "actuaire", "installateur_solaire", "labo", "meteo"],
     act: "a passé sa vie dans un laboratoire, et rêvait d'une découverte qui porterait son nom", moment: "Une nuit d'été, un télescope prêté par un voisin, et des anneaux de Saturne qui changent ta façon de voir le monde",
     gift: "un laboratoire de recherche où les éprouvettes s'alignaient comme des soldats", school: "ton projet de sciences remporte le concours de l'académie et tout le lycée en parle" },
   { id: "metiers", l: "Les métiers du concret", ic: "🛠️", dom: ["hands"], bump: { sport: 1, creatif: 1, courage: 1 },
@@ -63,11 +64,11 @@ const VOIES = [
     act: "a tenu un petit restaurant pendant trente ans, et nourrissait tout le quartier le dimanche", moment: "Le premier repas que tu prépares seul fait pleurer de joie ta grand-mère, et tu comprends l'effet que ça fait",
     gift: "les cuisines d'un grand restaurant un soir de coup de feu", school: "ton gâteau remporte le concours de la cantine et tout le monde en redemande" },
   { id: "savoir", l: "Les médias et le savoir", ic: "📰", dom: ["intel", "screen"], bump: { intel: 2, sociable: 2 },
-    tracks: ["media", "presse", "enseignement", "biblio", "libraire", "interprete", "createur", "scenariste"],
+    tracks: ["media", "presse", "enseignement", "biblio", "libraire", "interprete", "createur", "scenariste", "edition"],
     act: "a écrit pour le journal local pendant trente ans, et connaissait les secrets de toute la région", moment: "Un reportage à la télévision t'accroche tellement que tu notes les noms de ceux qui l'ont fait",
     gift: "les locaux d'une rédaction un soir de bouclage", school: "ton article dans le journal du collège fait réagir toute l'école" },
   { id: "foi", l: "La foi et les mystères", ic: "🕯️", dom: ["care"], bump: { charme: 2, bonte: 2 },
-    tracks: ["clerge", "voyante", "ong_humanitaire", "biblio", "educateur", "restaurateur_art"],
+    tracks: ["clerge", "voyante", "ong_humanitaire", "biblio", "educateur", "restaurateur_art", "paroisse"],
     act: "a guidé les fidèles de la paroisse, et chacun venait lui confier ses secrets", moment: "Une cérémonie, un soir, et l'impression que quelque chose de plus grand que toi te regarde",
     gift: "un lieu de recueillement où le silence semblait parler", school: "un camarade te confie ses peurs, et tu trouves les mots qui le calment" },
   { id: "ombre", l: "La nuit et les zones grises", ic: "🌙", dom: ["crime", "jeu"], bump: { courage: 2, charme: 2, honnete: -3 }, mature: true,
@@ -134,14 +135,12 @@ function choose(g, p, id) {
 const has = (p, id) => !p.voie || p.voie === id;
 const current = (p) => (p.voie ? byId[p.voie] : null);
 
-// Le métier est-il ouvert à ce joueur ? 1 dans la voie, 0.35 pour un petit métier, 0 sinon, sauf s'il l'a déjà exercé ou s'il est si riche que tout est possible.
+// Le métier est-il ouvert à ce joueur ? 1,2 dans la voie, 0,35 pour un petit métier de base, 0 sinon. Plus aucune exception, ni la richesse ni l'historique.
 function weight(p, k) {
   const v = current(p);
   if (!v) return 1;
   if (v.tracks.includes(k)) return 1.2;
-  if (((p.exp && p.exp[k]) || 0) > 0 || (p.jobHistory || []).some((j) => j.track === k) || (p.job && p.job.track === k)) return 1;
-  const T = R.TRACKS[k];
-  if (T && T.minNet && !T.lunar) return 1;
+  if (p.job && p.job.track === k) return 1;
   if (COMMON.includes(k)) return 0.35;
   return 0;
 }

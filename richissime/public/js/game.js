@@ -174,19 +174,16 @@
     const body = h("div");
     const title = "🤝 Une action envers un autre joueur" + (acts.length ? " (" + acts.length + " idées)" : "");
     if (SO.blocked) { body.appendChild(h("p.muted", SO.blocked)); return body; }
-    if (!acts.length) { body.appendChild(h("p.muted", "Rien d'adapté cette année entre vous. Les idées changent chaque année selon l'âge, la situation et les liens.")); return body; }
+    if (!acts.length) { body.appendChild(h("p.muted", "Aucune des idées de cette année ne convient avec cette personne. Essaie avec quelqu'un d'autre, les idées changent chaque année.")); return body; }
     const kind = val("soc.kind", "");
     const GL = { amitie: "Amitié", coeur: "Cœur", couple: "Couple", famille: "Famille", jeu: "Jeux et défis", argent: "Argent", travail: "Travail", delire: "Délires", fete: "Fêtes", voyage: "Voyages", paix: "Paix", reaction: "Réactions", coup_bas: "Coups bas", vendetta: "Vendetta", prison: "Prison", social: "Soirées", ecole: "École", arts: "Arts", sport: "Sport", vie: "Vie à deux" };
     const kb = (k) => h("button.opt" + (kind === k.id ? ".sel" : "") + (k.hostile ? ".hostile" : ""), { type: "button", title: k.d, on: { click: () => { setVal("soc.kind", k.id); setVal("soc.target", ""); RD.render(); } } },
       h("div.t", k.ic + " " + k.l), k.step ? h("span.pill.gold", { style: { fontSize: ".65rem" } }, "étape") : k.star ? h("span.pill", { style: { fontSize: ".65rem" } }, "⭐") : null);
-    body.appendChild(h("div.kinds", h("button.opt" + (!kind ? ".sel" : ""), { type: "button", on: { click: () => { setVal("soc.kind", ""); RD.render(); } } }, h("div.t", "🚫 Aucune action"))));
-    const groups = {}; acts.forEach((k) => { (groups[k.grp] = groups[k.grp] || []).push(k); });
-    const order = Object.keys(groups).sort((a, b) => (groups[b].some((k) => k.step) - groups[a].some((k) => k.step)) || (groups[b].some((k) => k.star) - groups[a].some((k) => k.star)) || groups[b].length - groups[a].length);
-    order.forEach((gk) => {
-      const list = groups[gk].slice().sort((a, b) => (b.step - a.step) || ((b.star ? 1 : 0) - (a.star ? 1 : 0)));
-      const open = list.some((k) => k.id === kind) || list.some((k) => k.star || k.step);
-      body.appendChild(openDetails("actgrp." + gk, (GL[gk] || gk) + " (" + list.length + ")", h("div.kinds", list.map(kb)), open));
-    });
+    // une seule sélection par année, sans rubriques. Les étapes de relation d'abord, les coups bas en dernier.
+    const flat = acts.slice().sort((a, b) => (b.step - a.step) || ((a.hostile ? 1 : 0) - (b.hostile ? 1 : 0)));
+    const wrap = h("div.kinds"); wrap.appendChild(h("button.opt" + (!kind ? ".sel" : ""), { type: "button", on: { click: () => { setVal("soc.kind", ""); RD.render(); } } }, h("div.t", "🚫 Aucune action")));
+    flat.forEach((k) => wrap.appendChild(kb(k)));
+    body.appendChild(wrap);
     if (kind) {
       const def = acts.find((k) => k.id === kind);
       if (!def) { setVal("soc.kind", ""); return body; }

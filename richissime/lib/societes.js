@@ -249,10 +249,11 @@ function debauche(g, A, B, amount) {
   return true;
 }
 function botPick(g, p) {
-  const o = offer(g, p); if (!o.length || g.rng() > 0.22) return null;
+  const BR = require("./cerveau");
+  const o = offer(g, p); if (!o.length || g.rng() > BR.socRate(g, p)) return null;
   const co = o[Math.floor(g.rng() * o.length)];
   const wl = { dividende: 3, produit: 3, capital: 2, recruter: 2, restructurer: 1, contrat: 2, second_site: 2, vendre_parts: 0.4, racheter_parts: 0.5, encheres_parts: 0.3, dissoudre: 0.15 };
-  const ws = co.acts.map((x) => wl[x.id] || 1); const tot = ws.reduce((x, y) => x + y, 0);
+  const ws = co.acts.map((x) => (wl[x.id] || 1) * BR.socWeight(p, x.id)); const tot = ws.reduce((x, y) => x + y, 0);
   let r = g.rng() * tot, idx = 0; for (let i = 0; i < ws.length; i++) { r -= ws[i]; if (r <= 0) { idx = i; break; } }
   const act = co.acts[idx];
   const v = validate(g, p, { co: co.co, act: act.id, amount: act.amount ? Math.round(act.amount.hint * (act.id === "vendre_parts" ? 0.9 + g.rng() * 0.4 : act.id === "racheter_parts" ? 0.8 + g.rng() * 0.4 : 0.6 + g.rng() * 0.5)) : 0 });

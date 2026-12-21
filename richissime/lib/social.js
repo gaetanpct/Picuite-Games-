@@ -129,7 +129,8 @@ function offerActions(g, A, all) {
       const gap = seen === undefined ? 9 : g.round - seen;
       const fresh = gap <= 1 ? 0.3 : gap === 2 ? 0.55 : gap === 3 ? 0.8 : 1;
       const lf = c.spec.loufoque ? C.lerp([0, 0.4, 1, 2.2], A.cfg.loufoque) || 1 : 1;
-      return (c.spec.w === undefined ? 5 : c.spec.w) * c.fit * taste(c.spec) * fresh * lf * (0.65 + g.rng() * 0.7);
+      const broad = c.spec.status || c.spec.prio > 0 ? 1 : 0.55 + 0.45 * Math.min(1, c.targets.length / Math.max(1, others.length));
+      return (c.spec.w === undefined ? 5 : c.spec.w) * c.fit * taste(c.spec) * fresh * lf * broad * (0.65 + g.rng() * 0.7);
     });
     const total = ws.reduce((x, y) => x + y, 0);
     if (total <= 0) break;
@@ -137,12 +138,7 @@ function offerActions(g, A, all) {
     for (let i = 0; i < ws.length; i++) { r -= ws[i]; if (r <= 0) { idx = i; break; } }
     take(rest.splice(idx, 1)[0]);
   }
-  if (all) {
-    // un joueur humain voit toutes les actions possibles, celles tirées cette année en premier
-    const pickedIds = new Set(picked.map((c) => c.spec.id));
-    const others2 = cands.filter((c) => !pickedIds.has(c.spec.id));
-    return picked.map((c) => ({ id: c.spec.id, targets: c.targets, star: true })).concat(others2.map((c) => ({ id: c.spec.id, targets: c.targets })));
-  }
+  // une seule sélection par année, la même pour tout le monde. Chaque action tirée vaut pour tous les joueurs qui lui conviennent.
   return picked.map((c) => ({ id: c.spec.id, targets: c.targets }));
 }
 
@@ -613,7 +609,7 @@ function botRespond(g, o) {
   else yes = r < 0.55 + bd.aff / 250 - bd.riv / 150 + PERSO.f(t, "accept", 0);
   if (yes && a.amount && (a.kind === "duel" || (SK.byId[a.kind] && SK.byId[a.kind].stake))) {
     // les gros paris plaisent aux flambeurs, beaucoup moins aux prudents. Certains acceptent de s'endetter.
-    const cap = STK.capacity(t), liq = STK.liquidity(t), bold = PERSO.f(t, "bet", 1), debtOk = PERSO.f(t, "debt", 0.2);
+    const cap = STK.capacity(t), liq = STK.liquidity(t), bold = PERSO.f(t, "bet", 1) * (g.settings.aiStyle === "enfer" ? 1.8 : g.settings.aiStyle === "sage" ? 0.6 : 1), debtOk = PERSO.f(t, "debt", 0.2) * (g.settings.aiStyle === "enfer" ? 1.8 : g.settings.aiStyle === "sage" ? 0.6 : 1);
     const lim = cap * (0.2 + 0.35 * bold);
     if (a.amount > lim * 1.8 && g.rng() < 0.7) yes = false;
     else if (a.amount > lim && g.rng() < 0.3) yes = false;
@@ -629,7 +625,7 @@ function botGamble(g, p) {
   const o = pick(g.rng, all);
   const t = g.players[pick(g.rng, o.targets)];
   const cap = Math.min(STK.capacity(p), 3000000);
-  const amount = Math.max(100, STK.nice(cap * (0.03 + g.rng() * 0.2) * PERSO.f(p, "bet", 1)));
+  const amount = Math.max(100, STK.nice(cap * (0.03 + g.rng() * 0.2) * PERSO.f(p, "bet", 1) * (g.settings.aiStyle === "enfer" ? 1.8 : g.settings.aiStyle === "sage" ? 0.6 : 1)));
   const v = validate(g, p, { kind: o.id, target: t.seat, amount, tier: "petit", game: (() => { const dl = duelsFor(p, t); return dl[Math.floor(g.rng() * dl.length)]; })(), rate: 8, years: 3 }, true);
   return v.ok ? v.action : null;
 }
@@ -642,14 +638,15 @@ function botAction(g, p, peaceful) {
   const heat = (o) => Math.max.apply(null, o.targets.map((s) => SK.bond(g, p.seat, s).riv));
   const mean = peaceful && !(p.traits.honnete < 35 && (p.hab ? p.hab.risk / Math.max(1, p.hab.n) : 0) >= 1.5);
   const calm = (o) => o.targets.some((s2) => { const b2 = SK.bond(g, p.seat, s2); return b2.tags.paix && g.round - b2.tags.paix <= 5 && !b2.tags.betrayed; });
-  const ws = offer.map((o) => { const sp = SK.byId[o.id]; if (mean && sp.hostile) return 0; if (sp.hostile && calm(o)) return 0; return (sp.hostile ? (g.settings.aiStyle === "sage" ? 0.08 : g.settings.aiStyle === "enfer" ? 0.9 : 0.5) * PERSO.f(p, "hostile", 1) * (1 + heat(o) / (PERSO.f(p, "grudge", false) ? 5 : 12)) * (o.id === "contrat_tueur" ? 0.35 : 1) : 1) * (sp.prio > 0 ? 2 : 1) * (sp.grp === "reaction" ? 3 : 1); });
+  const ws = offer.map((o) => { const sp = SK.byId[o.id]; if (mean && sp.hostile) return 0; if (sp.hostile && calm(o)) return 0; return (sp.hostile ? (g.settings.aiStyle === "sage" ? 0.08 : g.settings.aiStyle === "enfer" ? 2.4 : 0.5) * PERSO.f(p, "hostile", 1) * (1 + heat(o) / (PERSO.f(p, "grudge", false) ? 5 : 12)) * (o.id === "contrat_tueur" ? (g.settings.aiStyle === "enfer" ? Math.min(1.4, require("./cerveau").ruthless(g, p) * 0.7) : 0.35) : 1) : 1) * (sp.prio > 0 ? 2 : 1) * (sp.grp === "reaction" ? 3 : 1); });
   const tot = ws.reduce((x, y) => x + y, 0);
   if (tot <= 0) return null;
   let r = g.rng() * tot, o = offer[offer.length - 1];
-  for (let i = 0; i < offer.length; i++) { r -= ws[i]; if (r <= 0) { o = offer[i]; break; } }
+  if (g.settings.aiStyle === "enfer") o = require("./cerveau").sample(g, offer.map((x, i) => ({ x, w: ws[i] })), (y) => y.w, 2.2).x;
+  else for (let i = 0; i < offer.length; i++) { r -= ws[i]; if (r <= 0) { o = offer[i]; break; } }
   const t = g.players[PERSO.f(p, "grudge", false) ? o.targets.reduce((b, s2) => (SK.bond(g, p.seat, s2).riv > SK.bond(g, p.seat, b).riv ? s2 : b), o.targets[0]) : pick(g.rng, o.targets)];
   const sp0 = SK.byId[o.id];
-  const v = validate(g, p, { kind: o.id, target: t.seat, amount: sp0 && sp0.stake ? Math.max(100, STK.nice(Math.min(STK.capacity(p), 3000000) * (0.03 + g.rng() * 0.14) * PERSO.f(p, "bet", 1))) : Math.max(100, Math.floor(p.cash * 0.1)), tier: "petit", game: (() => { const dl = duelsFor(p, t); return dl[Math.floor(g.rng() * dl.length)]; })(), rate: 8, years: 3 });
+  const v = validate(g, p, { kind: o.id, target: t.seat, amount: sp0 && sp0.stake ? Math.max(100, STK.nice(Math.min(STK.capacity(p), 3000000) * (0.03 + g.rng() * 0.14) * PERSO.f(p, "bet", 1) * (g.settings.aiStyle === "enfer" ? 1.8 : g.settings.aiStyle === "sage" ? 0.6 : 1))) : Math.max(100, Math.floor(p.cash * 0.1)), tier: "petit", game: (() => { const dl = duelsFor(p, t); return dl[Math.floor(g.rng() * dl.length)]; })(), rate: 8, years: 3 });
   return v.ok ? v.action : null;
 }
 function botActChance(g, p) {
@@ -657,9 +654,10 @@ function botActChance(g, p) {
   g.alivePlayers().forEach((q) => { if (q === p) return; if (SK.bond(g, p.seat, q.seat).riv >= 30) pr += 0.15; });
   if ((g.grievances || []).some((x) => x.v === p.seat && !x.used && x.round >= g.round - 1)) pr += 0.2;
   pr *= g.settings.aiStyle === "sage" ? 0.7 : g.settings.aiStyle === "enfer" ? 1.5 : 1.2;
-  return Math.min(0.9, pr);
+  if (g.settings.aiStyle === "enfer") pr += 0.25 * Math.min(1.5, require("./cerveau").ruthless(g, p)); // sans pitié, les durs frappent presque chaque année
+  return Math.min(g.settings.aiStyle === "enfer" ? 0.98 : 0.9, pr);
 }
-function botFinance(g, p) { g.finance(p.seat, { op: "invest", kind: pick(g.rng, ["livret", "actions"]), amount: Math.floor(p.cash * 0.4) }); }
+function botFinance(g, p) { const BR = require("./cerveau"); g.finance(p.seat, { op: "invest", kind: BR.financeKind(g, p), amount: Math.floor(p.cash * BR.financeShare(g, p)) }); }
 
 // ---------- prêts et sociétés (fin d'année) ----------
 function loanTick(g, p, rep) { /* les prêts se règlent dans yearEnd pour avoir les deux parties */ }
@@ -924,7 +922,7 @@ function planGroup(g) {
   const avgNet = seats.reduce((x, st) => x + Math.max(0, C.netWorth(g.players[st])), 0) / Math.max(1, seats.length);
   const big = g.rng() < 0.2 && avgNet > base * 8;
   let stake = Math.max(base, avgNet * (0.012 + g.rng() * 0.028) * (big ? 1.6 + g.rng() * 1.4 : 1));
-  stake = Math.min(stake, 12000000);
+  stake = Math.min(stake, 25000000);
   const mag = Math.pow(10, Math.max(0, Math.floor(Math.log10(stake)) - 1)); stake = Math.round(stake / mag) * mag;
   const names = seats.map((s) => g.players[s].name);
   let text = skin.t;

@@ -235,7 +235,7 @@ function laterDue(g, p, a, line) {
 // les robots gèrent leurs biens, avec mesure et un goût du risque propre
 function botPick(g, p) {
   const offs = offer(g, p); const out = []; let left = p.cash * 0.2;
-  const risk = require("./persona").f(p, "gamble", 1);
+  const risk = Math.min(3.5, require("./cerveau").appetite(g, p) * 1.1);
   offs.forEach((o) => {
     if (g.rng() > 0.45) return;
     const ok = o.acts.filter((x) => x.cost <= left);

@@ -39,7 +39,7 @@ function affinity(g, p, k, T, ctx) {
     const lad = ["par_sport_1", "par_sport_2", "par_cine_1", "par_cine_2", "par_music_1", "par_music_2"].some((f) => p.flags[f]);
     const fam = require("./pro").trackFamily(k);
     if (!known0 && !lad) {
-      if (fam === "scene" || fam === "sport") { if (p.age < 18 && !p.flags["vocation_" + k]) return 0; a *= p.age < 21 ? 0.6 : 0.6; }
+      if (fam === "scene" || fam === "sport") { if (p.age < 18 && !p.flags["vocation_" + k] && !(require("./voies").current(p) || { tracks: [] }).tracks.includes(k)) return 0; a *= p.age < 21 ? 0.6 : 0.6; }
       else if (fam === "terrain" || fam === "bureau") a *= 1.1;
     }
   }

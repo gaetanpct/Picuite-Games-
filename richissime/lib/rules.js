@@ -88,6 +88,7 @@ const TRACKS = {
 Object.assign(TRACKS, require("./tracks_extra"));
 Object.assign(TRACKS, require("./tracks_more"));
 Object.assign(TRACKS, require("./tracks_exceptionnelles"));
+Object.assign(TRACKS, require("./tracks_voies"));
 // Équilibre des carrières. Les métiers savants (médecin, ingénieur, financier, avocat) rapportent plus haut dans l'échelle,
 // et certains reçoivent des primes ou des honoraires variables, pour qu'ils bâtissent une belle fortune sans coup de chance.
 {
