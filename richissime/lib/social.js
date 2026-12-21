@@ -923,8 +923,8 @@ function planGroup(g) {
   const base = STAKE[R.stageOf(age)];
   const avgNet = seats.reduce((x, st) => x + Math.max(0, C.netWorth(g.players[st])), 0) / Math.max(1, seats.length);
   const big = g.rng() < 0.2 && avgNet > base * 8;
-  let stake = Math.max(base, avgNet * (0.03 + g.rng() * 0.07) * (big ? 3 + g.rng() * 4 : 1));
-  stake = Math.min(stake, 60000000);
+  let stake = Math.max(base, avgNet * (0.012 + g.rng() * 0.028) * (big ? 1.6 + g.rng() * 1.4 : 1));
+  stake = Math.min(stake, 12000000);
   const mag = Math.pow(10, Math.max(0, Math.floor(Math.log10(stake)) - 1)); stake = Math.round(stake / mag) * mag;
   const names = seats.map((s) => g.players[s].name);
   let text = skin.t;

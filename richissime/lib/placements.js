@@ -90,8 +90,7 @@ function offersFor(g, p) {
   const shuffle = (a) => a.slice().sort(() => rng() - 0.5);
   // commerces, trois à quatre offres
   const shops = shuffle(SHOPS.filter((s) => fresh(s) && s.cost[0] <= budget * 0.9 && (s.tier <= 2 || net >= (s.tier === 3 ? 1.2e6 : 6e6)))).map((s) => ({ s, c: price(s.cost, net * 0.02) })).filter((x) => afford(x.c)).slice(0, 4);
-  // plus de commerces, plus de fermes ni de vignobles. Seules restent les forêts, les collections, les clubs et les concessions
-  if (net >= 120000 && rng() < 0.55) shuffle(LANDS.filter((s) => /^foret/.test(s.id) && fresh(s))).map((s) => ({ s, c: price(s.cost, net * 0.02) })).filter((x) => afford(x.c)).slice(0, 1).forEach((x) => out.push({ ...x.s, cat: "terres", cost: x.c, name: x.s.l }));
+  // plus de commerces, de forêts, de fermes ni de vignobles. Restent les collections, les clubs et les concessions
   if (net >= 40000 && rng() < 0.7) shuffle(COLLECTIONS.filter(fresh)).map((s) => ({ s, c: price(s.cost, Math.max(1500, net * 0.004)) })).filter((x) => afford(x.c)).slice(0, 1).forEach((x) => out.push({ ...x.s, cat: "collection", cost: x.c, name: x.s.l }));
   // clubs réels
   if (net >= 600000) {
@@ -201,29 +200,32 @@ function yearly(g, p, rep) {
       if (rng() < 0.03) { rate = 1.2 + rng(); line("Une vente aux enchères fait flamber ta collection (" + a.name + "). Un record."); }
       else if (rng() < 0.04) { rate = -0.6; line("Un expert doute de l'authenticité d'une partie de ta collection (" + a.name + ") et la valeur s'écroule."); }
       else if (rng() < 0.03) { rate = -0.35; line("Un cambriolage vide une partie de ta collection (" + a.name + ")."); }
+      if (rate < 0 && v.shield) { rate *= 0.35; v.shield = 0; line("Ton assurance et ton coffre limitent les dégâts sur " + a.name + "."); }
+      if (g.world && g.world.war) rate -= 0.02;
       a.value = Math.max(0, Math.round(a.value * (1 + Math.max(-0.7, rate))));
       profit = -a.value * 0.01; // assurance et stockage
     } else if (v.cat === "club") {
       const LV = ["troisième division", "deuxième division", "première division", "élite européenne"];
       const w = (v.level || 0) + 0.5, sc = rng() + 0.1 * gauss(rng) + (v.mgr === "brillant" ? 0.12 : 0) + 0.07 * (v.mom || 0);
-      const rev = a.value * (0.05 + 0.02 * v.level) * (0.7 + sc * 0.7), pay = a.value * 0.05 * (1 + (v.level || 0) * 0.15);
+      const rev = a.value * (0.05 + 0.02 * v.level) * (0.7 + sc * 0.7) * (g.world && g.world.war ? 0.88 : 1), pay = a.value * 0.05 * (1 + (v.level || 0) * 0.15);
       profit = (rev - pay) * (v.mgr === "self" ? 0.9 : 1);
       if (sc > 0.82 && v.level < 3) { v.level++; a.value = Math.round(a.value * 1.5); p.stats.repute = C.clamp(p.stats.repute + 4, 0, 100); p.stats.bonheur = C.clamp(p.stats.bonheur + 4, 0, 100); line(a.name + " est promu en " + LV[v.level] + ". La ville fait la fête.", ""); }
       else if (sc < 0.12 && v.level > 0) { v.level--; a.value = Math.round(a.value * 0.7); p.stats.bonheur = C.clamp(p.stats.bonheur - 3, 0, 100); line(a.name + " est relégué. La billetterie s'en ressent."); }
       else if (sc > 0.93) { p.stats.repute = C.clamp(p.stats.repute + 5, 0, 100); line(a.name + " remporte un trophée cette saison."); profit += a.value * 0.03; a.value = Math.round(a.value * 1.1); }
       a.value = Math.round(a.value * (1 + 0.01 + 0.03 * gauss(rng)));
     } else if (v.cat === "ressource") {
-      const price = 1 + M * 0.5 + 0.25 * gauss(rng);
+      const price = 1 + M * 0.5 + 0.25 * gauss(rng) + (g.world && g.world.war ? 0.35 : 0);
       const out = v.producing ? a.value * 0.08 * price * mg.mult : 0;
       profit = out - a.value * 0.01;
-      if (v.producing && rng() < 0.07) { const fine = Math.round(a.value * 0.1); profit -= fine; line("Un accident environnemental sur " + a.name + " te vaut " + C.fmt(fine) + " d'amende et beaucoup de mauvaise presse."); p.stats.repute = C.clamp(p.stats.repute - 6, 0, 100); }
+      if (v.producing && rng() < 0.07) { const prot = !!v.shield; v.shield = 0; const fine = Math.round(a.value * (prot ? 0.03 : 0.1)); profit -= fine; line("Un accident environnemental sur " + a.name + " te vaut " + C.fmt(fine) + " d'amende et beaucoup de mauvaise presse."); p.stats.repute = C.clamp(p.stats.repute - 6, 0, 100); }
       a.value = Math.round(a.value * (v.producing ? 1 + 0.03 * gauss(rng) : 1 + 0.04 + 0.12 * gauss(rng)));
       if (!v.producing && rng() < 0.05) { a.value = Math.round(a.value * 1.8); line("Des sondages prometteurs relancent l'intérêt pour " + a.name + "."); }
     } else if (v.cat === "pret_ancien") {
       profit = a.value * v.m;
       if (rng() < 0.1) { a.value = Math.round(a.value * 0.2); line("Ton emprunteur disparaît avec une partie de l'argent."); } else if (rng() < 0.06) { try { require("./pro").bump(p, { heat: 8 }); } catch (e) { /* jauge absente */ } line("Un recouvrement musclé attire l'attention de la police."); }
     }
-    // gestion active du joueur, bonus de l'année et élan
+    // gestion active du joueur, effets différés, bonus de l'année et élan
+    profit += require("./gestion").laterDue(g, p, a, line);
     if (v.bonus) { profit += a.value * v.bonus; v.bonus = 0; }
     if (v.mom) { a.value = Math.max(1, Math.round(a.value * (1 + 0.012 * v.mom))); v.mom += v.mom > 0 ? -1 : 1; }
     // gérant

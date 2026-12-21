@@ -4,6 +4,7 @@
 // Phases : agenda → réponses → scène collective → événements → bilan.
 // ============================================================
 const R = require("./rules");
+const VOIES = require("./voies");
 const C = require("./core");
 const GEN = require("./genre");
 const GIFTS_M = require("./gifts");
@@ -313,6 +314,7 @@ class Game {
       this.bigCrash = true; this.market = -(0.38 + rng() * 0.27); e.recession = 1 + Math.floor(rng() * 2);
       this.news(null, "💥 GRAND KRACH. Les places financières s'effondrent, l'immobilier et les entreprises trinquent, seul l'or brille.", "eco");
     }
+    require("./monde").economy(this);
   }
 
   // Les habitudes installent des qualités. Plus on répète le même choix d'année en année, plus ça se voit, avec des paliers et parfois un déclic.
@@ -808,6 +810,7 @@ class Game {
     if (e.tags && e.tags.includes("loufoque") && p.cfg.loufoque === 0) return false;
     if (p.prison && !(e.need && e.need.prison)) return false;
     if (e.need && !C.check(p, e.need, this)) return false;
+    if (VOIES.blocked(p, e)) return false;
     if (e.multi && this.alivePlayers().length < 2) return false;
     return true;
   }
@@ -1112,6 +1115,7 @@ class Game {
       require("./statut").tick(this);
       alive.forEach((p) => this._yearEnd(p));
       social.yearEnd(this);
+      require("./monde").endYear(this);
     } finally { this.silentNow = false; }
     this.players.forEach((p) => {
       if (!p.report) return;
@@ -1139,6 +1143,7 @@ class Game {
     require("./statut").tick(this);
     this.alivePlayers().forEach((p) => this._yearEnd(p));
     social.yearEnd(this);
+    require("./monde").endYear(this);
     if (!this.alivePlayers().length) { this._finishGame("allDead"); return; }
     this._toRecap();
   }
@@ -1383,9 +1388,10 @@ class Game {
         this.news(p, "🔫 " + p.name + " est retrouvé(e) sans vie, règlement de comptes.", "crime");
       }
     }
+    require("./monde").playerYear(this, p, rep);
     require("./parcours").yearly(this, p, rep);
     // revenus et coûts des actifs
-    let assetDelta = 0;
+    let assetDelta = 0, taxGain = 0;
     if (this.market && p.assets.some((a) => MARKET_BETA[a.kind] && !a.partnerCompany)) rep.lines.push(this.bigCrash ? "💥 GRAND KRACH mondial. Presque tout s'effondre, même les biens les plus solides." : this.market < 0 ? "📉 Krach sur les marchés cette année. Les placements en bourse prennent cher." : "📈 Belle année sur les marchés, les placements en bourse en profitent.");
     p.assets.forEach((a) => {
       if (a.partnerCompany) return;
@@ -1411,8 +1417,10 @@ class Game {
           p.flags["empire_" + a.level] && delete p.flags["empire_" + a.level];
         } else if (rate > 0.4) rep.lines.push("📈 Ton empire connaît une année extraordinaire.");
         const div = Math.round(Math.max(0, a.value) * 0.02); p.cash += div; rep.income += div;
-      } else if (a.kind === "entreprise" && !a.partnerCompany && a.value >= 30000 && rng() < 0.014) {
-        const m = 5 + rng() * 25; rate = m - 1;
+      } else if (a.kind === "entreprise" && !a.partnerCompany && a.value >= 30000 && rng() < 0.007) {
+        // plus l'entreprise est déjà grosse, moins le saut est spectaculaire
+        const sf = Math.min(1, Math.sqrt(1500000 / Math.max(1, a.value)));
+        const m = 1 + (3 + rng() * 12) * sf; rate = m - 1;
         rep.lines.push("🦄 Ton entreprise devient une licorne. Sa valeur est multipliée par " + Math.round(m) + ".");
         this.news(p, "🦄 L'entreprise de " + p.name + " explose, valorisation multipliée par " + Math.round(m) + ".", "eco");
       }
@@ -1423,7 +1431,13 @@ class Game {
         if (a.kind === "levier" && this.bigCrash) { const call = Math.round(a.value * (1 + rng() * 1.5)); p.debt += call; rep.lines.push("📞 Appel de marge. Ton courtier te réclame " + C.fmt(call) + " en plus de la mise perdue."); rate = -0.95; }
       }
       if (K.floor !== undefined) rate = Math.max(K.floor, rate);
-      const nv = Math.max(0, Math.round(a.value * (1 + rate)));
+      let nv = Math.max(0, Math.round(a.value * (1 + rate)));
+      // impôt sur les plus-values des placements financiers, avec report des pertes passées
+      if (R.GAIN_TAXED.has(a.kind) && !a.empire && a.value > 0 && a.kind !== "loufoque") {
+        const t = R.taxStep(nv / a.value - 1, a.carry || 0);
+        const nv2 = Math.max(0, Math.round(a.value * (1 + t.r)));
+        taxGain += Math.max(0, nv - nv2); nv = nv2; a.carry = Math.round(t.c * 1000) / 1000;
+      }
       assetDelta += nv - a.value;
       a.value = nv;
       if (a.income) { p.cash += a.income; rep.income += a.income; }
@@ -1431,6 +1445,7 @@ class Game {
       if (a.kind === "immo" && a.rent) { p.cash += a.rent; rep.income += a.rent; }
     });
     p.assets = p.assets.filter((a) => a.value > 0 || a.income || a.partnerCompany);
+    if (taxGain > 0) { rep.tax = (rep.tax || 0) + taxGain; if (taxGain >= 2000) rep.lines.push("🧾 Impôt sur les plus-values de tes placements, " + C.fmt(taxGain) + " déjà retirés de leur valeur."); }
     PL.yearly(this, p, rep);
     rep.assetDelta = assetDelta;
     // dépenses de vie
@@ -1470,8 +1485,10 @@ class Game {
     if (nw > 150000) {
       // charges d'une fortune, qui s'allègent chez les très grandes fortunes (elles s'organisent)
       const seg = (lo, hi, r) => Math.max(0, Math.min(nw, hi) - lo) * r;
-      let wt = Math.round(seg(150000, 1e6, 0.005) + seg(1e6, 4e6, 0.012) + seg(4e6, 3e7, 0.016) + seg(3e7, 3e8, 0.007) + seg(3e8, 1e12, 0.003));
-      wt = Math.min(wt, Math.round(0.006 * nw + 0.3 * Math.max(0, rep.income)));
+      let wt = Math.round(seg(150000, 1e6, 0.005) + seg(1e6, 4e6, 0.012) + seg(4e6, 3e7, 0.016) + seg(3e7, 3e8, 0.013) + seg(3e8, 1e12, 0.01));
+      // le train de vie des grandes fortunes, résidences, personnel, voyages, gonfle avec la fortune
+      wt += Math.round(Math.min(0.02 * nw, 0.004 * Math.max(0, nw - 2e6)));
+      wt = Math.min(wt, Math.round(0.02 * nw + 0.3 * Math.max(0, rep.income)));
       p.cash -= wt; rep.expenses += wt;
       if (wt >= 5000) rep.lines.push("🏛️ Impôts et charges liés à ta fortune, " + C.fmt(wt) + " cette année.");
     }

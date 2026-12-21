@@ -19,19 +19,19 @@ reg({ id: "pari_fou", grp: "argent", l: "Tout miser sur une idée folle", ic: "�
   need: Object.assign({ money: [3000, null] }, adult), cool: 6, w: 5, j: true, fit: (p) => (p.traits.courage >= 45 ? 1.4 * bold(p) : 0.5),
   outs: [
     out(0.03, "L'impossible arrive. Ton idée devient une entreprise colossale, le genre dont on parle dans les écoles de commerce. Tu n'as plus jamais besoin de regarder le prix de rien.",
-      { argent: (p) => -stake(p), item: { kind: "entreprise", name: "Empire né d'une idée folle", value: (p) => cap(Math.max(3000000, stake(p) * 120 + Math.max(0, net(p)) * 4), 2500000000) }, repute: 20, bonheur: 14, ambition: 6, pub: "🦄 $nom a tout misé sur une idée folle, et gagné." }, true),
-    out(0.17, "Ton pari paie bien. Tu triples ta mise et tu t'offres un dîner dont tu te souviendras.", { argent: (p) => stake(p) * 2, bonheur: 7, courage: 2 }),
-    out(0.4, "Ça marche à moitié. Tu récupères la moitié de ta mise et une belle histoire.", { argent: (p) => -Math.round(stake(p) / 2), bonheur: -2, courage: 2 }),
-    out(0.4, "Tout est perdu. L'idée était brillante, le marché n'a jamais suivi.", { argent: (p) => -stake(p), bonheur: -8, prudent: 3 }, true),
+      { argent: (p) => -stake(p), item: { kind: "entreprise", name: "Empire né d'une idée folle", value: (p) => cap(Math.max(stake(p) * 14, 40000), 400000000) }, repute: 20, bonheur: 14, ambition: 6, pub: "🦄 $nom a tout misé sur une idée folle, et gagné." }, true),
+    out(0.12, "Ton pari paie bien. Tu doubles ta mise et tu t'offres un dîner dont tu te souviendras.", { argent: (p) => stake(p), bonheur: 7, courage: 2 }),
+    out(0.35, "Ça marche à moitié. Tu récupères la moitié de ta mise et une belle histoire.", { argent: (p) => -Math.round(stake(p) / 2), bonheur: -2, courage: 2 }),
+    out(0.5, "Tout est perdu. L'idée était brillante, le marché n'a jamais suivi.", { argent: (p) => -stake(p), bonheur: -8, prudent: 3 }, true),
   ] });
 
 reg({ id: "emprunt_demesure", grp: "argent", l: "Emprunter énormément pour spéculer", ic: "💣", d: "Un prêt géant, une position à effet de levier. Si ça marche, tu changes de catégorie. Si ça rate, la dette te suit toute ta vie.",
   need: Object.assign({ net: [20000, null], ages: [24, 70] }, { nostudy: true, noprison: true, school: false }), cool: 8, w: 3, j: true,
   fit: (p) => (p.traits.courage >= 55 && p.traits.prudent < 60 ? 1.6 : 0.4),
   outs: [
-    out(0.06, "Le coup de poker du siècle. Ton levier explose le plafond, tu rembourses tout, et il reste une fortune.", { argent: (p) => cap(Math.max(250000, net(p) * 12), 900000000), bonheur: 12, repute: 8, pub: "🚀 $nom empoche une fortune après un pari à effet de levier." }, true),
-    out(0.34, "Le pari rapporte, sans miracle. Tu rembourses l'emprunt et tu gardes un joli bénéfice.", { argent: (p) => cap(Math.max(15000, net(p) * 0.6), 4000000), bonheur: 4 }),
-    out(0.6, "Le marché se retourne. La banque te réclame tout, et les intérêts continuent de courir.", { dette: (p) => cap(Math.max(60000, net(p) * 3), 80000000), bonheur: -12, repute: -3, prudent: 4 }, true),
+    out(0.06, "Le coup de poker du siècle. Ton levier explose le plafond, tu rembourses tout, et il reste une fortune.", { argent: (p) => cap(Math.max(250000, net(p) * 4), 60000000), bonheur: 12, repute: 8, pub: "🚀 $nom empoche une fortune après un pari à effet de levier." }, true),
+    out(0.30, "Le pari rapporte, sans miracle. Tu rembourses l'emprunt et tu gardes un joli bénéfice.", { argent: (p) => cap(Math.max(15000, net(p) * 0.3), 2000000), bonheur: 4 }),
+    out(0.64, "Le marché se retourne. La banque te réclame tout, et les intérêts continuent de courir.", { dette: (p) => cap(Math.max(60000, net(p) * 3), 80000000), bonheur: -12, repute: -3, prudent: 4 }, true),
   ] });
 
 reg({ id: "entrer_mafia", grp: "argent", l: "Rejoindre une organisation criminelle", ic: "🕴️", d: "Quelqu'un te propose de rejoindre la famille. L'argent coule vite, les amis sont fidèles, et le jour où la police frappe, on t'oublie longtemps dans une cellule.", tag: "mature",
@@ -53,7 +53,7 @@ reg({ id: "monter_en_grade", grp: "argent", l: "Grimper dans la famille", ic: "�
 reg({ id: "prendre_la_tete", grp: "argent", l: "Prendre la tête de la famille", ic: "👑", d: "Tu es le bras droit. Le vieux parrain vieillit et tout le monde le sait. Le coup est dangereux. Une fois en place, tu touches des millions par an.", tag: "mature", prio: 1,
   need: Object.assign({ flag: "mafia", fn: (p) => p.org && p.org.rank >= 4 }, { noprison: true, nostudy: true, ages: [25, 85] }), cool: 3, w: 16, j: true, fit: (p) => (C.hasFlag(p, "mafia") && !C.hasFlag(p, "parrain") ? 2.5 : 0),
   outs: [
-    out(0.5, "Le vieux parrain s'efface, tu prends sa place. Désormais on baisse les yeux quand tu passes. Les gains se comptent en millions, et les années à prévoir en prison aussi.", { rank: 1, argent: (p) => cap(Math.max(500000, net(p) * 0.1), 30000000), honnete: -8, repute: -4, flag: "parrain", unflag: "mafia", pub: "🕴️ La rumeur dit que $nom est devenu le nouveau parrain." }, true),
+    out(0.5, "Le vieux parrain s'efface, tu prends sa place. Désormais on baisse les yeux quand tu passes. Les gains se comptent en millions, et les années à prévoir en prison aussi.", { rank: 1, argent: (p) => cap(Math.max(300000, net(p) * 0.05), 8000000), honnete: -8, repute: -4, flag: "parrain", unflag: "mafia", pub: "🕴️ La rumeur dit que $nom est devenu le nouveau parrain." }, true),
     out(0.35, "La succession traîne. Tu restes dans l'ombre du patron, sans rien perdre.", { argent: 60000, honnete: -2 }),
     out(0.15, "Le coup de force échoue. Tes rivaux te livrent à la police.", { prison: 10, honnete: -4, repute: -15, bonheur: -12 }, true),
   ] });
@@ -128,9 +128,9 @@ LV.forEach((L) => {
 // ---------- la voie illégale ----------
 const CART = [
   null,
-  { n: 1, name: "Étendre le territoire de la famille", d: "Un port, des camions, des élus qui ferment les yeux. Les gains explosent, les ennemis aussi.", win: 0.48, flat: 0.34, gain: 0.7, ok: "Tu prends le contrôle de tout un port. Les valises de billets arrivent par camions.", ko: "Un rival te trahit, les autorités saisissent un énorme chargement et tu passes de longues années en prison." },
-  { n: 2, name: "Tisser un réseau international", d: "Des routes entre trois continents, des banques complaisantes et un nom qui fait trembler les enquêteurs.", win: 0.42, flat: 0.38, gain: 0.9, ok: "Ton réseau couvre trois continents. Tu pèses plus que bien des entreprises légales.", ko: "Une opération internationale démantèle ton réseau. Tu es arrêté, et on gèle tes comptes partout dans le monde." },
-  { n: 3, name: "Devenir le roi de l'ombre", d: "Un cartel que personne n'ose défier, des États qui négocient avec toi, et un bunker pour dormir.", win: 0.36, flat: 0.4, gain: 1.1, ok: "Tu règnes sur un empire de l'ombre. Ta fortune est indécente, tes nuits sont courtes.", ko: "Un traître de ton cercle proche te livre. Tu tombes pour très longtemps, avec une fortune saisie en quelques heures." },
+  { n: 1, name: "Étendre le territoire de la famille", d: "Un port, des camions, des élus qui ferment les yeux. Les gains explosent, les ennemis aussi.", win: 0.45, flat: 0.30, gain: 0.25, ok: "Tu prends le contrôle de tout un port. Les valises de billets arrivent par camions.", ko: "Un rival te trahit, les autorités saisissent un énorme chargement et tu passes de longues années en prison." },
+  { n: 2, name: "Tisser un réseau international", d: "Des routes entre trois continents, des banques complaisantes et un nom qui fait trembler les enquêteurs.", win: 0.40, flat: 0.32, gain: 0.3, ok: "Ton réseau couvre trois continents. Tu pèses plus que bien des entreprises légales.", ko: "Une opération internationale démantèle ton réseau. Tu es arrêté, et on gèle tes comptes partout dans le monde." },
+  { n: 3, name: "Devenir le roi de l'ombre", d: "Un cartel que personne n'ose défier, des États qui négocient avec toi, et un bunker pour dormir.", win: 0.34, flat: 0.34, gain: 0.35, ok: "Tu règnes sur un empire de l'ombre. Ta fortune est indécente, tes nuits sont courtes.", ko: "Un traître de ton cercle proche te livre. Tu tombes pour très longtemps, avec une fortune saisie en quelques heures." },
 ];
 CART.forEach((L) => {
   if (!L) return;
@@ -138,7 +138,7 @@ CART.forEach((L) => {
   reg({ id: "cartel_" + L.n, grp: "argent", tag: "mature", l: L.name, ic: "🕴️", d: L.d + " Chaque étape te rapporte énormément, et tout peut s'arrêter du jour au lendemain, avec des peines de prison très lourdes.",
     need: Object.assign({ flag: L.n === 1 ? "parrain" : ["parrain", "cartel_" + (L.n - 1)], noflag: "cartel_" + L.n, ages: [28, 85] }, base), cool: 3, w: 8, j: true, fit: (p) => (has(p, "parrain") ? 1.8 * crooked(p) : 0),
     outs: [
-      out(L.win, L.ok, { argent: pct(L.gain, 1500000000), flag: "cartel_" + L.n, honnete: -6, repute: -3, bonheur: 4, pub: "🕴️ La rumeur dit que $nom dirige un réseau très puissant." }, true),
+      out(L.win, L.ok, { argent: pct(L.gain, 150000000), flag: "cartel_" + L.n, honnete: -6, repute: -3, bonheur: 4, pub: "🕴️ La rumeur dit que $nom dirige un réseau très puissant." }, true),
       out(L.flat, "Les affaires continuent, sans grand changement. Tu restes prudent.", { argent: pct(0.04, 80000000), honnete: -2 }),
       out(1 - L.win - L.flat, L.ko, { prison: 18 + L.n * 6, argent: lose(0.85), unflag: ["mafia", "parrain", "cartel_1", "cartel_2", "cartel_3"], repute: -30, bonheur: -15, pub: "🚔 Le réseau de $nom est démantelé, une peine historique est prononcée." }, true),
     ] });

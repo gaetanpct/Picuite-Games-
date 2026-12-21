@@ -60,6 +60,7 @@
     const meter = (l, v, color) => h("div.gauge", { title: l + " " + v + " sur 100" }, h("span", l), h("div.gbar", h("i", { style: { width: v + "%", background: color } })));
     const head = h("div.prohead2", h("div.phl", h("strong", P.main.ic + " " + P.main.l),
         P.spe ? h("span.pill", P.spe.ic + " " + P.spe.l) : null,
+        m.voie ? h("span.pill", { title: "Ta voie de vie a été tirée au sort à la fin du collège. Tes métiers et tes grandes chances tournent autour d'elle." }, "🎲 " + m.voie.ic + " " + m.voie.l) : null,
         infoBtn("Ton parcours professionnel", "Chaque option professionnelle fait avancer une jauge. La compétence aide à progresser, le réseau ouvre des portes, la réputation attire les offres." + (P.meters.showHeat ? " La pression monte quand tu prends des risques et finit par attirer la police." : ""))),
       h("div.gauges", [meter("Compétence", P.meters.skill, "var(--good)"), meter("Réseau", P.meters.net, "var(--navy)"), meter("Réputation", P.meters.rep, "var(--gold)")].concat(P.meters.showHeat ? [meter("Pression", P.meters.heat, "var(--bad)")] : [])));
     const none = tile({ ic: "⏸️", t: "Continuer comme avant", sel: !cur, info: ["Continuer comme avant", "Tu ne tentes rien de particulier côté professionnel cette année."], onClick: () => { RD.play("select"); setVal("pro", ""); RD.render(); } });
@@ -201,13 +202,13 @@
       const dr = V.canDrill && !V.producing ? h("button.btn.small", { type: "button", on: { click: () => { const cost = Math.round(a.value * 0.25), down = Math.round(cost * 0.3); if (confirm("Lancer une campagne ? Coût " + RD.money(cost) + ", dont " + RD.money(down) + " payés maintenant et " + RD.money(cost - down) + " empruntés. Environ une chance sur cinq de réussir.")) { RD.play("coin"); emit("game:finance", { op: "drill", id: a.id }); } } } }, "Forage") : null;
       const gOn = gestPick[a.id] && ge && ge.acts.some((x) => x.id === gestPick[a.id]);
       body.appendChild(h("div.own", h("span.oi", a.ic), h("div.on", h("b", a.name, infoBtn(a.name, V.info || "", lines)), h("span.os", RD.money(a.value) + " · " + last)), dr,
-        ge ? h("button.btn.small" + (S().ui.gestOpen === a.id ? "" : ".light"), { type: "button", title: "Quatre idées pour gérer ce bien cette année, elles ne marchent pas toujours", on: { click: () => { RD.play("click"); S().ui.gestOpen = S().ui.gestOpen === a.id ? null : a.id; RD.render(); } } }, "⚙ Gérer" + (gOn ? " ✓" : "")) : null,
+        ge ? h("button.btn.small" + (S().ui.gestOpen === a.id ? "" : ".light"), { type: "button", title: "Quatre idées pour gérer ce bien cette année, aucune ne marche à coup sûr", on: { click: () => { RD.play("click"); S().ui.gestOpen = S().ui.gestOpen === a.id ? null : a.id; RD.render(); } } }, "⚙ Gérer" + (gOn ? " ✓" : "")) : null,
         h("button.btn.small.light", { type: "button", on: { click: () => { if (confirm("Vendre " + a.name + " pour environ " + RD.money(a.value * 0.88) + " ?")) { RD.play("coin"); emit("game:finance", { op: "venturesell", id: a.id }); } } } }, "Vendre")));
       if (ge && S().ui.gestOpen === a.id) {
-        const box = h("div.gestbox", h("p.small", "Une seule idée par bien et par année. Elles ne marchent pas à tous les coups, la chance est indiquée. Ton choix part avec ta validation de l'année."));
+        const box = h("div.gestbox", h("p.small", "Une seule idée par bien et par année. Aucune ne marche à coup sûr, certaines sont prudentes et d'autres sont de vrais paris. Ton choix part avec ta validation de l'année."));
         box.appendChild(h("div.kinds", [h("button.opt" + (!gOn ? ".sel" : ""), { type: "button", on: { click: () => { delete gestPick[a.id]; RD.render(); } } }, h("div.t", "🚫 Rien cette année"))].concat(ge.acts.map((x) =>
           h("button.opt" + (gestPick[a.id] === x.id ? ".sel" : ""), { type: "button", title: x.d, on: { click: () => { RD.play("select"); gestPick[a.id] = x.id; RD.render(); } } },
-            h("div.t", x.ic + " " + x.l), h("span.pill", { style: { fontSize: ".65rem" } }, x.p + " %" + (x.cost ? " · " + RD.money(x.cost) : " · gratuit")))))));
+            h("div.t", x.ic + " " + x.l), h("span.pill", { style: { fontSize: ".65rem" } }, x.cost ? RD.money(x.cost) : "gratuit"))))));
         const sx = ge.acts.find((x) => x.id === gestPick[a.id]); if (sx) box.appendChild(h("p.small", sx.d));
         body.appendChild(box);
       }
@@ -278,6 +279,7 @@
     if (hasRel) tabs.push(["rel", "🤝", "Relations", !!kind || !!(pn && pa)]);
     tabs.push(["argent", "💰", "Argent", false]);
     if (!ui.atab || !tabs.some((t) => t[0] === ui.atab)) ui.atab = "vie";
+    const warBar = st.world && st.world.war ? h("p.small", { style: { background: "#fdecea", border: "1px solid #e5b4ad", borderRadius: "10px", padding: "6px 10px", margin: "0 0 8px" } }, "⚔️ La guerre déclarée par " + st.world.war.by + " dure encore environ " + st.world.war.left + " an" + (st.world.war.left > 1 ? "s" : "") + ". Les marchés sont secoués, les matières premières montent, le moral baisse.") : null;
     const bar = h("div.atabs2", tabs.map(([k, ic, l, done]) => h("button" + (ui.atab === k ? ".sel" : ""), { type: "button", on: { click: () => { RD.play("click"); ui.atab = k; RD.render(); } } },
       h("span.ai", ic), h("span.al", l), done ? h("span.ad", "✔") : null)));
     const body = ui.atab === "pro" && hasPro ? proTab(st) : ui.atab === "rel" && hasRel ? relTab(st) : ui.atab === "argent" ? moneyTab(st) : lifeTab(st);
@@ -298,7 +300,7 @@
       five ? h("div.capline", [["carriere", "💼", "Carrière"], ["argent", "💰", "Argent"], ["amour", "💞", "Amour"], ["aventure", "🧭", "Aventure"], ["calme", "🌿", "Calme"]].map(([k, ic, l]) => h("button" + (val("cap", A.cap || "carriere") === k ? ".sel" : ""), { type: "button", on: { click: () => { RD.play("select"); setVal("cap", k); RD.render(); } } }, ic + " " + l))) : null,
       m.prison ? h("p.softnote", "⛓️ Tu es en prison. Les projets sont limités à la vie derrière les barreaux.") : null,
       st.deadline ? RD.timerBar(st.deadline, 45000) : null,
-      bar, h("div.tabbody", body),
+      warBar, bar, h("div.tabbody", body),
       h("div.validate", picks.length ? h("div.picks", picks.map((p) => h("span.pick", p))) : h("div.picks.muted", "Rien de choisi, une année tranquille."), h("button.btn.big", { type: "button", on: { click: submit } }, "Valider mon année")));
   };
 })();

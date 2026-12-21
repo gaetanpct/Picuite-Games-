@@ -78,6 +78,7 @@ function meView(g, p) {
     liquid: require("./stake").liquidity(p), stakeCap: require("./stake").capacity(p), cash: Math.round(p.cash), dirty: Math.round(p.dirty || 0), org: p.org ? { name: p.org.name, rank: require("./justice").rankLabel(p) } : null, pris: p.prison && p.pris ? { gang: p.pris.gang, rep: Math.round(p.pris.rep), plan: Math.round(p.pris.plan), dossier: Math.round(p.pris.dossier), bribed: p.pris.bribed } : null, debt: Math.round(p.debt), net: nw, tier: C.wealthTier(nw).l, tierK: C.wealthTier(nw).k,
     home: p.home, prison: p.prison ? { left: p.prison.left, total: p.prison.total } : null, record: p.record,
     retired: !!p.retired, pension: Math.round(p.pension || 0),
+    voie: p.voie ? { id: p.voie, l: require("./voies").byId[p.voie].l, ic: require("./voies").byId[p.voie].ic } : null,
     job: p.job ? { title: p.job.title + (p.job.club ? " · " + p.job.club : ""), salary: p.job.salary, level: p.job.level, since: p.job.since, perf: Math.round(p.job.perf), track: T.l, ic: T.ic, illicit: !!T.illicit, next: T.levels[p.job.level + 1] ? T.levels[p.job.level + 1][0] : null, levels: T.levels.map((l) => l[0]) } : null,
     school: { phase: SCHOOL_LABEL[p.school.phase] || "", grade: Math.round(p.school.grade), diplomas: p.school.diplomas.filter((d) => d !== "aucun").map((d) => R.DIPLOMAS[d].l), edu: p.school.edu, eduLabel: Object.values(R.DIPLOMAS).filter((d) => d.rank === p.school.edu).map((d) => d.l)[0] || "", studying: p.school.phase === "sup", inSchool: ["primaire", "college", "lycee"].includes(p.school.phase), endAge: p.school.endAge },
     relations: p.npcs.filter((n) => !n.out && n.alive && ["partner", "spouse", "ex", "crush", "friend", "bestfriend"].includes(n.kind)).map((n) => ({ id: n.id, name: n.name, age: n.alive ? n.age : n.deadAge, gender: n.gender, kind: n.kind, label: relLabel(n), ic: KIND_ICON[n.kind] || "👤", close: Math.round(n.close), g: n.g || null, alive: n.alive, tag: n.tag })),
@@ -333,6 +334,7 @@ function getStateFor(g, seat, now) {
     me: p ? meView(g, p) : null,
     relay: g.relayOf && g.relayOf[seat] !== undefined && g.relay && Object.values(g.relay).includes(seat) ? { from: g.players[g.relayOf[seat]].name, age: g.players[g.relayOf[seat]].death ? g.players[g.relayOf[seat]].death.age : null } : null,
     gazette: g.gazette.slice(-40).reverse(),
+    world: g.world && g.world.war ? { war: { by: g.world.war.byName, left: g.world.war.left } } : null,
     seat,
   };
   if (!p) return st;

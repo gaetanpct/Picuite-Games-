@@ -1396,7 +1396,7 @@ ENTRY.forEach(([id, track, ages, need, intro, accept, refuse]) => {
   const T = R.TRACKS[track];
   const tags = ["travail", "vocation"]; if (T.mature || T.illicit) tags.push("mature");
   ev(id, {
-    ages, tags, ic: T.ic + "🌟", w: FAMEW.has(track) ? 1 : 3, need: EXIGE[track] ? Object.assign({}, need, EXIGE[track][0] === "intel" ? { stat: { intel: [EXIGE[track][1], null] } } : { tr: Object.assign({}, need.tr, { [EXIGE[track][0]]: [EXIGE[track][1], null] }) }) : need, once: true,
+    trk: track, ages, tags, ic: T.ic + "🌟", w: FAMEW.has(track) ? 1 : 3, need: EXIGE[track] ? Object.assign({}, need, EXIGE[track][0] === "intel" ? { stat: { intel: [EXIGE[track][1], null] } } : { tr: Object.assign({}, need.tr, { [EXIGE[track][0]]: [EXIGE[track][1], null] }) }) : need, once: true,
     t: intro,
     c: [
       D("Dire oui, c'est ta chance", T.ic, accept, { job: track + ":0", bonheur: 5, ambition: 2, flag: "vocation_" + track }),

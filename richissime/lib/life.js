@@ -8,6 +8,7 @@
 const IN = require("./interests");
 const C = require("./core");
 const kit = require("./lifekit");
+const VOIES = require("./voies");
 require("./choices");
 
 const LIST = kit.LIST;
@@ -75,6 +76,7 @@ function coherent(g, p, pr) {
 
 function isEligible(g, p, pr) {
   if (!coherent(g, p, pr)) return false;
+  if (VOIES.blocked(p, pr)) return false;
   const inPrison = !!p.prison;
   const prisonOnly = !!(pr.need && pr.need.prison === true);
   if (inPrison !== prisonOnly && !pr.anywhere) return false;
@@ -119,6 +121,12 @@ function tune(g, p, pr) {
   if (!p.job && !p.retired && p.age >= 18 && (t === "emploi" || t === "etudes")) m *= 1.5;
   if (p.age >= 60 && (t === "sante" || t === "famille" || t === "culture" || t === "voyage")) m *= 1.35;
   if (p.stats.bonheur < 35 && (t === "loisir" || t === "social" || t === "amour")) m *= 1.4;
+  // la voie de vie oriente les projets, ceux qui prolongent la voie reviennent plus, ceux qui poussent vers une autre carrière de vedette moins
+  { const v = VOIES.current(p); if (v) {
+    const doms = IN.domainsOfProject(pr);
+    if (doms.some((d) => v.dom.includes(d))) m *= 1.6;
+    else if (doms.some((d) => ["sport", "music", "screen", "arts"].includes(d))) m *= 0.55;
+  } }
   return m;
 }
 function noteSeen(p, ids) {

@@ -679,6 +679,22 @@ ev("brevet", {
   ],
 });
 
+// Le tirage de voie. Trois voies tirées au sort, une seule choisie. Tout le reste de la vie professionnelle tourne autour de elle.
+ev("choix_voie", {
+  must: 70, ages: [15, 17], tags: ["ecole"], ic: "🎲🧭", once: true, need: { fn: (p) => !p.voie && p.age >= 15 },
+  t: (p, x, g) => {
+    require("../voies").ensureDraw(g, p);
+    return "Le collège touche à sa fin et il faut penser à la suite. Le destin vient de tirer au sort trois grandes voies pour toi. Ce n'est pas un choix parmi tous les métiers du monde, c'est un tirage au hasard, et à la prochaine partie tu en recevras trois complètement différentes. Tu en gardes une seule. Ensuite, tes métiers, tes projets, tes rencontres professionnelles et tes grandes chances tourneront autour d'elle. Tu pourras toujours faire un petit boulot pour vivre, mais ta vraie carrière se jouera là.";
+  },
+  c: (p, x, g) => {
+    const VO = require("../voies");
+    return VO.ensureDraw(g, p).map((d) => {
+      const v = VO.byId[d.id];
+      return D(VO.label(v), v.ic, "Tu choisis " + v.l.toLowerCase() + ". Les portes de ce monde s'ouvrent devant toi, les autres se ferment doucement. Tu pourras toujours changer de métier, mais pas vraiment de monde.", { voie: v.id, bonheur: 2, ambition: 1 }, { hint: d.ctx });
+    });
+  },
+});
+
 ev("choix_lycee", {
   must: 60, ages: [15, 15], tags: ["ecole"], ic: "🧭🏫", need: { fn: (p) => p.school.phase === "college" },
   t: "Fin de collège, il faut choisir ton avenir. La conseillère d'orientation te tend une brochure. Lycée général, technologique, professionnel, apprentissage ou autre chose ?",
@@ -738,7 +754,9 @@ ev("choix_filiere", {
   c: (p) => {
     const FIL = require("../filieres");
     const stage = FIL.stageOf(p);
-    const list = FIL.forStage(stage);
+    let list = FIL.forStage(stage);
+    { const vo = require("../voies").current(p);
+      if (vo) { const f = list.filter((s) => s.tracks.some((t) => vo.tracks.includes(t))); if (f.length >= 1) list = f; } }
     const ch = list.map((s) => {
       const ok = FIL.gateOk(p, s);
       const why = ok ? null : FIL.gateWhy(s);

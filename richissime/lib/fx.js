@@ -197,6 +197,8 @@ function applyFx(g, p, fx, x) {
       case "perf": if (p.job) p.job.perf = C.clamp(p.job.perf + v, 0, 100); break;
       case "pro": require("./pro").bump(p, v); break;
       case "spe": require("./filieres").choose(g, p, v); break;
+      case "voie": require("./voies").choose(g, p, v); break;
+      case "world": require("./monde").apply(g, p, v); break;
       case "speXp": if (p.spe && !p.spe.done) p.spe.xp += v; break;
       case "retire": if (!p.retired) { p.retired = true; p.retiredAt = p.age; const last = p.job ? p.job.salary : 12000; p.pension = Math.round(Math.max(9000, last * 0.55)); if (p.job) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "retraite" }); p.job = null; } } break;
       case "item": (Array.isArray(v) ? v : [v]).forEach((it) => { const a = addAsset(p, typeof it === "object" && it.value !== undefined ? Object.assign({}, it, { name: C.render(it.name, p, x), value: val(it.value, p, x, g) }) : it, x); x.lastItem = a; }); break;

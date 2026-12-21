@@ -28,7 +28,8 @@ function affinity(g, p, k, T, ctx) {
   if (T.illicit && !(g.settings.mature && (p.record > 0 || p.traits.honnete < 40))) return 0;
   if (!FX.canWork(p, k)) return 0;
   if (p.job && p.job.track === k && !ctx.sameOk) return 0;
-  let a = 1;
+  let a = require("./voies").weight(p, k);
+  if (a <= 0) return 0;
   a *= IN.trackFactor(p, k);
   a *= require("./filieres").affinityMul(p, k);
   { const FB = { sportpro: "par_sport_2", cinema: "par_cine_2", chanteur: "par_music_2" }; if (FB[k] && p.flags[FB[k]]) a *= 5; }

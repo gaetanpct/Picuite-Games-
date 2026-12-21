@@ -106,15 +106,15 @@ Object.assign(TRACKS, require("./tracks_exceptionnelles"));
 const ASSET_KINDS = {
   // ---- placements libres (menu Finance). risk va de 0 (aucun risque) à 5 (tout ou rien) ----
   livret: { l: "Livret d'épargne", ic: "🐖", g: 0.02, v: 0.0, liquid: true, risk: 0, d: "Aucun risque, mais ça rapporte à peine plus que l'inflation." },
-  obligations: { l: "Obligations d'État", ic: "📜", g: 0.034, v: 0.025, liquid: true, risk: 1, d: "Presque sans risque, un peu mieux que le livret." },
-  or: { l: "Or et bijoux", ic: "🥇", g: 0.036, v: 0.1, liquid: true, risk: 2, d: "Valeur refuge. Il brille, il bouge peu." },
-  pierre: { l: "Pierre-papier (immobilier de bureaux)", ic: "🏢", g: 0.052, v: 0.06, liquid: true, risk: 2, d: "Des loyers sans se salir les mains, avec de petites crises de temps en temps." },
-  etf: { l: "Indice mondial", ic: "🌍", g: 0.08, v: 0.12, liquid: true, risk: 2, d: "Tout le marché dans un seul panier. Solide sur la durée." },
-  actions: { l: "Actions", ic: "📊", g: 0.097, v: 0.22, liquid: true, risk: 3, floor: -0.5, d: "Des entreprises triées sur le volet, avec des années folles et des années moches." },
-  matieres: { l: "Matières premières", ic: "🛢️", g: 0.095, v: 0.3, liquid: true, risk: 3, floor: -0.6, d: "Pétrole, blé, cuivre. Ça monte, ça plonge, ça surprend." },
-  crypto: { l: "Cryptos", ic: "🪙", g: 0.055, v: 0.75, liquid: true, risk: 4, jackpot: [0.015, 5], floor: -0.92, d: "Des montagnes russes. Certaines années tu perds presque tout, et de temps en temps ta position est multipliée par cinq ou plus." },
-  startup: { l: "Start-ups (capital-risque)", ic: "🦄", g: -0.02, v: 0.06, liquid: false, risk: 5, jackpot: [0.03, 9], crash: [0.3, 0.55], floor: -0.9, d: "La plupart des années sont perdantes, mais une fois sur trente la part est multipliée par neuf." },
-  levier: { l: "Produits à effet de levier", ic: "🎲", g: -0.06, v: 0.9, liquid: true, risk: 5, jackpot: [0.045, 3.5], floor: -0.9, d: "Le casino en costume. Un coup de génie rapporte beaucoup, un mauvais coup te rase." },
+  obligations: { l: "Obligations d'État", ic: "📜", g: 0.0374, v: 0.025, liquid: true, risk: 1, d: "Presque sans risque, un peu mieux que le livret." },
+  or: { l: "Or et bijoux", ic: "🥇", g: 0.0399, v: 0.1, liquid: true, risk: 2, d: "Valeur refuge. Il brille, il bouge peu." },
+  pierre: { l: "Pierre-papier (immobilier de bureaux)", ic: "🏢", g: 0.0537, v: 0.06, liquid: true, risk: 2, d: "Des loyers sans se salir les mains, avec de petites crises de temps en temps." },
+  etf: { l: "Indice mondial", ic: "🌍", g: 0.0829, v: 0.12, liquid: true, risk: 2, d: "Tout le marché dans un seul panier. Solide sur la durée." },
+  actions: { l: "Actions", ic: "📊", g: 0.0936, v: 0.22, liquid: true, risk: 3, floor: -0.5, d: "Des entreprises triées sur le volet, avec des années folles et des années moches." },
+  matieres: { l: "Matières premières", ic: "🛢️", g: 0.0831, v: 0.3, liquid: true, risk: 3, floor: -0.6, d: "Pétrole, blé, cuivre. Ça monte, ça plonge, ça surprend." },
+  crypto: { l: "Cryptos", ic: "🪙", g: 0.0237, v: 0.75, liquid: true, risk: 4, jackpot: [0.015, 5], floor: -0.92, d: "Des montagnes russes. Certaines années tu perds presque tout, et de temps en temps ta position est multipliée par cinq ou plus." },
+  startup: { l: "Start-ups (capital-risque)", ic: "🦄", g: -0.0327, v: 0.06, liquid: false, risk: 5, jackpot: [0.03, 9], crash: [0.3, 0.55], floor: -0.9, d: "La plupart des années sont perdantes, mais une fois sur trente la part est multipliée par neuf." },
+  levier: { l: "Produits à effet de levier", ic: "🎲", g: -0.0983, v: 0.9, liquid: true, risk: 5, jackpot: [0.045, 3.5], floor: -0.9, d: "Le casino en costume. Un coup de génie rapporte beaucoup, un mauvais coup te rase." },
   // ---- biens et objets ----
   immo: { l: "Immobilier", ic: "🏠", g: 0.03, v: 0.06, liquid: false, risk: 2 },
   voiture: { l: "Voiture", ic: "🚗", g: -0.12, v: 0.03, liquid: false, risk: 0 },
@@ -125,6 +125,15 @@ const ASSET_KINDS = {
 };
 // Ce que le joueur voit vraiment. Gain moyen par an, part d'années perdantes, pire et meilleur cas d'une année sur dix.
 // Calculé une seule fois avec un hasard fixe, avec la même logique que l'année de jeu (krachs compris).
+// Impôt sur les plus-values, retiré chaque année sur les gains des placements financiers (sauf le livret). Les pertes ne sont pas remboursées.
+const GAIN_TAX = 0.30;
+const GAIN_TAXED = new Set(["obligations", "or", "pierre", "etf", "actions", "matieres", "crypto", "startup", "levier"]);
+// Une année de gain imposable. Les pertes passées s'imputent d'abord sur les gains suivants. r est le rendement brut de l'année, c la perte reportée en part de la valeur.
+function taxStep(r, c) {
+  if (r <= 0) { const v1 = 1 + r; return { r, c: v1 > 0.01 ? Math.min(2, (c + (-r)) / v1) : 0 }; }
+  const use = Math.min(r, c), net = r - GAIN_TAX * (r - use);
+  return { r: net, c: Math.max(0, (c - use) / (1 + net)) };
+}
 const MKT_BETA = { etf: 1, actions: 1.3, matieres: 0.6, crypto: 1.8, levier: 2, startup: 0.5, pierre: 0.25 };
 let _RS = null;
 function returnStats() {
@@ -133,12 +142,13 @@ function returnStats() {
   const gs = () => { let t = 0; for (let i = 0; i < 6; i++) t += rnd(); return (t - 3) / Math.sqrt(0.5); };
   _RS = {};
   INVEST_KINDS.forEach((k) => {
-    const K = ASSET_KINDS[k]; const N = 20000; const xs = [];
+    const K = ASSET_KINDS[k]; const N = 20000; const xs = []; let carry = 0;
     for (let i = 0; i < N; i++) {
       let mk = rnd() < 0.05 ? -(0.22 + rnd() * 0.25) : 0; if (rnd() < 0.015) mk = -(0.38 + rnd() * 0.27);
       let r = K.g + K.v * gs(); if (MKT_BETA[k]) r += mk * MKT_BETA[k];
       if (K.jackpot && rnd() < K.jackpot[0]) r = K.jackpot[1] * (rnd() < 0.12 ? 4 : 1) - 1; else if (K.crash && rnd() < K.crash[0]) r = -K.crash[1];
       if (K.floor !== undefined) r = Math.max(K.floor, r);
+      if (GAIN_TAXED.has(k)) { const t = taxStep(r, carry); r = t.r; carry = t.c; }
       xs.push(r);
     }
     xs.sort((a, b) => a - b);
@@ -163,7 +173,7 @@ function baseMortality(age) {
 const TIMERS = { none: 0, fast: 25, normal: 45, slow: 90 };
 
 module.exports = {
-  STATS, TRAITS, GIFTS, stageOf, STAGE_LABEL, LIFESTYLES, COMFORT_BRACKETS, comfortOf, DIPLOMAS, TRACKS, ASSET_KINDS, INVEST_KINDS, returnStats, baseMortality, TIMERS,
+  STATS, TRAITS, GIFTS, stageOf, STAGE_LABEL, LIFESTYLES, COMFORT_BRACKETS, comfortOf, DIPLOMAS, TRACKS, ASSET_KINDS, INVEST_KINDS, GAIN_TAX, GAIN_TAXED, taxStep, returnStats, baseMortality, TIMERS,
   // les choix de vie vivent dans life.js (chargé à la demande pour éviter un cycle de dépendances)
   get PROJECTS() { return require("./life").LIST; },
 };

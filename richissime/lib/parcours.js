@@ -16,7 +16,7 @@ function stage(flags, order) { for (let i = order.length - 1; i >= 0; i--) if (f
 // ---------- déclaration des voies ----------
 // Chaque étape : id, l, ic, d, req (drapeau exigé), set (drapeau posé), win, flat, ok, nul, ko, cost, ages, w, cool, fit, tr, fxWin, fxKo
 const CULTE = {
-  id: "culte", tag: "loufoque", order: ["culte_1", "culte_2", "culte_3", "prophete", "miracle", "dieu"],
+  id: "culte", voie: "foi", tag: "loufoque", order: ["culte_1", "culte_2", "culte_3", "prophete", "miracle", "dieu"],
   income: [[8000, 30000], [40000, 150000], [200000, 700000], [700000, 2500000], [2000000, 8000000], [5000000, 20000000]],
   label: ["Fondateur d'une secte", "Gourou de plusieurs centaines de fidèles", "Maître d'un grand temple", "Prophète", "Faiseur de miracles", "Dieu"],
   steps: [
@@ -37,7 +37,7 @@ const CULTE = {
 };
 
 const POLITIQUE = {
-  id: "pol", order: ["pol_1", "pol_2", "pol_3", "pol_4", "president"],
+  id: "pol", voie: "pouvoir", order: ["pol_1", "pol_2", "pol_3", "pol_4", "president"],
   income: [[0, 5000], [25000, 60000], [70000, 110000], [130000, 220000], [250000, 400000]],
   label: ["Militant engagé", "Maire", "Député", "Ministre", "Président de la République"],
   steps: [
@@ -55,7 +55,7 @@ const POLITIQUE = {
 };
 
 const ESPACE = {
-  id: "esp", tag: "loufoque", order: ["esp_1", "esp_2", "esp_3", "esp_4"],
+  id: "esp", voie: "science", tag: "loufoque", order: ["esp_1", "esp_2", "esp_3", "esp_4"],
   income: [[0, 0], [60000, 110000], [110000, 200000], [250000, 600000]],
   label: ["Candidat astronaute", "Astronaute en formation", "Astronaute en mission", "Pionnier de Mars"],
   steps: [
@@ -71,7 +71,7 @@ const ESPACE = {
 };
 
 const NOBEL = {
-  id: "sci", order: ["sci_1", "sci_2", "sci_3", "nobel"],
+  id: "sci", voie: "science", order: ["sci_1", "sci_2", "sci_3", "nobel"],
   income: [[0, 10000], [30000, 80000], [150000, 500000], [800000, 2000000]],
   label: ["Chercheur obsédé", "Découvreur reconnu", "Inventeur breveté", "Prix Nobel"],
   steps: [
@@ -101,6 +101,7 @@ const ROYAUTE = {
 };
 
 PATHS.push(CULTE, POLITIQUE, ESPACE, NOBEL, ROYAUTE);
+PATHS.push.apply(PATHS, require("./monde").LADDERS);
 
 function register(lk) {
   const { reg, out } = lk;
@@ -109,6 +110,7 @@ function register(lk) {
       const need = Object.assign({ ages: S.ages || [22, 85], noprison: true, nostudy: true }, S.need || {});
       if (S.req) need.flag = S.req;
       need.noflag = S.set;
+      if (P.voie) { const f0 = need.fn; const VO = require("./voies"); need.fn = (p, g, x) => VO.has(p, P.voie) && (!f0 || f0(p, g, x)); }
       const spec = {
         id: S.id, grp: "parcours", l: S.l, ic: S.ic, d: S.d, need, cool: S.cool || 3, w: S.w || 9, j: true, prio: S.prio === undefined ? 1 : S.prio,
         fit: S.fit || (() => 1.5),
@@ -123,6 +125,7 @@ function register(lk) {
       reg(spec);
     });
   });
+  require("./monde").register(lk);
 }
 
 // ---------- effets de chaque année ----------
@@ -140,7 +143,7 @@ function yearly(g, p, rep) {
       if (gain > 0) {
         if (P.id === "culte") JU.earn(p, gain, 0.4); else p.cash += gain;
         rep.income += gain;
-        rep.lines.push((P.id === "culte" ? "🙏 Tes fidèles t'ont apporté " : P.id === "pol" ? "🏛️ Ta fonction t'a rapporté " : P.id === "esp" ? "🚀 Ta carrière spatiale t'a rapporté " : P.id === "sci" ? "🔬 Tes recherches et tes brevets t'ont rapporté " : "👑 Ton rang t'a rapporté ") + C.fmt(gain) + " cette année. Statut actuel, " + P.label[i].toLowerCase() + ".");
+        rep.lines.push((P.line ? P.line : P.id === "culte" ? "🙏 Tes fidèles t'ont apporté " : P.id === "pol" ? "🏛️ Ta fonction t'a rapporté " : P.id === "esp" ? "🚀 Ta carrière spatiale t'a rapporté " : P.id === "sci" ? "🔬 Tes recherches et tes brevets t'ont rapporté " : "👑 Ton rang t'a rapporté ") + C.fmt(gain) + " cette année. Statut actuel, " + P.label[i].toLowerCase() + ".");
       }
     }
     // une année de prestige
