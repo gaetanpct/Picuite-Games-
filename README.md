@@ -2211,3 +2211,45 @@ Troisième partie, elle ne contient que ce fichier d'explications, avec le déta
 - Nouveaux fichiers, richissime/lib/voies.js et richissime/lib/monde.js (ils sont nouveaux, ne les cherche pas dans l'ancienne version).
 - Nouveaux fichiers aussi, richissime/lib/cerveau.js et richissime/lib/tracks_voies.js.
 - Fichiers modifiés, README.md, richissime/lib/choices/30_extremes_parcours.js, richissime/lib/content/20_jeunesse_ecole.js, richissime/lib/content/30_adulte_senior_metiers.js, richissime/lib/engine.js, richissime/lib/fx.js, richissime/lib/gestion.js, richissime/lib/jobs.js, richissime/lib/life.js, richissime/lib/parcours.js, richissime/lib/placements.js, richissime/lib/rules.js, richissime/lib/social.js, richissime/lib/view.js, richissime/public/js/agenda.js, richissime/lib/live.js, richissime/lib/proche.js, richissime/lib/societes.js, richissime/lib/stake.js, richissime/public/js/game.js, richissime/lib/employeurs.js, richissime/lib/filieres.js, richissime/lib/interests.js.
+
+## Quatre-vingt-deuxième mise à jour, Deadlight, refonte graphique néon premium
+
+Cette mise à jour ne touche que l'image. La simulation, le réseau, les règles, les bots et le serveur sont strictement inchangés, fichier par fichier identique à la version précédente. La synchronisation entre joueurs ne peut donc pas avoir changé.
+
+### Direction artistique
+- Univers synthwave sombre poussé très loin, sans pack 3D ni image téléchargée. Tout reste fabriqué par le code, donc aucun droit d'auteur à gérer et aucun fichier lourd en plus.
+- Les sites de packs gratuits (Kenney, Quaternius, Poly Haven, ambientCG, OpenGameArt, Freesound) étaient encore bloqués depuis l'espace de travail pendant cette session. Un pack cartoon de motos a été testé et écarté, il ne collait pas au style sombre.
+
+### Ce qui change dans le jeu
+- Sol mouillé réfléchissant. Les blocs, les tours et les motos se reflètent vraiment dans le sol, avec un flou qui grandit avec la distance et un reflet plus fort quand on regarde à ras du sol. Coupé sur la qualité basse et coupé tout seul si la machine peine.
+- Ciels refaits avec de vrais nuages, des enseignes néon sur les immeubles, de la brume au pied des tours lointaines, des projecteurs qui tournent, et de la circulation lumineuse au loin dans les arènes de ville. Les fenêtres des tours ne scintillent plus de loin.
+- Moto en métal sombre avec reflets de l'arène, combinaison et roues plus réalistes, traînée atténuée quand la caméra est tout près pour ne plus éblouir.
+- Effet final plus cinéma, étirement horizontal des lumières très vives, teinte froide dans les ombres et chaude dans les lumières, halo réduit sur les pixels déjà très clairs, et halo plus sage dans l'arène désert qui éblouissait face au soleil.
+- Explosion refaite, un cœur lumineux court, un anneau de choc fin, des étincelles en traits qui rebondissent sur le sol, des débris, et beaucoup moins de grosses taches roses. Les particules proches de la caméra s'estompent.
+- Accueil et salon en verre sombre néon, avec un logo en lettres néon à la place de l'émoji, des boutons lumineux, des champs sombres et des fenêtres assorties.
+- Derrière l'accueil et le salon, une vraie arène tourne en direct avec des motos qui roulent, des traînées, des changements de caméra et une explosion de temps en temps. Elle s'arrête dès que la partie commence et revient au retour au salon.
+- Un oubli ancien est corrigé, les rampes n'activaient pas l'extension de dérivées dans le mode de compatibilité.
+
+### Réglages automatiques
+- Qualité basse ou mode de compatibilité, pas de reflet et pas de décor animé derrière l'accueil.
+- Mouvement réduit demandé dans le système, pas de décor animé non plus.
+- L'onglet caché met le décor en pause.
+
+### Vérifié
+- Les six arènes jouées en vrai contre des bots, sur ordinateur, sans erreur dans la console.
+- Qualité moyenne sur écran de 390 pixels de large, qualité basse, et mode de compatibilité forcé, sans erreur.
+- Accueil et salon sur ordinateur et sur 390 pixels de large.
+- Huit allers-retours accueil, partie, salon de suite, sans contexte graphique qui fuit et sans alerte.
+- Les fichiers de simulation, de réseau, de règles, de bots, le serveur et game.json sont identiques à ceux de la version précédente.
+- Contrôle de syntaxe de tous les fichiers JavaScript de Deadlight.
+
+### Non vérifié
+- Une vraie carte graphique, un vrai téléphone et Render. Tous les tests ont tourné sur un rendu logiciel, donc la vitesse réelle n'est pas mesurée. Le reflet du sol double une partie du travail de dessin, surtout sur le PC portable à petit processeur, à surveiller. Si c'est lent, passer la qualité sur moyen ou bas dans les réglages de la partie.
+- Les sons n'ont pas été touchés. Je ne peux pas les écouter et aucun bruit de moteur libre de droits n'était accessible.
+- L'icône de Deadlight sur le portail Picuite Games n'a pas été refaite.
+- La police des titres de l'accueil vient d'internet. Sans connexion, une police de secours s'affiche.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v82, en gardant leurs dossiers. Rien à supprimer.
+- Nouveau fichier, deadlight/public/js/attract.js.
+- Fichiers modifiés, README.md, deadlight/public/index.html, deadlight/public/style.css, deadlight/public/js/bike.js, deadlight/public/js/fx.js, deadlight/public/js/game.js, deadlight/public/js/gl.js, deadlight/public/js/scene.js.

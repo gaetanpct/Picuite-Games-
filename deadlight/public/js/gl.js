@@ -6,6 +6,8 @@
   const T = THREE;
   // valeurs partagées par tous les matériaux maison
   const U = { uTime: { value: 0 }, uFogC: { value: new T.Color(0x07112b) }, uFogD: { value: 0.0034 }, uFocus: { value: new T.Vector3() } };
+  // reflexion du sol, partagee entre le sol et la passe miroir
+  const RU = { tRefl: { value: null }, uReflM: { value: new T.Matrix4() }, uReflK: { value: 0 } };
 
   const HASH = `float hash11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash21(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -59,10 +61,13 @@ float fogK(){ float x = vDist * uFogD; return 1.0 - exp(-x * x); }`;
           c.r = texture2D(tS, vUv + d * ab).r; c.g = texture2D(tS, vUv).g; c.b = texture2D(tS, vUv - d * ab).b;
           if (uRad > 0.002) { vec3 acc = c; for (int i = 1; i < 5; i++) { acc += texture2D(tS, vUv - d * uRad * 0.045 * float(i)).rgb; } c = mix(c, acc * 0.2, clamp(r2 * 5.0, 0.0, 0.9)); }
           vec3 b = texture2D(t1, vUv).rgb * 0.55 + texture2D(t2, vUv).rgb * 0.75 + texture2D(t3, vUv).rgb * 1.0;
-          c += b * uBloom;
+          c += b * uBloom * (1.0 - 0.62 * smoothstep(0.45, 1.0, dot(c, vec3(0.299, 0.587, 0.114))));
+          // halo horizontal de type cinéma, très doux, qui étire les lumières les plus vives
+          vec3 sk = vec3(0.0); for (int i = -6; i <= 6; i++) { float fi = float(i); sk += texture2D(t3, vUv + vec2(fi * 0.011, 0.0)).rgb * (1.0 - abs(fi) / 7.0); }
+          c += sk * vec3(0.5, 0.8, 1.0) * 0.07 * uBloom;
           vec3 hi = max(c - 0.8, 0.0); c = min(c, vec3(0.8)) + 0.2 * (1.0 - exp(-hi / 0.2)); c = c + (c * c * (3.0 - 2.0 * c) - c) * 0.2;
           c *= 1.0 - uVig * smoothstep(0.18, 0.62, r2 * 1.6);
-          float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c, vec3(l) * vec3(1.0, 0.55, 0.5), uDead);
+          float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c * vec3(0.95, 0.985, 1.06), c * vec3(1.04, 1.0, 0.97), smoothstep(0.15, 0.7, l)); c = mix(c, vec3(l) * vec3(1.0, 0.55, 0.5), uDead);
           c += uFlash * vec3(1.0, 0.95, 0.9);
           c += (h21(vUv * uRes + fract(uTime) * 37.0) - 0.5) / 160.0;
           gl_FragColor = vec4(c, 1.0); }`, { tS: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, uBloom: { value: 0.9 }, uVig: { value: 0.35 }, uAb: { value: 0.0 }, uRad: { value: 0 }, uDead: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 }, uRes: { value: new T.Vector2(1, 1) } });
@@ -99,5 +104,41 @@ float fogK(){ float x = vDist * uFogD; return 1.0 - exp(-x * x); }`;
   };
   Post.prototype.dispose = function () { if (!this.rt) return; this.rt.dispose(); this.lv.forEach((l) => { l.a.dispose(); l.b.dispose(); }); [this.mBright, this.mCopy, this.mBlur, this.mComp].forEach((m) => m && m.dispose()); this.quad.geometry.dispose(); };
 
-  window.DLGL = { U, HASH, FOG_VS_DECL, FOG_VS_BODY, FOG_FS_DECL, merge, mat4, Post };
+  // ---------- reflexion du sol ----------
+  // Une camera miroir sous le sol dessine le decor a l'envers dans une petite texture, que le sol relit avec un effet de brillance plus fort aux angles rasants.
+  // Les objets posés a plat sur le sol (lueurs, anneaux) sont sur la couche 1, que la camera miroir ne voit pas, pour ne pas etre comptes deux fois.
+  function Refl(renderer, quality) {
+    this.r = renderer; this.ok = false; this.off = false; this.k = 0; this.scale = quality === "high" ? 0.5 : 0.34; this.size = [0, 0];
+    try {
+      this.rt = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: true, stencilBuffer: false });
+      this.cam = new T.PerspectiveCamera(); this.tm = new T.Matrix4(); this.v1 = new T.Vector3(); this.v2 = new T.Vector3(); this.v3 = new T.Vector3(); this.pl = new T.Plane(); this.q = new T.Vector4(); this.cp = new T.Vector4();
+      RU.tRefl.value = this.rt.texture; this.ok = true;
+    } catch (e) { this.ok = false; this.err = e; }
+  }
+  Refl.prototype.resize = function (w, h, pr) {
+    if (!this.ok) return; const W = Math.max(8, Math.floor(w * pr * this.scale)), H = Math.max(8, Math.floor(h * pr * this.scale)); if (W === this.size[0] && H === this.size[1]) return; this.size = [W, H]; this.rt.setSize(W, H);
+  };
+  // dessine la reflexion pour cette image. Rend faux si elle n'a pas pu etre faite, le sol retombe alors sur son aspect mat.
+  Refl.prototype.run = function (scene, cam, floor) {
+    const want = this.ok && !this.off && !!floor && cam.position.y > 0.3;
+    this.k += ((want ? 1 : 0) - this.k) * 0.25; if (!want && this.k < 0.01) this.k = 0; RU.uReflK.value = this.k; if (!want) return false;
+    try {
+      RU.tRefl.value = this.rt.texture;
+      const r = this.r, vc = this.cam, p = this.v1, d = this.v2, u = this.v3;
+      cam.updateMatrixWorld(); p.setFromMatrixPosition(cam.matrixWorld); d.set(0, 0, -1).transformDirection(cam.matrixWorld); u.set(0, 1, 0).transformDirection(cam.matrixWorld);
+      vc.position.set(p.x, -p.y, p.z); vc.up.set(u.x, -u.y, u.z); vc.lookAt(p.x + d.x, -p.y - d.y, p.z + d.z);
+      vc.fov = cam.fov; vc.aspect = cam.aspect; vc.near = cam.near; vc.far = cam.far; vc.updateProjectionMatrix(); vc.updateMatrixWorld(); vc.matrixWorldInverse.copy(vc.matrixWorld).invert();
+      // matrice de lecture dans la texture, calculee avant la coupe oblique
+      this.tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); this.tm.multiply(vc.projectionMatrix); this.tm.multiply(vc.matrixWorldInverse); RU.uReflM.value.copy(this.tm);
+      // coupe oblique, tout ce qui est sous le sol disparait de la reflexion
+      this.pl.set(new T.Vector3(0, 1, 0), 0); this.pl.applyMatrix4(vc.matrixWorldInverse); const c = this.cp.set(this.pl.normal.x, this.pl.normal.y, this.pl.normal.z, this.pl.constant);
+      const pm = vc.projectionMatrix, e = pm.elements, q = this.q; q.x = (Math.sign(c.x) + e[8]) / e[0]; q.y = (Math.sign(c.y) + e[9]) / e[5]; q.z = -1; q.w = (1 + e[10]) / e[14];
+      c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1 - 0.003; e[14] = c.w;
+      const keep = r.getRenderTarget(); floor.visible = false; r.setRenderTarget(this.rt); r.clear(); r.render(scene, vc); floor.visible = true; r.setRenderTarget(keep);
+      return true;
+    } catch (e) { this.ok = false; this.err = e; try { floor.visible = true; this.r.setRenderTarget(null); } catch (e2) {} RU.uReflK.value = 0; return false; }
+  };
+  Refl.prototype.dispose = function () { if (this.rt) { if (RU.tRefl.value === this.rt.texture) { RU.tRefl.value = null; RU.uReflK.value = 0; } this.rt.dispose(); } };
+
+  window.DLGL = { U, RU, HASH, FOG_VS_DECL, FOG_VS_BODY, FOG_FS_DECL, merge, mat4, Post, Refl };
 })();

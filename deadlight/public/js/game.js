@@ -76,13 +76,15 @@
     scene.add(amb, key, rim);
     const cam = new T.PerspectiveCamera(62, 1, 0.4, 2600);
     const post = new GLX.Post(renderer, G.quality); if (G.quality === "low") post.ok = false;
-    R = { renderer, scene, cam, post, rim, key }; G.scene = scene; PicuiteGL.watch(canvas, () => resize()); window.addEventListener("resize", resize); resize();
+    cam.layers.enable(1); // la couche 1 porte les lueurs posees a plat, que la reflexion ne montre pas
+    const refl = new GLX.Refl(renderer, G.quality); if (G.quality === "low" || !post.ok) refl.ok = false;
+    R = { renderer, scene, cam, post, rim, key, refl }; G.scene = scene; PicuiteGL.watch(canvas, () => resize()); window.addEventListener("resize", resize); resize();
     G.last = performance.now(); if (G.round) buildArena(); frame(); return true;
   }
   function pixelRatio() { return Math.min(window.devicePixelRatio || 1, G.quality === "high" ? 1.75 : G.quality === "medium" ? 1.25 : 1); }
   function resize() {
     if (!R) return; const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight; const pr = pixelRatio(); R.renderer.setPixelRatio(pr); R.renderer.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
-    R.post.resize(w, h, R.renderer.getPixelRatio()); G.pxScale = h * R.renderer.getPixelRatio() * 0.5 / Math.tan(R.cam.fov * Math.PI / 360);
+    R.post.resize(w, h, R.renderer.getPixelRatio()); if (R.refl) R.refl.resize(w, h, R.renderer.getPixelRatio()); G.pxScale = h * R.renderer.getPixelRatio() * 0.5 / Math.tan(R.cam.fov * Math.PI / 360);
   }
 
   // ---------- entrées ----------
@@ -150,9 +152,10 @@
     if (!R) return; disposeArena();
     const ar = G.ar, pal = ar.pal; G.arenaObj = SC.build(ar, G.quality); R.scene.add(G.arenaObj.group); R.scene.fog.color.setHex(pal.fog); R.scene.fog.density = 0.0034; R.renderer.setClearColor(pal.sky1, 1);
     R.rim.color.setHex(pal.accent); R.key.color.setHex(0xdde8ff);
+    if (G.quality !== "low") B.makeEnv(R.renderer, R.scene, 0, 6, 0); else B.env.map = null;
     G.fx = new FXM.FX(R.scene);
     G.bikes = G.round.players.map((p) => new B.Bike(R.scene, COLORS[p.color % 8].hex)); G.trails = G.round.players.map((p) => new B.Trail(R.scene, COLORS[p.color % 8].hex)); G.disp = G.round.players.map(() => null);
-    const bl = G.quality === "high" ? 0.8 : G.quality === "medium" ? 0.7 : 0.6; R.post.par.bloom = R.post.ok ? bl : 0; R.post.par.thr = 0.66; G.bloomBase = bl;
+    const sunny = G.ar && G.ar.id === "desert"; const bl = (G.quality === "high" ? 0.8 : G.quality === "medium" ? 0.7 : 0.6) * (sunny ? 0.72 : 1); R.post.par.bloom = R.post.ok ? bl : 0; R.post.par.thr = sunny ? 0.86 : 0.66; G.bloomBase = bl;
     try { R.renderer.compile(R.scene, R.cam); } catch (e) { /* tant pis */ }
   }
   function disposeArena() {
@@ -224,16 +227,23 @@
       <label>Qualité de l'image<select id="dl-q"><option value="low">Légère</option><option value="medium">Équilibrée</option><option value="high">Belle</option></select></label>
       <div class="dl-btnrow"><button class="dl-b" id="dl-resume">Reprendre</button><button class="dl-b g" id="dl-leave">Quitter la partie</button></div></div>`;
     ov.classList.add("show"); $("#dl-q").value = G.quality; $("#dl-vol").oninput = (e) => { G.vol = e.target.value / 100; store.set("dl.vol", String(G.vol)); };
-    $("#dl-q").onchange = (e) => { G.quality = e.target.value; store.set("dl.quality", G.quality); if (R) { R.post.dispose(); R.post = new GLX.Post(R.renderer, G.quality); if (G.quality === "low") R.post.ok = false; } resize(); if (G.round) buildArena(); };
+    $("#dl-q").onchange = (e) => { G.quality = e.target.value; store.set("dl.quality", G.quality); if (R) { R.post.dispose(); R.post = new GLX.Post(R.renderer, G.quality); if (G.quality === "low") R.post.ok = false; if (R.refl) R.refl.dispose(); R.refl = new GLX.Refl(R.renderer, G.quality); if (G.quality === "low" || !R.post.ok) R.refl.ok = false; } resize(); if (G.round) buildArena(); };
     $("#dl-resume").onclick = () => ov.classList.remove("show"); $("#dl-leave").onclick = () => Kit.confirm("Quitter la partie en cours ?", () => { ov.classList.remove("show"); Kit.leave(); });
   }
 
   // ---------- boucle d'affichage ----------
+  // reflexion du sol. Elle se coupe seule si le halo est coupe ou si la resolution automatique est tombee au plus bas, signe d'une machine juste.
+  function drawReflection() {
+    const rf = R.refl; if (!rf) return;
+    if (!R.post.ok) rf.off = true;
+    const a = R.renderer.__auto; if (a && a.scale < 0.64 && !rf.off) { rf.low = (rf.low || 0) + 1; if (rf.low > 240) rf.off = true; } else rf.low = 0;
+    rf.run(R.scene, R.cam, G.arenaObj ? G.arenaObj.floor : null);
+  }
   function frame() {
     requestAnimationFrame(frame); const now = performance.now(); const dt = Math.min(0.05, (now - G.last) / 1000); G.last = now;
     if (document.body.dataset.screen !== "game" || !R) return;
     if (now - G.pingAt > 1000 && G.cl) { G.pingAt = now; G.cl.ping(); }
-    PicuiteGL.frame(() => { GLX.U.uTime.value = (now / 1000) % 3600; update(dt); R.post.render(R.scene, R.cam, (now / 1000) % 100); G.nf = (G.nf || 0) + 1; if (R.post.ok && (G.nf === 40 || G.nf === 120 || G.nf === 300)) checkBlank(); });
+    PicuiteGL.frame(() => { GLX.U.uTime.value = (now / 1000) % 3600; update(dt); drawReflection(); R.post.render(R.scene, R.cam, (now / 1000) % 100); G.nf = (G.nf || 0) + 1; if (R.post.ok && (G.nf === 40 || G.nf === 120 || G.nf === 300)) checkBlank(); });
   }
   // ma moto, affichée entre deux pas de simulation pour que le mouvement reste fluide à toutes les cadences d'écran
   function ownView(cl, me) {
@@ -365,7 +375,15 @@
     }
     if (prevNode.parentNode !== box) box.appendChild(prevNode);
   }
+  // décor vivant derrière l'accueil et le salon, coupé dès que la partie commence
+  function attractWanted() { const n = document.body.dataset.screen; return (!n || n === "home" || n === "lobby") && G.quality !== "low" && !(window.PicuiteGL && PicuiteGL.compat && PicuiteGL.compat()) && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+  function attractSync() {
+    const cv = document.getElementById("dl-attract"); if (!cv || !window.DLAttract) return;
+    if (attractWanted()) { if (!DLAttract.on) { const ok = DLAttract.start({ canvas: cv, quality: isTouch ? "medium" : G.quality, pixelRatio: isTouch ? 1 : 1.25, arenaId: ["port", "toits", "autoroute", "usine"][Math.floor(Math.random() * 4)] }); document.documentElement.classList.toggle("dl-live", !!ok); } }
+    else if (DLAttract.on) { DLAttract.stop(); document.documentElement.classList.remove("dl-live"); const nc = document.createElement("canvas"); nc.id = "dl-attract"; nc.setAttribute("aria-hidden", "true"); cv.replaceWith(nc); }
+  }
   function onInit() {
+    setTimeout(attractSync, 60); Kit.on("screen", () => attractSync());
     buildGame(); attach(); Kit.on("connect", () => { attach(); if (Kit.socket) Kit.socket.emit("dl:hello"); });
     Kit.on("screen", (n) => { if (n === "game") setTimeout(() => { if (initRender()) resize(); if (Kit.socket) Kit.socket.emit("dl:hello"); }, 30); if (n !== "game") engine(false, 0); });
     Kit.on("reset", () => leaveGame()); document.addEventListener("pointerdown", () => SND.ensure(), { once: true });

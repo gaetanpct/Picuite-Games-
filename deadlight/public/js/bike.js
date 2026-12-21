@@ -21,11 +21,24 @@
     const t = new T.CanvasTexture(cv); t.minFilter = T.LinearFilter; t.generateMipmaps = false; return t;
   }
   const TEX = { glow: null, beam: null };
+  // environnement de l'arène, une photo de tout le décor prise depuis le milieu, que le métal de la moto reflète. Elle est refaite à chaque arène.
+  const ENV = { map: null };
+  function makeEnv(renderer, scene, x, y, z) {
+    try {
+      if (ENV.map) { ENV.map.dispose(); ENV.map = null; }
+      const RU = DLGL.RU; const k = RU.uReflK.value; RU.uReflK.value = 0;
+      const rt = new T.WebGLCubeRenderTarget(128, { type: T.UnsignedByteType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+      const cc = new T.CubeCamera(1, 2600, rt); cc.position.set(x || 0, y || 5, z || 0); scene.add(cc); cc.update(renderer, scene); scene.remove(cc);
+      const pm = new T.PMREMGenerator(renderer); ENV.map = pm.fromCubemap(rt.texture).texture; pm.dispose(); rt.dispose(); RU.uReflK.value = k;
+      renderer.setRenderTarget(null);
+    } catch (e) { ENV.map = null; }
+    return ENV.map;
+  }
 
   // ---------- la moto et son pilote ----------
   function bikeParts() {
     const dark = [], neon = [];
-    const SUIT = 0x141a2c, METAL = 0x1b2236, TIRE = 0x06070c;
+    const SUIT = 0x1a2238, METAL = 0x3b4668, TIRE = 0x06070c;
     // carénage, un profil extrudé aux courbes douces
     const sh = new T.Shape(); sh.moveTo(-1.1, 0.5); sh.quadraticCurveTo(-1.38, 0.86, -0.9, 1.03); sh.quadraticCurveTo(-0.2, 1.1, 0.35, 1.22); sh.quadraticCurveTo(0.95, 1.22, 1.3, 0.78); sh.quadraticCurveTo(1.46, 0.58, 1.15, 0.48); sh.lineTo(-0.3, 0.4); sh.quadraticCurveTo(-0.9, 0.38, -1.1, 0.5);
     const fair = new T.ExtrudeGeometry(sh, { depth: 0.36, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.09, bevelSegments: 3, curveSegments: 10 }); fair.translate(0, 0, -0.18);
@@ -64,23 +77,23 @@
     this.color = new T.Color(hex); this.g = new T.Group(); this.lean = 0; this.pitch = 0; this.spin = 0; this.flick = Math.random() * 10; this.scene = scene;
     if (!TEX.glow) { TEX.glow = radialTex(0.25); TEX.beam = beamTex(); }
     const C = this.color; const bright = C.clone().lerp(new T.Color(1, 1, 1), 0.25);
-    const tint = (parts) => parts.map((p) => ({ geo: p.geo, m: p.m, c: p.c === 1 ? bright : new T.Color(p.c).lerp(C, 0.06) }));
+    const tint = (parts) => parts.map((p) => ({ geo: p.geo, m: p.m, c: p.c === 1 ? bright : new T.Color(p.c).lerp(C, 0.16) }));
     const bp = bikeParts(); const body = new T.Group();
-    const dm = new T.MeshLambertMaterial({ vertexColors: true, emissive: C.clone().multiplyScalar(0.09) }); const nm = new T.MeshBasicMaterial({ vertexColors: true });
+    const dm = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.72, roughness: 0.3, envMap: ENV.map, envMapIntensity: 1.35, emissive: C.clone().multiplyScalar(0.06) }); const nm = new T.MeshBasicMaterial({ vertexColors: true });
     const dg = G.merge(tint(bp.dark)), ng = G.merge(tint(bp.neon)); this.geos = [dg, ng];
     body.add(new T.Mesh(dg, dm), new T.Mesh(ng, nm));
     this.wheels = [];
     [[1.05, true], [-1.0, false]].forEach(([x, f]) => {
       const w = new T.Group(); const wp = wheelParts(!f); const wd = G.merge(tint(wp.dark)), wn = G.merge(tint(wp.neon)); this.geos.push(wd, wn);
-      w.add(new T.Mesh(wd, new T.MeshLambertMaterial({ vertexColors: true })), new T.Mesh(wn, nm));
+      w.add(new T.Mesh(wd, new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.62, envMap: ENV.map, envMapIntensity: 0.9 })), new T.Mesh(wn, nm));
       const disc = new T.Mesh(new T.CircleGeometry(0.4, 28), new T.MeshBasicMaterial({ color: C, transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); w.add(disc); this.geos.push(disc.geometry);
       w.position.set(x, 0.55, 0); body.add(w); this.wheels.push(w);
     });
     this.body = body; this.g.add(body); this.dm = dm; this.nm = nm;
     // faisceau du phare, lueur sous la moto et flamme de boost, dans le repère de la moto mais sans l'inclinaison
     this.fx = new T.Group();
-    const beam = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: TEX.beam, color: C.clone().lerp(new T.Color(1, 1, 1), 0.55), transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false })); beam.rotation.x = -Math.PI / 2; beam.scale.set(20, 7, 1); beam.position.set(11.8, 0.07, 0); beam.renderOrder = 2; this.beam = beam; this.fx.add(beam);
-    const under = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: TEX.glow, color: C, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false })); under.rotation.x = -Math.PI / 2; under.scale.set(7.5, 4.6, 1); under.position.set(0, 0.06, 0); under.renderOrder = 2; this.under = under; this.fx.add(under);
+    const beam = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: TEX.beam, color: C.clone().lerp(new T.Color(1, 1, 1), 0.55), transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false })); beam.rotation.x = -Math.PI / 2; beam.layers.set(1); beam.scale.set(20, 7, 1); beam.position.set(11.8, 0.07, 0); beam.renderOrder = 2; this.beam = beam; this.fx.add(beam);
+    const under = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: TEX.glow, color: C, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false })); under.rotation.x = -Math.PI / 2; under.layers.set(1); under.scale.set(7.5, 4.6, 1); under.position.set(0, 0.06, 0); under.renderOrder = 2; this.under = under; this.fx.add(under);
     const flame = new T.Mesh(new T.ConeGeometry(0.3, 2.6, 10, 1, true), new T.MeshBasicMaterial({ color: C.clone().lerp(new T.Color(1, 1, 1), 0.5), transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); flame.rotation.z = Math.PI / 2; flame.position.set(-2.9, 0.62, 0); flame.visible = false; this.flame = flame; this.fx.add(flame);
     const halo = new T.Sprite(new T.SpriteMaterial({ map: TEX.glow, color: C, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.8 })); halo.scale.set(3.2, 3.2, 1); halo.position.set(0, 0.9, 0); halo.material.opacity = 0.0; halo.visible = false; this.halo = halo; this.fx.add(halo);
     this.g.add(this.fx); this.mats = [dm, nm, beam.material, under.material, flame.material, halo.material]; this.geos.push(beam.geometry, under.geometry, flame.geometry);
@@ -115,7 +128,7 @@
       float diag = smoothstep(0.07, 0.0, abs(fract(s / 2.4 + v * 0.8) - 0.5)) * 0.12;
       float pulse = pow(0.5 + 0.5 * sin(s * 0.28 - uTime * 7.0), 8.0) * 0.28 * (0.4 + v);
       vec3 c = uCol * (body + diag + pulse + rimB * 0.8) + uHot * (rimT * 1.05 + rimB * 0.12);
-      c *= fade * (1.0 - fogK()); gl_FragColor = vec4(c, 1.0); }`;
+      c *= fade * (1.0 - fogK()) * (0.3 + 0.7 * smoothstep(1.0, 11.0, vDist)); gl_FragColor = vec4(c, 1.0); }`;
   const TF_VS = `${G.FOG_VS_DECL} attribute vec2 aT; varying vec2 vT; void main(){ ${G.FOG_VS_BODY} vT = aT; gl_Position = projectionMatrix * viewMatrix * wp; }`;
   const TF_FS = `${G.FOG_FS_DECL} uniform vec3 uCol; varying vec2 vT;
     void main(){ float a = 1.0 - abs(vT.x); a = a * a * a; float core = pow(1.0 - abs(vT.x), 12.0); vec3 c = uCol * (a * 0.32 + core * 0.3) * vT.y; c *= (1.0 - fogK()); gl_FragColor = vec4(c, 1.0); }`;
@@ -131,7 +144,7 @@
     const u = (extra) => Object.assign({ uTime: U.uTime, uFogC: U.uFogC, uFogD: U.uFogD, uFocus: U.uFocus }, extra);
     this.wall = new T.Mesh(mkGeo(3, 3), new T.ShaderMaterial(Object.assign({ vertexShader: TR_VS, fragmentShader: TR_FS, uniforms: u({ uCol: { value: this.color }, uHot: { value: this.hot } }) }, common)));
     this.flow = new T.Mesh(mkGeo(3, 2), new T.ShaderMaterial(Object.assign({ vertexShader: TF_VS, fragmentShader: TF_FS, uniforms: u({ uCol: { value: this.color } }) }, common)));
-    [this.wall, this.flow].forEach((m) => { m.frustumCulled = false; m.renderOrder = 3; scene.add(m); }); this.n = 0;
+    [this.wall, this.flow].forEach((m) => { m.frustumCulled = false; m.renderOrder = 3; scene.add(m); }); this.flow.layers.set(1); this.n = 0;
   }
   // pts, liste de {x,z,y,tk}. head, position de la moto. now, pas courant. life, durée en pas.
   Trail.prototype.update = function (pts, head, now, life) {
@@ -156,5 +169,5 @@
   };
   Trail.prototype.dispose = function (scene) { [this.wall, this.flow].forEach((m) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); };
 
-  window.DLBike = { Bike, Trail, radialTex };
+  window.DLBike = { Bike, Trail, radialTex, makeEnv, env: ENV };
 })();
