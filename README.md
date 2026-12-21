@@ -2253,3 +2253,41 @@ Cette mise à jour ne touche que l'image. La simulation, le réseau, les règles
 - Les fichiers du ZIP picuite-games-v82, en gardant leurs dossiers. Rien à supprimer.
 - Nouveau fichier, deadlight/public/js/attract.js.
 - Fichiers modifiés, README.md, deadlight/public/index.html, deadlight/public/style.css, deadlight/public/js/bike.js, deadlight/public/js/fx.js, deadlight/public/js/game.js, deadlight/public/js/gl.js, deadlight/public/js/scene.js.
+
+## Quatre-vingt-troisième mise à jour, Deadlight, jouabilité, traînées honnêtes, arène qui se resserre, bots plus fluides
+
+Cette mise à jour touche la simulation, le serveur et les bots de Deadlight. Les graphismes sont inchangés, sauf les murs de l'arène qui avancent.
+
+### Ce qui n'allait pas, mesuré sur le vrai code
+- Les bots traversaient ta traînée sans exploser. Ta moto est jouée en avance sur ton écran, d'environ 7 pas, pour compenser le réseau. Le serveur ne connaissait pas encore cette partie de ta traînée. Un délai de grâce de 4 pas et un trou entre le dernier point et la moto s'y ajoutaient. Un bot qui coupait derrière toi à moins de 5 mètres de la moto passait au travers. Un test où un bot coupe la traînée à des distances connues le montre. Avant la correction il passait sur les 5 premiers mètres de traînée derrière la moto affichée, maintenant il meurt dès le premier contact avec la traînée visible.
+- Les manches s'éternisaient. À 6 motos, 66 s en Apprenti, 78 s en Habitué, 130 s en Champion, souvent jusqu'à la limite de 150 s. Les traînées de 5 s dans une grande arène laissent trop de place, on esquive sans jamais piéger.
+- Le serveur avait des pics de calcul. Les bots Champion et Prodige faisaient monter un pas jusqu'à 14 ms au 99e centile et 50 ms au maximum, pour un budget de 16 ms. Sur un hébergement lent le serveur prenait du retard et les joueurs voyaient des sauts.
+
+### Ce qui change
+- Plus de zone invulnérable. La traînée est mortelle sans délai de grâce, et sa tête, du dernier point posé jusqu'à la moto, l'est en continu. Deux motos qui se rentrent dedans de face explosent maintenant toutes les deux.
+- Pour les bots, le serveur prolonge la traînée de chaque humain jusqu'à l'endroit où sa moto est affichée sur son écran, grâce aux touches qu'il a déjà envoyées. Entre humains, le jugement reste celui du serveur, sans avantage pour un joueur lent.
+- L'arène se resserre. Après 40 s de jeu les quatre murs avancent pendant 30 s jusqu'à 28 pour cent de la taille de départ. Une alerte L'ARÈNE SE RESSERRE s'affiche, les murs et la lumière du bord virent au rouge et avancent à l'écran. Une manche finit forcément.
+- Les bots sautent beaucoup moins. Ils ne sautent plus que si aucune manœuvre au sol ne survit ou n'évite le danger, et un saut leur coûte plus cher dans leur calcul. Sur 6 manches de Champion, les traversées par saut passent de 219 à 63.
+- Les bots deviennent plus offensifs plus tôt, et défendent moins leur territoire quand la manche avance.
+- Les bots réfléchissent chacun leur tour, au plus trois par pas et avec un plafond de temps, les autres gardent leur manœuvre un pas de plus. Le pas du serveur au 95e centile passe de 10,8 ms à 4,6 ms et au 99e de 14,5 ms à 6,2 ms.
+- Le serveur rattrape mieux un retard, jusqu'à 400 ms au lieu de 100, pour que son horloge reste calée sur le temps réel.
+
+### Résultats des tournois de bots, 6 motos
+- Durée moyenne d'une manche. Habitué 78 s devient 54 s, Champion 130 s devient 55 s. Un duel de 2 bots dure de 33 à 43 s selon le niveau.
+- Les morts viennent de plus en plus des traînées des autres, et les bots qui se tuent seuls restent rares, 2 à 5 morts sur 45.
+
+### Vérifié
+- Test de croisement à distances connues, avant et après.
+- Parties de bots seuls sur le vrai code du serveur, niveaux Apprenti, Habitué, Champion et Prodige, à 2, 6 et 8 motos.
+- Prédiction de ta moto par le navigateur avec latence de 40, 90 et 150 ms et pertes de paquets simulées, aucune correction à 40 ms, quelques corrections minimes à 150 ms.
+- Les six arènes jouées en vrai dans le navigateur, avec la zone qui se resserre vue à l'écran, sans erreur dans la console.
+- Contrôle de syntaxe de tous les fichiers de Deadlight.
+
+### Non vérifié
+- Le ressenti réel entre plusieurs humains sur Internet, et la vitesse du serveur sur Render. Le calcul des bots est plus régulier, mais je n'ai pas pu le mesurer là-bas.
+- Les bots ne tendent pas encore de pièges très élaborés à un adversaire qui saute. La zone qui se resserre garantit la fin de manche, mais les derniers survivants peuvent encore s'esquiver longtemps avant d'être coincés.
+- Une partie de plus de 40 s avec des humains réels, pour juger si 40 s avant le début du resserrement est bien réglé. Les valeurs sont en haut du fichier deadlight/public/game/dlsim.js.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v83, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
+- Fichiers modifiés, README.md, deadlight/dl-game.js, deadlight/public/game/dlsim.js, deadlight/public/game/dlbot.js, deadlight/public/game/dlnet.js, deadlight/public/js/game.js, deadlight/public/js/scene.js.

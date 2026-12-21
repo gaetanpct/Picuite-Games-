@@ -21,7 +21,7 @@ class Match {
   constructor(room, opts) {
     this.room = room; this.s = room.settings; this.rng = rngOf(opts && opts.seed ? opts.seed : Math.floor(Math.random() * 1e9));
     this.T = 0; this.phase = "idle"; this.i = -1; this.total = this.s.rounds; this.over = false;
-    this.life = Rules.LIFE[this.s.life] || 17; this.opt = { boost: !!this.s.boost, jumps: Rules.JUMPS[this.s.jumps] === undefined ? -1 : Rules.JUMPS[this.s.jumps] };
+    this.life = Rules.LIFE[this.s.life] || 17; this.opt = { boost: !!this.s.boost, jumps: Rules.JUMPS[this.s.jumps] === undefined ? -1 : Rules.JUMPS[this.s.jumps], shrink: true, go: 0 };
     this.bikes = room.players.map((p, idx) => ({
       id: p.id, idx, p, name: p.name, color: p.color, isBot: p.isBot, level: p.level || "moyen",
       bike: S.newBike(0, 0, 0), alive: false, place: 0, ring: new Array(256).fill(null), lastCode: 1, lastTick: -1, late: 0, lateSent: 0, auto: false, bot: null,
@@ -40,7 +40,7 @@ class Match {
       if (B.bot) { B.bot.opt = null; B.bot.first = false; B.bot.born = this.T + INTRO + COUNT; B.bot.nextAt = this.T + INTRO + COUNT + (B.idx % 6); }
       if (B.p && !B.isBot && !B.p.connected) B.auto = true;
     });
-    this.go = this.T + INTRO + COUNT; this.phase = "intro"; this.res = null;
+    this.go = this.T + INTRO + COUNT; this.opt.go = this.go; this.phase = "intro"; this.res = null;
     this.bikes.forEach((B) => { if (!B.bot && B.auto) B.bot = Bot.make("moyen", this.rng, B.idx); });
     toAll(this.room, "dl:round", this.roundMsg());
   }
@@ -49,7 +49,7 @@ class Match {
     let id = pool[Math.floor(this.rng() * pool.length)]; if (pool.length > 1 && id === this.lastArena) id = pool[(pool.indexOf(id) + 1) % pool.length]; this.lastArena = id; return id;
   }
   roundMsg() {
-    return { i: this.i, total: this.total, arena: this.arena.id, go: this.go, T: this.T, ms: Date.now(), life: this.life, boost: !!this.s.boost, jumps: this.opt.jumps, double: !!(this.s.finalDouble && this.i === this.total - 1 && this.total > 1),
+    return { i: this.i, total: this.total, arena: this.arena.id, go: this.go, T: this.T, ms: Date.now(), life: this.life, boost: !!this.s.boost, jumps: this.opt.jumps, sh: 1, double: !!(this.s.finalDouble && this.i === this.total - 1 && this.total > 1),
       players: this.bikes.map((B) => ({ id: B.id, idx: B.idx, name: B.name, color: B.color, isBot: B.isBot, st: S.packBike(B.bike) })), scores: this.bikes.map((B) => B.total) };
   }
   getCode(B) {
@@ -72,6 +72,17 @@ class Match {
     // si tout est arrivé en retard, la direction la plus récente reste en vigueur
     if (last < this.T && last > before) B.lastCode = codes[codes.length - 1] & 19;
   }
+  // la suite de la traînée d'un joueur, déjà décidée par les touches qu'il a envoyées en avance. Sur son écran sa moto est jouée en avance de ce nombre de pas, la traînée visible est donc plus longue que celle que le serveur connaît.
+  buildGhost(B) {
+    if (B.isBot || B.auto || !B.alive) return null;
+    const n = Math.min(40, B.lastTick - this.T); const last = this.trails.last[B.idx]; if (n <= 0 || !last) return null;
+    const c = S.cloneBike(B.bike); let code = B.lastCode & 19; const pts = [{ x: last.x, z: last.z, y: last.y }];
+    for (let t = this.T + 1; t <= this.T + n; t++) {
+      const e = B.ring[t & 255]; if (e && e.t === t) code = e.c; else code &= 19;
+      const pt = S.stepBike(c, S.decode(this.opt.boost ? code : code & ~8), this.arena, t, this.opt); if (pt) pts.push({ x: pt.x, z: pt.z, y: pt.y });
+    }
+    pts.push({ x: c.x, z: c.z, y: c.y }); return pts;
+  }
   tick() {
     this.T++;
     if (this.phase === "idle") return;
@@ -84,11 +95,11 @@ class Match {
   simulate() {
     const T = this.T, A = this.arena; const live = this.bikes.filter((B) => B.alive);
     const view = this.bikes.map((B) => { const v = S.cloneBike(B.bike); v.idx = B.idx; v.alive = B.alive; return v; });
-    let botNs = 0;
+    let botNs = 0; const budget = { n: 0, max: 3, ms: 0, lim: 4 };
     const prev = {};
     live.forEach((B) => {
       let c;
-      if (B.bot && (B.isBot || B.auto)) { const tb = process.hrtime.bigint(); c = Bot.decide(B.bot, B.bike, A, this.trails, T, view.filter((_, k) => k !== B.idx), this.opt); botNs += Number(process.hrtime.bigint() - tb); }
+      if (B.bot && (B.isBot || B.auto)) { const tb = process.hrtime.bigint(); c = Bot.decide(B.bot, B.bike, A, this.trails, T, view.filter((_, k) => k !== B.idx), this.opt, budget); const dn = Number(process.hrtime.bigint() - tb); botNs += dn; budget.ms += dn / 1e6; }
       else c = this.getCode(B);
       if (!this.opt.boost) c &= ~8;
       prev[B.idx] = [B.bike.x, B.bike.z];
@@ -101,9 +112,12 @@ class Match {
       const gov = this.botEma > 6 ? 3 : this.botEma > 3.5 ? 2 : this.botEma > 2 ? 1.5 : 1;
       this.bikes.forEach((B) => { if (B.bot) B.bot.gov = gov; });
     }
+    // la tête de chaque traînée est mortelle en continu, et pour les pilotes automatiques la suite connue des traînées humaines l'est aussi
+    live.forEach((B) => { this.trails.setHead(B.idx, B.bike); });
+    live.forEach((B) => { this.trails.setGhost(B.idx, this.buildGhost(B)); });
     const dying = [];
     live.forEach((B) => {
-      const s = this.trails.hit(B.idx, prev[B.idx][0], prev[B.idx][1], B.bike, T);
+      const s = this.trails.hit(B.idx, prev[B.idx][0], prev[B.idx][1], B.bike, T, !(B.isBot || B.auto));
       if (s) dying.push({ B, why: "trail", by: s.o });
       else if (B.bike.stuck >= S.P.STUCK) dying.push({ B, why: "stuck", by: -1 });
     });
@@ -170,8 +184,8 @@ function start(room, api) {
 function onDestroy(room) { if (room.g && room.g.timer) { clearInterval(room.g.timer); room.g.timer = null; } }
 function loop(room) {
   const g = room.g; if (!g || !g.timer) return;
-  const now = Date.now(); g.acc += Math.min(100, now - g.last); g.last = now;
-  let n = 0; while (g.acc >= TICK_MS && n < 6) { g.acc -= TICK_MS; n++; g.m.tick(); }
+  const now = Date.now(); g.acc += Math.min(400, now - g.last); g.last = now;
+  let n = 0; while (g.acc >= TICK_MS && n < 12) { g.acc -= TICK_MS; n++; g.m.tick(); }
 }
 function bike(room, p) { return room.g && room.g.m.bikes.find((B) => B.id === p.id); }
 function bind(socket, h, api) {

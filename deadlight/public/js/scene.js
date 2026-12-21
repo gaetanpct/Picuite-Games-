@@ -356,15 +356,28 @@
     const sk = new T.Mesh(skyline(ar, look, quality, pal), new T.ShaderMaterial({ vertexShader: SKYL_VS, fragmentShader: SKYL_FS, side: T.DoubleSide, fog: false, extensions: { derivatives: true }, uniforms: uni({ uBlock: { value: cB }, uEdge: { value: cE }, uAcc: { value: cA }, uWin1: { value: c1 }, uWin2: { value: c2 }, uHor: { value: cH } }) })); sk.frustumCulled = false; group.add(sk);
     group.add(beams(ar, look, pal, quality)); const tf = traffic(ar, look, pal, quality); if (tf) group.add(tf);
     // murs de force
-    const wallH = 26; const wm = (len) => new T.ShaderMaterial({ vertexShader: WALL_VS, fragmentShader: WALL_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, extensions: { derivatives: true }, fog: false, uniforms: { uTime: U.uTime, uEdge: { value: cE }, uFocus: U.uFocus, uSize: { value: new T.Vector2(len, wallH) } } });
-    [[0, -ar.hz, ar.hx * 2, 0], [0, ar.hz, ar.hx * 2, 0], [-ar.hx, 0, ar.hz * 2, Math.PI / 2], [ar.hx, 0, ar.hz * 2, Math.PI / 2]].forEach(([x, z, l, r]) => { const m = new T.Mesh(new T.PlaneGeometry(l, wallH), wm(l)); m.position.set(x, wallH / 2, z); m.rotation.y = r; m.renderOrder = 5; group.add(m); });
+    const wallH = 26; const wm = (len) => new T.ShaderMaterial({ vertexShader: WALL_VS, fragmentShader: WALL_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, extensions: { derivatives: true }, fog: false, uniforms: { uTime: U.uTime, uEdge: { value: cE.clone() }, uFocus: U.uFocus, uSize: { value: new T.Vector2(len, wallH) } } });
+    const walls = [];
+    [[0, -ar.hz, ar.hx * 2, 0, 0, -1], [0, ar.hz, ar.hx * 2, 0, 0, 1], [-ar.hx, 0, ar.hz * 2, Math.PI / 2, 1, -1], [ar.hx, 0, ar.hz * 2, Math.PI / 2, 1, 1]].forEach(([x, z, l, r, ax, sg]) => { const m = new T.Mesh(new T.PlaneGeometry(l, wallH), wm(l)); m.position.set(x, wallH / 2, z); m.rotation.y = r; m.renderOrder = 5; group.add(m); walls.push({ m, ax, sg, len: l, base: m.material.uniforms.uEdge.value.clone() }); });
     // bornes
     const pg = posts(ar, pal); const pm = new T.Mesh(pg, new T.MeshBasicMaterial({ vertexColors: true })); group.add(pm);
-    return { group, disposables: owned, look, floor };
+    return { group, disposables: owned, look, floor, walls, ar };
+  }
+  // l'arène se resserre, f est la part encore ouverte, de 1 à 0,28. Les murs avancent, la lumière du bord suit, et ils virent au rouge.
+  const WARN = new T.Color(1.0, 0.22, 0.16);
+  function setZone(obj, f) {
+    if (!obj || !obj.ar) return; const ar = obj.ar; if (obj.zf === f) return; obj.zf = f;
+    if (obj.floor) obj.floor.material.uniforms.uHalf.value.set(ar.hx * f, ar.hz * f);
+    const k = Math.min(1, (1 - f) * 6);
+    obj.walls.forEach((w) => {
+      if (w.ax === 0) { w.m.position.z = w.sg * ar.hz * f; w.m.scale.x = f; w.m.material.uniforms.uSize.value.x = w.len * f; }
+      else { w.m.position.x = w.sg * ar.hx * f; w.m.scale.x = f; w.m.material.uniforms.uSize.value.x = w.len * f; }
+      w.m.material.uniforms.uEdge.value.copy(w.base).lerp(WARN, k);
+    });
   }
   function dispose(obj) {
     obj.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); } });
     obj.disposables.forEach((t) => t.dispose());
   }
-  window.DLScene = { build, dispose, LOOK };
+  window.DLScene = { build, dispose, setZone, LOOK };
 })();

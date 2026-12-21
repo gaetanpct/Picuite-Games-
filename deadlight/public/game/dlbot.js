@@ -124,7 +124,7 @@
       S.stepBike(c, inp, ar, tick + k + 1, opt);
       xs[k + 1] = c.x; zs[k + 1] = c.z; ys[k + 1] = c.y;
       if (!c.air && Math.hypot(c.x - px, c.z - pz) < c.sp * DT * 0.93) contact++;
-      const e = Math.min(ar.hx - Math.abs(c.x), ar.hz - Math.abs(c.z)); if (e < minEdge) minEdge = e;
+      const zf = S.zoneAt(opt, tick + k + 1); const e = Math.min(ar.hx * zf - Math.abs(c.x), ar.hz * zf - Math.abs(c.z)); if (e < minEdge) minEdge = e;
       if (c.stuck > 2.5) { dead = 1; deadK = k; k++; break; }
       if (trails.hit(id, px, pz, c, tick + k + 1)) { dead = 1; deadK = k; k++; break; }
       // ma propre future traînée, mortelle après 0,6 seconde
@@ -169,7 +169,7 @@
     s -= r.contact * 11;
     if (r.minEdge < 14) s -= (14 - r.minEdge) * 6 * lv.edge;
     if (!r.dead && lv.vor > 0) {
-      const tr = territory(cx.sh, cx.ar, r.ex, r.ez); s += lv.vor * Math.min(260, tr) * 0.4;
+      const tr = territory(cx.sh, cx.ar, r.ex, r.ez); const vf = lv.vor / (1 + 0.3 * (cx.ag - 1)); s += vf * Math.min(260, tr) * 0.4;
       if (tr < 110) s -= lv.vor * (110 - tr) * 2.5;
     }
     r.danger = 0;
@@ -185,7 +185,7 @@
       const dt = r.atk.dt; const q = dt < GR + 3 ? 0.2 : dt <= 12 ? 0.8 : dt <= 48 ? 1 : dt <= 100 ? 1 - (dt - 48) / 90 : 0.3;
       r.pre = lv.atk * 60 * q * cx.ag;
     }
-    if (r.o.j >= 0) s -= 7; if (r.a) s -= 1; if (r.boost) s -= 4;
+    if (r.o.j >= 0) s -= 30; if (r.a) s -= 1; if (r.boost) s -= 4;
     r.base = s; r.score = s + r.pre; return r.score;
   }
 
@@ -229,8 +229,11 @@
   }
 
   // retourne un code d'entrée pour ce pas. Le pilote ne réfléchit qu'aux pas de décision.
-  function decide(B, me, ar, trails, tick, others, opt) {
+  function decide(B, me, ar, trails, tick, others, opt, budget) {
     const lv = B.lv;
+    // un seul pilote réfléchit par pas, les autres gardent leur manœuvre un pas de plus, pour ne jamais bloquer le serveur
+    if (budget && tick >= B.nextAt && (budget.n >= budget.max || budget.ms > budget.lim)) B.nextAt = tick + 1;
+    if (budget && tick >= B.nextAt) budget.n++;
     if (tick < B.nextAt && !B.opt) return (B.code = 1);
     if (tick < B.nextAt) {
       const o = B.opt; const k = tick - o.t0;
@@ -242,14 +245,16 @@
     const all = others.slice(); all.push({ idx: B.id, x: me.x, z: me.z, h: me.h, y: me.y, sp: me.sp, w: me.w, air: me.air, alive: true, jcd: me.jcd, bcd: me.bcd, bst: me.bst, jn: me.jn, vy: me.vy, vyg: me.vyg, stuck: me.stuck });
     const sh = shared(ar, trails, tick, all); prepE(sh, B.id);
     let nAl = 0; others.forEach((e) => { if (e.alive) nAl++; });
-    const cx = { me, ar, trails, tick, opt, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 3 : 1, 1 + Math.min(4, Math.max(0, ((tick - (B.born || 0)) / 60 - 6) / 8))) };
+    const cx = { me, ar, trails, tick, opt, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 3 : 1, 1 + Math.min(4, Math.max(0, ((tick - (B.born || 0)) / 60 - 2) / 4))) };
     { let bd = 1e9; sh.list.forEach((e) => { if (e.idx === B.id) return; const d = Math.hypot(e.xs[0] - me.x, e.zs[0] - me.z); if (d < bd) { bd = d; cx.near = e; } }); }
     const canJump = me.jcd <= 0 && !me.air && !(opt && opt.jumps >= 0 && me.jn >= opt.jumps);
     const res = []; let slot = 0;
     SET[lv.set].forEach((o) => { const r = run(cx, o, false, false, slot++); score(cx, r); res.push(r); });
     // si tout droit ne passe pas, on essaie de sauter
     const st = res[0];
-    if (canJump && lv.jump > 0 && (st.dead || st.contact > 0 || st.danger > 0) && rng() < lv.jump) JUMPS.forEach((o) => { if (slot >= 44) return; const r = run(cx, o, false, false, slot++); score(cx, r); res.push(r); });
+    // le saut est un dernier recours, seulement quand aucune manœuvre au sol ne survit ou n'évite le danger
+    const groundBest = res.reduce((a, r) => (r.score > a.score ? r : a), res[0]);
+    if (canJump && lv.jump > 0 && (groundBest.dead || groundBest.danger > 0 || (st.dead && groundBest.contact > 2)) && rng() < lv.jump) JUMPS.forEach((o) => { if (slot >= 44) return; const r = run(cx, o, false, false, slot++); score(cx, r); res.push(r); });
     res.sort((a, b) => b.score - a.score);
     // vitesse et boost, essayés sur les meilleures trajectoires
     if (lv.acc > 0 && gov < 3) {

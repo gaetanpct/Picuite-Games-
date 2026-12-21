@@ -28,11 +28,18 @@
     TH: 1.5,         // hauteur de la traînée
     EVERY: 3,        // un point de traînée tous les trois pas
     SELF: 0.6,       // une traînée devient mortelle pour son propriétaire après ce délai, en secondes
-    GRACE: 4,        // une traînée adverse est mortelle après ce nombre de pas
+    GRACE: 1,        // une traînée adverse est mortelle dès ce nombre de pas, la tête de chaque traînée est de plus mortelle en continu
     STUCK: 5,        // secondes avant l'explosion contre un mur
     RC: 0.78,        // distance de contact entre la moto et une traînée
   };
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // l'arène se resserre. La part de l'arène encore ouverte ne dépend que du pas, donc tout le monde la calcule pareil.
+  const ZN = { START: 2400, MIN: 0.28, PER: 0.72 / 1800 };   // 40 secondes de jeu, puis les murs avancent pendant 30 secondes
+  function zoneAt(opt, tick) {
+    if (!opt || !opt.shrink || !(opt.go >= 0)) return 1;
+    const t = tick - opt.go - ZN.START; if (t <= 0) return 1;
+    return Math.max(ZN.MIN, 1 - t * ZN.PER);
+  }
 
   // état d'une moto, tout ce qui fait avancer la physique
   const FIELDS = ["x", "z", "y", "vy", "vyg", "h", "w", "sp", "jcd", "bcd", "bst", "stuck", "jn"];
@@ -59,7 +66,7 @@
     return g;
   }
   // pousse la moto hors des surfaces qui la bloquent. Retourne vrai si elle a touché quelque chose.
-  function resolve(ar, b) {
+  function resolve(ar, b, zone) {
     let hit = false; const S = ar.surfaces; const R = P.R;
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < S.length; i++) {
@@ -80,7 +87,7 @@
       }
     }
     // les bords de l'arène
-    const mx = ar.hx - R, mz = ar.hz - R;
+    const zf = zone === undefined ? 1 : zone; const mx = ar.hx * zf - R, mz = ar.hz * zf - R;
     if (b.x > mx) { b.x = mx; hit = true; } else if (b.x < -mx) { b.x = -mx; hit = true; }
     if (b.z > mz) { b.z = mz; hit = true; } else if (b.z < -mz) { b.z = -mz; hit = true; }
     return hit;
@@ -107,7 +114,7 @@
     // déplacement
     const x0 = b.x, z0 = b.z;
     b.x += Math.cos(b.h) * b.sp * DT; b.z += Math.sin(b.h) * b.sp * DT;
-    resolve(ar, b);
+    resolve(ar, b, zoneAt(opt, tick));
     // vertical
     const gnd = groundAt(ar, b.x, b.z, b.y);
     if (!b.air) {
@@ -128,12 +135,12 @@
   // ---------- les traînées ----------
   const CELL = 6;
   function Trails(lifeSec) {
-    this.life = Math.round(lifeSec * TICKRATE); this.grid = new Map(); this.last = new Map(); this.n = 0;
+    this.life = Math.round(lifeSec * TICKRATE); this.grid = new Map(); this.last = []; this.head = []; this.ghost = []; this.n = 0;
   }
   Trails.prototype.cellKey = function (cx, cz) { return (cx + 512) * 1024 + (cz + 512); };
   // ajoute un point pour un propriétaire. Un segment relie ce point au précédent du même propriétaire.
   Trails.prototype.add = function (owner, pt) {
-    const prev = this.last.get(owner); this.last.set(owner, pt);
+    const prev = this.last[owner]; this.last[owner] = pt;
     if (!prev) return;
     const seg = { o: owner, x0: prev.x, z0: prev.z, y0: prev.y, x1: pt.x, z1: pt.z, y1: pt.y, t0: prev.tk, t1: pt.tk };
     const c0x = Math.floor(Math.min(seg.x0, seg.x1) / CELL), c1x = Math.floor(Math.max(seg.x0, seg.x1) / CELL);
@@ -142,8 +149,12 @@
     this.n++;
   };
   // une moto qui meurt ou qui repart ne relie plus ses points
-  Trails.prototype.cut = function (owner) { this.last.delete(owner); };
-  Trails.prototype.clear = function () { this.grid.clear(); this.last.clear(); this.n = 0; };
+  Trails.prototype.cut = function (owner) { this.last[owner] = null; this.head[owner] = null; this.ghost[owner] = null; };
+  Trails.prototype.clear = function () { this.grid.clear(); this.last = []; this.head = []; this.ghost = []; this.n = 0; };
+  // la tête d'une traînée, du dernier point posé jusqu'à la moto, mortelle sans attendre le point suivant
+  Trails.prototype.setHead = function (owner, b) { const h = this.head[owner]; if (h) { h.x = b.x; h.z = b.z; h.y = b.y; } else this.head[owner] = { x: b.x, z: b.z, y: b.y }; };
+  // la suite connue de la traînée, déjà décidée par les touches reçues. Une liste de points {x, z, y} qui part du dernier point posé.
+  Trails.prototype.setGhost = function (owner, pts) { this.ghost[owner] = pts && pts.length > 1 ? pts : null; };
   function segDist(ax, az, bx, bz, cx, cz) {
     const dx = bx - ax, dz = bz - az; const l2 = dx * dx + dz * dz; let u = l2 > 0 ? ((cx - ax) * dx + (cz - az) * dz) / l2 : 0; u = clamp(u, 0, 1);
     const px = ax + dx * u, pz = az + dz * u; return { d: Math.hypot(cx - px, cz - pz), u };
@@ -153,8 +164,17 @@
     const d3 = (dx - cx) * (az - cz) - (dz - cz) * (ax - cx), d4 = (dx - cx) * (bz - cz) - (dz - cz) * (bx - cx);
     return d1 * d2 < 0 && d3 * d4 < 0;
   }
+  // un segment entre deux points {x, z, y}, touché par la moto b passée de (px, pz) à (b.x, b.z)
+  function segTest(out, o, A, C, px, pz, b) {
+    const x = b.x, z = b.z;
+    if ((A.x < C.x ? C.x : A.x) < (px < x ? px : x) - 1.2 || (A.x < C.x ? A.x : C.x) > (px < x ? x : px) + 1.2 || (A.z < C.z ? C.z : A.z) < (pz < z ? pz : z) - 1.2 || (A.z < C.z ? A.z : C.z) > (pz < z ? z : pz) + 1.2) return false;
+    const r = segDist(A.x, A.z, C.x, C.z, x, z); let near = r.d < P.RC;
+    if (!near && cross(px, pz, x, z, A.x, A.z, C.x, C.z)) near = true; if (!near) return false;
+    const sy = A.y + (C.y - A.y) * r.u; if (!(b.y < sy + P.TH && b.y + P.H > sy)) return false;
+    out.o = o; out.x0 = A.x; out.z0 = A.z; out.y0 = A.y; out.x1 = C.x; out.z1 = C.z; out.y1 = C.y; return true;
+  }
   // la moto de propriétaire id, passée de (px, pz) à (b.x, b.z) à la hauteur b.y, touche-t-elle une traînée au pas tick ?
-  Trails.prototype.hit = function (id, px, pz, b, tick) {
+  Trails.prototype.hit = function (id, px, pz, b, tick, noGhost) {
     const x = b.x, z = b.z;
     const c0x = Math.floor((Math.min(px, x) - 1.2) / CELL), c1x = Math.floor((Math.max(px, x) + 1.2) / CELL);
     const c0z = Math.floor((Math.min(pz, z) - 1.2) / CELL), c1z = Math.floor((Math.max(pz, z) + 1.2) / CELL);
@@ -174,8 +194,16 @@
         if (b.y < sy + P.TH && b.y + P.H > sy) return s;
       }
     }
+    // têtes des traînées des autres, et leur suite connue quand elle existe
+    const pending = noGhost ? null : this.ghost; const hs = this._hs || (this._hs = { o: 0, x0: 0, z0: 0, y0: 0, x1: 0, z1: 0, y1: 0 });
+    for (let o = 0; o < this.last.length; o++) {
+      const ln = this.last[o]; if (o === id || !ln) continue;
+      const g = pending && pending[o];
+      if (g) { for (let i = 1; i < g.length; i++) { if (segTest(hs, o, g[i - 1], g[i], px, pz, b)) return hs; } continue; }
+      const h = this.head[o]; if (h && segTest(hs, o, ln, h, px, pz, b)) return hs;
+    }
     return null;
   };
 
-  return { TICKRATE, DT, P, FIELDS, newBike, copyBike, cloneBike, packBike, unpackBike, code, decode, groundAt, resolve, stepBike, Trails, clamp };
+  return { TICKRATE, DT, P, ZN, zoneAt, FIELDS, newBike, copyBike, cloneBike, packBike, unpackBike, code, decode, groundAt, resolve, stepBike, Trails, clamp };
 });

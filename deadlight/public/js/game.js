@@ -142,7 +142,7 @@
     for (let k = 0; k < 6; k++) setTimeout(() => G.cl && G.cl.ping(), k * 120);
   }
   function onRound(r) {
-    const me = Kit.me(); G.mineId = me ? me.id : null; ensureClient(); G.round = r; G.ar = Ar.byId(r.arena); G.endShown = false; $("#dl-end").classList.remove("show"); $("#dl-over").classList.remove("show");
+    const me = Kit.me(); G.mineId = me ? me.id : null; ensureClient(); G.round = r; G.ar = Ar.byId(r.arena); G.zoneWarn = false; G.endShown = false; $("#dl-end").classList.remove("show"); $("#dl-over").classList.remove("show");
     G.cl.reset(r, G.mineId); G.deadMine = false; G.predShown = false; G.srvDead = false; G.dcam = null; G.slowAt = 0; G.spec = -1; G.airPrev = []; G.alive = r.players.map(() => true); G.scores = r.scores.slice(); G.feed = []; $("#dl-feed").innerHTML = ""; G.lastBanner = -9;
     buildArena(); G.cam.init = false; G.cdN = 4; G.phaseNow = "intro"; G.wasAir = false; G.wasBoost = false;
     banner(G.ar.name, "Manche " + (r.i + 1) + " sur " + r.total + (r.double ? ", points doubles" : ""), 2200);
@@ -258,6 +258,11 @@
     if (ph !== "end") ph = st < go - 180 ? "intro" : st < go ? "count" : "play"; if (ph !== G.phaseNow && G.phaseNow !== "end") { G.phaseNow = ph; if (ph === "play") { banner("GO", "", 800); sfx.beep(true); } }
     if (ph === "count") { const n = Math.ceil((go - st) / 60); if (n !== G.cdN && n >= 1 && n <= 3) { G.cdN = n; banner(String(n), "", 900); sfx.beep(false); } }
     cl.advance(getCode);
+    // l'arène se resserre, les murs avancent selon l'horloge du serveur
+    if (cl.opt && cl.opt.shrink && G.arenaObj) {
+      const zf = S.zoneAt(cl.opt, Math.floor(st)); SC.setZone(G.arenaObj, zf);
+      if (!G.zoneWarn && G.phaseNow === "play" && zf < 1) { G.zoneWarn = true; banner("L'ARÈNE SE RESSERRE", "Les murs avancent", 2400); sfx.beep(true); }
+    }
     // explosion dès l'impact, sans attendre la confirmation du serveur, et annulation si elle ne vient jamais
     const pd = cl.pdie;
     if (pd && !G.deadMine && !G.predShown && G.phaseNow === "play") onEvent({ e: "die", i: cl.mine, x: pd.x, y: pd.y, z: pd.z, why: pd.why, by: pd.by, tk: pd.t, pred: true });
