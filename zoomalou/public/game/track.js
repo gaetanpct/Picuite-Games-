@@ -89,16 +89,17 @@
     const wild = clamp(spec.special == null ? 3 : spec.special, 0, 4);
     const airG = biome.gravity * AIRK;
     const targetLen = [700, 1100, 1700, 2800, 4200][size - 1] * (0.92 + rng() * 0.16);
-    const maxR = [330, 440, 600, 820, 1050][size - 1];
-    const hwN = [6.6, 5.6, 4.8, 4.2, 3.6][diff - 1]; // demi-largeur des passages étroits
+    const maxR = [400, 540, 740, 1000, 1280][size - 1];
+    const hwN = [6.6, 5.6, 4.8, 4.2, 3.6][diff - 1]; // demi-largeur des passages étroits, des défis posés exprès
+    // routes larges, comme sur les grandes pistes de glisse. La difficulté ne rétrécit plus la route partout, elle durcit les enchaînements
     // chaque course a sa propre largeur de route, plus ou moins large, tirée à part pour ne pas décaler le reste du circuit
-    const roadK = (diff >= 4 ? 0.98 : 0.92) + (1.22 - (diff >= 4 ? 0.98 : 0.92)) * mulberry32(hashSeed(spec.seed + "rk"))();
-    const hw = hwN * 1.25 * roadK; // demi-largeur ordinaire
+    const roadK = 0.88 + 0.26 * mulberry32(hashSeed(spec.seed + "rk"))();
+    const hw = [11.0, 10.2, 9.4, 8.6, 7.8][diff - 1] * roadK; // demi-largeur ordinaire, de 15 à 24 m de route entière selon la difficulté
     const elemSel = spec.elements || "auto";
     const elemK = elemSel === "peu" ? 0.45 : elemSel === "moyen" ? 1 : elemSel === "beaucoup" ? 1.7 : [0.45, 0.75, 1, 1.35, 1.7][diff - 1];
     // l'ambiance de la course change d'un circuit à l'autre
-    const mood = {}; ["steep", "obst", "width", "gap", "bridge", "mag", "twist", "flow"].forEach((k) => { mood[k] = 0.3 + rng() * 1.6; });
-    const narrowFrac = clamp([0, 0.18, 0.45, 0.72, 0.95][diff - 1] * (0.7 + rng() * 0.6), 0, 0.93);
+    const mood = {}; ["steep", "obst", "width", "gap", "bridge", "mag", "twist", "flow"].forEach((k) => { mood[k] = k === "twist" ? 0.9 + rng() * 1.0 : 0.3 + rng() * 1.6; }); // un circuit technique a toujours des virages à négocier
+    const narrowFrac = clamp([0, 0.04, 0.09, 0.15, 0.22][diff - 1] * (0.7 + rng() * 0.6), 0, 0.93); // les passages étroits restent des défis rares
     const rad = (a, b) => a + rng() * (b - a), ang = (a, b) => (a + rng() * (b - a)) * Math.PI / 180, pick = (l) => l[Math.floor(rng() * l.length)];
     const X = [], Z = [], H = [], W = [], SF = [], FL = [];
     const items = []; const starts = []; // éléments enregistrés et début de chaque pièce posée
@@ -135,7 +136,7 @@
     // Ralentisseurs, de rares petites plaques de quelques mètres, espacées et en nombre limité selon la longueur
     let lastSlow = -999, slowCount = 0; const slowMax = 1 + Math.floor(size * 0.7);
     function commit(kind, pts) {
-      const i0 = X.length; starts.push(i0);
+      const i0 = X.length; starts.push(i0); if (kind.corner) sinceCorner = 0; else sinceCorner += pts.length * STEP;
       pts.forEach((p) => { x = p.x; z = p.z; h = p.h; push(p.sf != null ? p.sf : kind.surf, p.fl || 0, p.w); });
       if (kind.reg) kind.reg(i0, X.length - 1, pts);
       if (F.surfaces && biome.plan.slow > 0 && pts.length >= 12 && kind.surf !== SURF.ICE && !kind.make && !kind.noSelf && i0 > 40 && i0 - lastSlow > 90 && slowCount < slowMax && rng() < Math.min(0.4, biome.plan.slow * 1.3)) {
@@ -155,7 +156,7 @@
 
     // ---------- pièces classiques ----------
     function kStraight() {
-      const len = rad(40, 90), surf = pickSurf(); const boost = F.boosts && len > 50 && rng() < 0.4; const sup = boost && rng() < 0.28 * EL.sup; const bump = F.jumps && len > 70 && rng() < Math.min(0.8, 0.4 * EL.jumps) && surf !== SURF.ICE && pinOK();
+      const len = rad(30, 75), surf = pickSurf(); const boost = F.boosts && len > 46 && rng() < 0.4; const sup = boost && rng() < 0.28 * EL.sup; const bump = F.jumps && len > 70 && rng() < Math.min(0.8, 0.4 * EL.jumps) && surf !== SURF.ICE && pinOK();
       const n = Math.max(1, Math.round(len / STEP));
       return { surf, parts: [{ straight: len }], reg(i0, i1) {
         if (boost) { const m = i1 - Math.floor(n / 2); for (let i = 0; i < (sup ? 3 : 4); i++) { const q = m - 2 + i; if (q > 2) { FL[q] |= FLAG.BOOST; SF[q] = sup ? SURF.SUPER : SURF.BOOST; } } }
@@ -163,24 +164,33 @@
       } };
     }
     const exitBoost = (i1) => { for (let i = 0; i < 4; i++) { const q = i1 - 1 - i; if (q > 2) { FL[q] |= FLAG.BOOST; SF[q] = SURF.BOOST; } } };
-    const kCurve = () => { const s = sgn(); const eb = F.boosts && rng() < 0.3; return { surf: pickSurf(), parts: [{ straight: rad(6, 16) }, { angle: s * ang(25, 80), radius: rad(30, 70) }], reg(i0, i1) { if (eb) exitBoost(i1); } }; };
+    // virage relevé le long d'une courbe, comme un banking de piste. n premiers et derniers mètres de droite pour l'enveloppe
+    const bankReg = (i0, i1, s, tilt, L0) => {
+      const N = i1 - i0 + 1; const a = Math.round(L0 / STEP), b = N - 1 - Math.round(L0 / STEP); const arr = [];
+      for (let j = 0; j < N; j++) { const e = sm((j - a + 9) / 14) * sm((b + 9 - j) / 14); arr.push(+(s * tilt * e).toFixed(3)); if (e > 0.05) FL[i0 + j] |= FLAG.BANK; }
+      items.push({ t: "bank", a: i0, b: i1, B: arr });
+    };
+    // virage moyen, à lever le pied ou à toucher le frein
+    const kCurve = () => { const s = sgn(); const eb = F.boosts && rng() < 0.3; return { surf: pickSurf(), parts: [{ straight: rad(10, 22) }, { angle: s * ang(25, 80), radius: rad(40, 85) }], reg(i0, i1) { if (eb) exitBoost(i1); } }; };
     // virage serré où la route se resserre au sommet de la courbe. La trajectoire doit être exacte
-    const kTight = () => { const s = sgn(); const k = Math.max(3.1 / hw, 0.55); return { surf: pickSurf(), parts: [{ straight: rad(8, 14) }, { angle: s * ang(70, 120), radius: rad(26, 40) }, { straight: 6 }], wf: (f) => (f < 0.25 ? 1 + (k - 1) * sm(f / 0.25) : f < 0.8 ? k : k + (1 - k) * sm((f - 0.8) / 0.2)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
+    const kTight = () => { const s = sgn(); const k = Math.max(3.1 / hw, 0.55); return { surf: pickSurf(), parts: [{ straight: rad(55, 90) }, { angle: s * ang(70, 120), radius: rad(28, 42) }, { straight: 10 }], wf: (f) => (f < 0.25 ? 1 + (k - 1) * sm(f / 0.25) : f < 0.8 ? k : k + (1 - k) * sm((f - 0.8) / 0.2)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); if (F.boosts && rng() < 0.45) exitBoost(i1); } }; };
     // enchaînement rapide de petits virages en sens inverse
-    const kEsses = () => { const s = sgn(); const R = rad(17, 25); const a1 = ang(32, 48); const cnt = pick([4, 5]); const parts = []; for (let q = 0; q < cnt; q++) parts.push({ angle: (q % 2 ? -1 : 1) * s * (q === 0 || q === cnt - 1 ? a1 * 0.75 : a1 * 1.5), radius: R }); return { surf: pickSurf(), parts }; };
+    const kEsses = () => { const s = sgn(); const R = rad(26, 38); const a1 = ang(32, 48); const cnt = pick([4, 5]); const parts = []; for (let q = 0; q < cnt; q++) parts.push({ angle: (q % 2 ? -1 : 1) * s * (q === 0 || q === cnt - 1 ? a1 * 0.75 : a1 * 1.5), radius: R }); return { surf: pickSurf(), parts }; };
     // deux épingles dans le même sens, un grand U
-    const kDouble = () => { const s = sgn(); return { surf: pickSurf(), parts: [{ straight: rad(6, 10) }, { angle: s * ang(85, 125), radius: rad(18, 26) }, { straight: rad(4, 12) }, { angle: s * ang(70, 110), radius: rad(18, 26) }] }; };
-    const kHairpin = () => { const s = sgn(); return { surf: pickSurf(), parts: [{ straight: rad(6, 12) }, { angle: s * ang(110, 170), radius: rad(15, 24) }] }; };
-    const kBends = () => { const s = sgn(); return { surf: pickSurf(), parts: [{ angle: s * ang(30, 70), radius: rad(38, 70) }, { angle: -s * ang(30, 70), radius: rad(38, 70) }] }; };
-    const kChic = () => { const s = sgn(); return { surf: pickSurf(), parts: [{ angle: s * ang(30, 45), radius: rad(20, 28) }, { angle: -s * ang(55, 80), radius: rad(20, 28) }, { angle: s * ang(30, 45), radius: rad(20, 28) }] }; };
-    const kSweep = () => { const s = sgn(); return { surf: pickSurf(), parts: [{ angle: s * ang(90, 170), radius: rad(70, 120) }] }; };
+    const kDouble = () => { const s = sgn(); const eb = F.boosts && rng() < 0.4; return { surf: pickSurf(), parts: [{ straight: rad(50, 85) }, { angle: s * ang(85, 125), radius: rad(24, 34) }, { straight: rad(8, 18) }, { angle: s * ang(70, 110), radius: rad(24, 34) }, { straight: 12 }], reg(i0, i1) { if (eb) exitBoost(i1); } }; };
+    const kHairpin = () => { const s = sgn(); const eb = F.boosts && rng() < 0.5; return { surf: pickSurf(), parts: [{ straight: rad(60, 100) }, { angle: s * ang(110, 170), radius: rad(20, 30) }, { straight: 14 }], reg(i0, i1) { if (eb) exitBoost(i1); } }; };
+    const kBends = () => { const s = sgn(); return { surf: pickSurf(), parts: [{ angle: s * ang(30, 70), radius: rad(50, 95) }, { angle: -s * ang(30, 70), radius: rad(50, 95) }] }; };
+    const kChic = () => { const s = sgn(); return { surf: pickSurf(), parts: [{ straight: rad(30, 60) }, { angle: s * ang(30, 45), radius: rad(26, 36) }, { angle: -s * ang(55, 80), radius: rad(26, 36) }, { angle: s * ang(30, 45), radius: rad(26, 36) }] }; };
+    // grand virage ample, celui des pistes de glisse. Souvent relevé, il se prend presque à fond en glissade
+    const kSweep = () => { const s = sgn(); const banked = F.bank && rng() < clamp(0.6 * EL.bank, 0, 0.9); const L0 = 12; const tilt = clamp(0.2 + rng() * 0.14, 0.2, 0.34);
+      return { surf: banked ? SURF.ASPHALT : pickSurf(), parts: banked ? [{ straight: L0 }, { angle: s * ang(60, 125), radius: rad(80, 130) }, { straight: L0 }] : [{ angle: s * ang(60, 130), radius: rad(80, 130) }], reg(i0, i1) { if (banked) bankReg(i0, i1, s, tilt, L0); } }; };
 
     // escargot, un virage qui se resserre ou s'ouvre sans jamais s'arrêter de tourner
-    const kSpiral = () => { const s = sgn(); const open = rng() < 0.5; const R = open ? [rad(20, 26), rad(34, 46), rad(60, 85)] : [rad(60, 85), rad(34, 46), rad(20, 26)]; const A = [ang(70, 100), ang(80, 110), ang(60, 90)]; return { surf: pickSurf(), parts: [{ straight: rad(6, 12) }].concat(R.map((r, i) => ({ angle: s * A[i], radius: r }))) }; };
+    const kSpiral = () => { const s = sgn(); const open = rng() < 0.5; const R = open ? [rad(24, 32), rad(40, 52), rad(65, 90)] : [rad(65, 90), rad(40, 52), rad(24, 32)]; const A = [ang(70, 100), ang(80, 110), ang(60, 90)]; return { surf: pickSurf(), parts: [{ straight: rad(6, 12) }].concat(R.map((r, i) => ({ angle: s * A[i], radius: r }))) }; };
     // fer à cheval, demi-tour où la route s'étrangle au sommet
-    const kFer = () => { const s = sgn(); const k = Math.max(3.2 / hw, 0.58); return { surf: pickSurf(), parts: [{ straight: rad(8, 14) }, { angle: s * ang(150, 178), radius: rad(26, 36) }, { straight: 8 }], wf: (f) => (f < 0.2 ? 1 + (k - 1) * sm(f / 0.2) : f < 0.8 ? k : k + (1 - k) * sm((f - 0.8) / 0.2)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
+    const kFer = () => { const s = sgn(); const k = Math.max(3.2 / hw, 0.58); return { surf: pickSurf(), parts: [{ straight: rad(55, 90) }, { angle: s * ang(150, 178), radius: rad(28, 38) }, { straight: 12 }], wf: (f) => (f < 0.2 ? 1 + (k - 1) * sm(f / 0.2) : f < 0.8 ? k : k + (1 - k) * sm((f - 0.8) / 0.2)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
     // grand serpent, quatre courbes alternées dont la route se pince à chaque croisement
-    const kSerpent = () => { const s = sgn(); const lo = Math.max(3.1 / hw, 0.6); const parts = []; for (let q = 0; q < 4; q++) parts.push({ angle: (q % 2 ? -1 : 1) * s * ang(40, 58), radius: rad(46, 70) }); return { surf: pickSurf(), parts, wf: (f) => 1 - (1 - lo) * Math.cos(4 * Math.PI * f) ** 2 * sm(Math.min(f, 1 - f) / 0.1), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
+    const kSerpent = () => { const s = sgn(); const lo = Math.max(3.1 / hw, 0.6); const parts = []; for (let q = 0; q < 4; q++) parts.push({ angle: (q % 2 ? -1 : 1) * s * ang(40, 58), radius: rad(56, 85) }); return { surf: pickSurf(), parts, wf: (f) => 1 - (1 - lo) * Math.cos(4 * Math.PI * f) ** 2 * sm(Math.min(f, 1 - f) / 0.1), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
     // rond-point, un grand cercle large où chacun choisit sa trajectoire
     const kRond = () => { const s = sgn(); const big = Math.min(1.5, 13 / hw); return { surf: pickSurf(), parts: [{ straight: 14 }, { angle: s * ang(230, 300), radius: rad(56, 74) }, { straight: 14 }], wf: (f) => 1 + (big - 1) * sm(Math.min(f, 1 - f) / 0.12), reg(i0, i1) { items.push({ t: "arena", a: i0, b: i1 }); } }; };
     // entonnoir, la route se rétrécit sur toute sa longueur puis se rouvre d'un coup
@@ -235,13 +245,17 @@
       return { lo, hi };
     }
     function kObstacles() {
-      const pattern = pick(["slalom", "slalom", "barriere", "portail", "ilot", "ilot", "entonnoir", "balayage"]); const cw = 2.8 + (5 - diff) * 0.35; const types = OBS_BY[biome.id] || ["cone", "barrel", "crate", "pillar"];
+      const pattern = pick(["slalom", "barriere", "portail", "ilot", "entonnoir", "balayage", "bordure", "bordure", "bordure"]); const cw = 2.8 + (5 - diff) * 0.35; const types = OBS_BY[biome.id] || ["cone", "barrel", "crate", "pillar"];
       const bigT = types.filter((t) => OBS[t].r >= 0.95 && t !== "crystal"); const wideT = bigT.filter((t) => t !== "pillar"); const pk2 = (l, d) => { const a = l.length ? l : d; return pick(a); };
-      const lenS = pattern === "slalom" || pattern === "ilot" || pattern === "entonnoir" || pattern === "balayage" ? rad(120, 190) : pattern === "barriere" ? rad(110, 150) : rad(70, 100); const n = Math.round(lenS / STEP); let sf = pickSurf(); if (sf === SURF.ICE) sf = SURF.ASPHALT;
+      const lenS = pattern === "slalom" || pattern === "ilot" || pattern === "entonnoir" || pattern === "balayage" || pattern === "bordure" ? rad(120, 190) : pattern === "barriere" ? rad(110, 150) : rad(70, 100); const n = Math.round(lenS / STEP); let sf = pickSurf(); if (sf === SURF.ICE) sf = SURF.ASPHALT;
       return { surf: sf, parts: [{ straight: lenS }], reg(i0, i1) {
         const list = []; const place = (i, u, ty, side) => { list.push({ i, u, r: OBS[ty].r, ty, side }); };
         if (pattern === "slalom") {
           const gap = pick([11, 13, 15]); const ty = pick(types); const off = rad(0.7, 1.5); let sd = rng() < 0.5 ? 1 : -1; for (let i = i0 + 10; i < i1 - 8; i += gap) { place(i, sd * off, ty, sd); sd = -sd; }
+        } else if (pattern === "bordure") {
+          // des obstacles le long du bord de la route. Le milieu reste libre, mais coller le mur à la sortie d'un virage se paie
+          const ty = pk2(bigT, ["barrel", "crate"]); const r0 = OBS[ty].r; let sd = rng() < 0.5 ? 1 : -1; const gap = pick([16, 20, 24]);
+          for (let i = i0 + 10; i < i1 - 8; i += gap) { place(i, sd * (W[i] - r0 - 0.4), ty, sd); if (rng() < 0.4) sd = -sd; }
         } else if (pattern === "ilot") {
           const ty = pk2(bigT, ["pillar", "barrel", "crate"]); let sd = rng() < 0.5 ? 1 : -1; const gap = pick([20, 26]); for (let i = i0 + 12; i < i1 - 10; i += gap) { place(i, 0, ty, sd); sd = -sd; }
         } else if (pattern === "entonnoir") {
@@ -399,7 +413,7 @@
     // ---------- virage relevé, une grande courbe inclinée vers l'intérieur qu'on prend bien plus vite qu'un virage plat ----------
     function kBank() {
       if (room() < 260) return null;
-      const s = sgn(); const R = rad(24, 40); const A = ang(110, 200); const tilt = clamp(0.24 + diff * 0.03 + rng() * 0.1, 0.24, 0.42);
+      const s = sgn(); const R = rad(38, 65); const A = ang(110, 200); const tilt = clamp(0.24 + diff * 0.03 + rng() * 0.1, 0.24, 0.42);
       const L0 = 16; return { surf: SURF.ASPHALT, parts: [{ straight: L0 }, { angle: s * A, radius: R }, { straight: L0 }], reg(i0, i1) {
         const N = i1 - i0 + 1; const a = Math.round(L0 / STEP), b = N - 1 - Math.round(L0 / STEP); const arr = [];
         for (let j = 0; j < N; j++) { const e = sm((j - a + 9) / 14) * sm((b + 9 - j) / 14); arr.push(+(s * tilt * e).toFixed(3)); if (e > 0.05) FL[i0 + j] |= FLAG.BANK; }
@@ -606,12 +620,13 @@
     }
 
     // ---------- choix de la pièce suivante ----------
+    let prevSpecial = false, sinceCorner = 0;
     function makeKind() {
-      const tw = mood.twist, fl = mood.flow; const cands = [[1.8 * fl, kStraight], [3, kCurve], [(0.7 + diff * 0.8) * tw, kHairpin], [1.6, kBends], [(0.6 + diff * 0.8) * tw, kChic], [1.2 * fl, kSweep], [(0.8 + diff * 0.6) * tw, kTight], [(0.5 + diff * 0.5) * tw, kEsses], [(0.15 + diff * 0.35) * tw, kDouble], [(0.25 + diff * 0.3) * tw, kSpiral], [(0.25 + diff * 0.3) * tw, kFer], [(0.5 + diff * 0.2) * fl, kSerpent]];
+      const tw = mood.twist, fl = mood.flow; const cands = [[1.0 * fl, kStraight], [3.2, kCurve], [(0.9 + diff * 0.8) * tw, kHairpin], [2.4, kBends], [(0.8 + diff * 0.8) * tw, kChic], [1.1 * fl, kSweep], [(1.0 + diff * 0.6) * tw, kTight], [(0.8 + diff * 0.5) * tw, kEsses], [(0.15 + diff * 0.35) * tw, kDouble], [(0.25 + diff * 0.3) * tw, kSpiral], [(0.25 + diff * 0.3) * tw, kFer], [(0.5 + diff * 0.2) * fl, kSerpent]];
       if (wild > 0) {
-        const k = wild * 0.8 * elemK; const sizeOK = size >= 2;
+        const k = wild * 0.8 * 0.72 * elemK; const sizeOK = size >= 2; // les éléments spéciaux restent tous là, un peu plus espacés pour laisser de la place aux virages
         if (F.steep) { cands.push([2.4 * k * mood.steep * EL.steep, kSteep]); cands.push([0.9 * k * mood.steep * EL.steep, kLacets]); cands.push([0.45 * k * mood.steep * EL.steep, kCol]); }
-        if (F.obstacles) cands.push([1.8 * k * mood.obst * EL.obst, kObstacles]);
+        if (F.obstacles) cands.push([0.9 * k * mood.obst * EL.obst, kObstacles]);
         if (F.widths) { cands.push([0.8 * k * mood.width, kNeck]); cands.push([0.6 * k * mood.width, kArena]); cands.push([0.5 * k * mood.width, kPulse]); cands.push([0.5 * k * mood.width, kRond]); cands.push([0.6 * k * mood.width, kEntonnoir]); }
         if (F.gaps && sizeOK) { const gk = k * mood.gap * EL.gap; cands.push([1.6 * gk, () => kGap("simple")]); cands.push([0.45 * gk * EL.dbl, () => kGap("double")]); cands.push([0.45 * gk * EL.drop, () => kGap("plongeon")]); cands.push([0.3 * gk, () => kGap("montant")]); }
         if (F.bridges && sizeOK) { const bk = k * mood.bridge * EL.bridge; cands.push([0.6 * bk, kBridge]); cands.push([0.35 * bk, kCorniche]); cands.push([0.6 * bk, kViaduc]); cands.push([0.4 * bk, kPasserelle]); cands.push([0.45 * bk, kPontVague]); }
@@ -620,13 +635,22 @@
         if (F.cross && sizeOK) { cands.push([0.55 * k * EL.cross, kCross]); cands.push([0.5 * k * EL.cross, kSpirale]); }
         if (F.movers && sizeOK) cands.push([0.5 * k * EL.mover, kMover]);
         cands.push([0.55 * k * EL.tunnel, kTunnel]); cands.push([0.3 * k * EL.tunnel, kSousColline]);
-        if (F.bank) cands.push([0.8 * k * EL.bank, kBank]);
+        if (F.bank) cands.push([1.3 * k * EL.bank, kBank]);
         if (F.xing && sizeOK) cands.push([0.6 * k * EL.cross * EL.xing, kCarrefour]);
         if (F.cut && sizeOK) cands.push([0.75 * k * EL.cut, kCut]);
       }
-      const tot = cands.reduce((a, c) => a + c[0], 0); let r = rng() * tot;
-      for (let tries = 0; tries < 6; tries++) { let pickF = cands[cands.length - 1][1]; let t = r; for (const c of cands) { if ((t -= c[0]) < 0) { pickF = c[1]; break; } } const kind = pickF(); if (kind) return kind; r = rng() * tot; }
-      return kStraight();
+      // les éléments spéciaux sont des droites ou presque. Après l'un d'eux on revient le plus souvent à un virage, pour que le circuit reste un enchaînement de virages à négocier
+      // jamais plus de 110 m sans virage. Les pièces de virage sont étiquetées pour qu'on puisse le suivre
+      const nBase = 12; const forced = sinceCorner > 110; const afterSpecial = !forced && prevSpecial && rng() < 0.85; const off = forced ? 1 : 0;
+      const pool = forced ? cands.slice(1, nBase) : afterSpecial ? cands.slice(0, nBase) : cands;
+      const tot = pool.reduce((a, c) => a + c[0], 0); let r = rng() * tot;
+      for (let tries = 0; tries < 6; tries++) {
+        let pk = pool.length - 1; let t = r; for (let q = 0; q < pool.length; q++) { if ((t -= pool[q][0]) < 0) { pk = q; break; } }
+        const kind = pool[pk][1](); const idx = pk + off;
+        if (kind) { prevSpecial = idx >= nBase; kind.corner = idx > 0 && idx < nBase; return kind; }
+        r = rng() * tot;
+      }
+      prevSpecial = false; return kStraight();
     }
 
     // ---------- tracé dessiné à la souris ----------
@@ -696,7 +720,7 @@
       const kk = Math.max(0.35, wild * 0.8) * elemK; const inl = [[1.8 * mood.flow, kStraight, 1 / 150]];
       if (wild > 0) {
         if (F.steep) inl.push([2.4 * kk * mood.steep * EL.steep, kSteep, 1]);
-        if (F.obstacles) inl.push([1.8 * kk * mood.obst * EL.obst, kObstacles, 1 / 150]);
+        if (F.obstacles) inl.push([0.9 * kk * mood.obst * EL.obst, kObstacles, 1 / 150]);
         if (F.widths) { inl.push([0.8 * kk * mood.width, kNeck, 1 / 80]); inl.push([0.6 * kk * mood.width, kEntonnoir, 1 / 120]); inl.push([0.5 * kk * mood.width, kPulse, 1 / 100]); }
         if (F.gaps) { const gk = kk * mood.gap * EL.gap; inl.push([1.6 * gk, () => kGap("simple"), 1 / 260]); inl.push([0.45 * gk * EL.dbl, () => kGap("double"), 1 / 260]); inl.push([0.45 * gk * EL.drop, () => kGap("plongeon"), 1 / 260]); inl.push([0.3 * gk, () => kGap("montant"), 1 / 260]); }
         if (F.bridges) { const bk = kk * mood.bridge * EL.bridge; inl.push([0.6 * bk, kBridge, 1 / 140]); inl.push([0.4 * bk, kPasserelle, 1 / 160]); inl.push([0.45 * bk, kPontVague, 1 / 140]); }
@@ -865,12 +889,26 @@
       while (rings.filter((q) => q.g).length < want && tries2++ < 200) { const i = 50 + Math.floor(rr() * (n - 100)); let bad2 = false; for (let q = Math.max(0, i - 24); q <= Math.min(n - 1, i + 24); q++) if (FL[q] & (FLAG.MAG | FLAG.GAP | FLAG.FORK | FLAG.MOVE | FLAG.UNDER | FLAG.OVER | FLAG.NOWALL | FLAG.KICK | FLAG.XING | FLAG.BANK | FLAG.CUT)) bad2 = true; if (bad2) continue; if (rings.some((q) => Math.abs(q.i - i) < 40)) continue; const u = (rr() * 2 - 1) * Math.max(0, W[i] - 3.4); rings.push({ i, u: +u.toFixed(2), y: +(Y[i] + 2.1).toFixed(2), r: 2.8, g: 1 }); }
       rings.sort((a2, b2) => a2.i - b2.i);
     }
+    // virages repérés d'après le cap, pour les panneaux de freinage, les chevrons et les bordures à la corde. Un virage est une suite où le rayon reste sous 58 m
+    const corners = [];
+    { const kap = new Float64Array(n); for (let i = 2; i < n - 2; i++) kap[i] = Math.abs(H[i + 2] - H[i - 2]) / (4 * STEP);
+      const skip = (i) => (FL[i] & (FLAG.MAG | FLAG.TUNNEL | FLAG.OVER | FLAG.UNDER | FLAG.FORK | FLAG.GAP | FLAG.CUT | FLAG.XING | FLAG.MOVE)) !== 0;
+      let i = 40;
+      while (i < n - 30) {
+        if (kap[i] < 1 / 58 || skip(i)) { i++; continue; }
+        let a = i, e = i; while (e < n - 30 && (kap[e] >= 1 / 80 || kap[e + 1] >= 1 / 80 || kap[e + 2] >= 1 / 80) && !skip(e)) e++;
+        const ang = Math.abs(H[e] - H[a]); const dir = H[e] > H[a] ? 1 : -1;
+        if (e - a >= 8 && ang >= 0.9) { let p = a, best = 0; for (let q = a; q <= e; q++) if (kap[q] > best) { best = kap[q]; p = q; } let kk = 0, c = 0; for (let q = Math.max(a, p - 4); q <= Math.min(e, p + 4); q++) { kk += kap[q]; c++; } const R = c ? c / Math.max(1e-6, kk) : 999;
+          corners.push({ a, b: e, p, d: dir, R: +R.toFixed(1), g: +ang.toFixed(2) }); }
+        i = e + 1;
+      }
+    }
     const stats = { forks: forksOut.length, cross: items.filter((it) => it.t === "cross").length, movers: moversOut.length, tunnels: tunnelsOut.length, rings: rings.length, verge: Math.round(vwOut.filter((v) => v > 0.3).length * STEP), banks: items.filter((it) => it.t === "bank").length, xings: xingsOut.length, cuts: cutsOut.length, tubes: 0, doubles: gapsOut.filter((g) => g.v === "double").length, plongeons: gapsOut.filter((g) => g.v === "plongeon").length, supers: SF.filter((v) => v === SURF.SUPER).length, loops: 0, rolls: 0, walls: 0, ceilings: 0, gaps: gapsOut.length, steep: items.filter((it) => it.t === "steep").length, bridges: items.filter((it) => it.t === "bridge").length, necks: items.filter((it) => it.t === "neck" || it.t === "arena").length, obstacles: items.filter((it) => it.t === "obspat").length, bumps: items.filter((it) => it.t === "bump").length, lacets: items.filter((it) => it.t === "steep" && it.type === "lacets").length, road: +roadK.toFixed(2) };
     items.filter((it) => it.t === "mag").forEach((it) => { if (it.kind === "loop") stats.loops++; else if (it.kind === "roll") stats.rolls++; else if (it.kind === "wall") stats.walls++; else if (it.kind === "tube") stats.tubes++; else if (it.kind === "ruban") stats.rubans = (stats.rubans || 0) + 1; else stats.ceilings++; });
     return {
       version: 3, spec: Object.assign({}, spec), biome: biome.id, name: TRACE ? (String(spec.trace.name || "").slice(0, 24) || "Circuit dessiné") : biome.names[Math.floor(rng() * biome.names.length)], trace: TRACE ? { info: traceInfo, err: traceErr } : null, n, step: STEP, length: len, gravity: biome.gravity, airG: +airG.toFixed(3),
       x: round(X, 2), z: round(Z, 2), y: round(Y, 2), h: round(H, 3), w: round(W, 2), surf: SF, flags: FL, cps, groundY: +(minY - 1.2).toFixed(2), decor: dec,
-      mags: magsOut, gaps: gapsOut, kicks, obs, lanes, stats, crosses: items.filter((it) => it.t === "cross").map((it) => ({ a: it.a, b: it.b })), forks: forksOut, towers: towersOut, pads: padsOut, movers: moversOut, tunnels: tunnelsOut, rings, vw: vwOut, bank: bankOut, cuts: cutsOut, xings: xingsOut, vergeK: biome.vergeK || "sable",
+      mags: magsOut, gaps: gapsOut, kicks, obs, lanes, stats, corners, crosses: items.filter((it) => it.t === "cross").map((it) => ({ a: it.a, b: it.b })), forks: forksOut, towers: towersOut, pads: padsOut, movers: moversOut, tunnels: tunnelsOut, rings, vw: vwOut, bank: bankOut, cuts: cutsOut, xings: xingsOut, vergeK: biome.vergeK || "sable",
       start: { x: X[2], z: Z[2], y: +Y[2].toFixed(2), h: H[2], idx: 2 },
     };
   }

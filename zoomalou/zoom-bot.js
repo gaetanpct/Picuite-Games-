@@ -51,7 +51,7 @@ const tableCache = {};
 function radiusTable(car) {
   if (tableCache[car.id]) return tableCache[car.id];
   const c = (car.cv || 0.68) * car.vmax; const vs = [], rs = [];
-  for (let v = 2; v <= car.vmax * 1.7; v += 0.5) { const fall = 1 / (1 + Math.pow(v / c, 1.6) * 0.85); const sf = Math.min(1, v / 6); const w = car.turn * sf * fall; vs.push(v); rs.push(v / Math.max(1e-3, w)); }
+  for (let v = 2; v <= car.vmax * 1.7; v += 0.5) { const fall = 1 / (1 + Math.pow(v / c, 1.6) * 0.85); const sf = Math.min(1, v / 6); let w = car.turn * sf * fall; if (car.aLat) w = Math.min(w, car.aLat * 0.97 / v); vs.push(v); rs.push(v / Math.max(1e-3, w)); }
   return (tableCache[car.id] = { vs, rs });
 }
 function speedForRadius(car, R) {
@@ -61,7 +61,7 @@ function speedForRadius(car, R) {
 }
 // une voiture sur un virage relevé tourne comme si sa vitesse de virage était plus haute
 const bankCache = {};
-function bankCar(car, b) { const q = Math.round(b * 20); const key = car.id + "@" + q; return bankCache[key] || (bankCache[key] = Object.assign({}, car, { id: key, cv: (car.cv || 0.68) * (1 + 1.25 * q / 20) })); }
+function bankCar(car, b) { const q = Math.round(b * 20); const key = car.id + "@" + q; return bankCache[key] || (bankCache[key] = Object.assign({}, car, { id: key, cv: (car.cv || 0.68) * (1 + 1.25 * q / 20), aLat: car.aLat ? car.aLat * (1 + 1.5 * q / 20) : car.aLat })); }
 const fallOf = (car, v) => 1 / (1 + Math.pow(Math.abs(v) / (car.vmax * (car.cv || 0.68)), 1.6) * 0.85);
 
 // ---------- trajectoire ----------
@@ -229,7 +229,7 @@ function drive(r, L, th, lv, rnd, mem) {
   if (r.cut >= 0) { mem.cutK = r.cut; mem.cutRs = r.resets; const c = tr.cuts[r.cut]; return { steer: clamp(-wrap(c.h - r.hd) * 2.5, -1, 1), thr: 1, brk: 0, rst: 0 }; }
   if (r.rail) { const u = -r.ux; const psiT = clamp(0.12 * u, -0.3, 0.3); steer = clamp(-(psiT - r.hd) * 3, -1, 1); mem.sat = false; }
   else if (vf < 7) steer = clamp(-alpha * 2.2, -1, 1);
-  else { const omega = 2 * vf * Math.sin(alpha) / dist; const wmax = car.turn * fallOf(car, vf); steer = -th.sg * omega / Math.max(0.15, wmax); mem.sat = Math.abs(steer) > 1.08; if (th.slideK > 0 && vf > 18 && Math.abs(steer) > th.slideOn && !r.air) { steer *= 1 + th.slideK; mem.sat = false; } steer = clamp(steer, -1, 1); }
+  else { const omega = 2 * vf * Math.sin(alpha) / dist; let wmax = car.turn * fallOf(car, vf); if (car.aLat) wmax = Math.min(wmax, car.aLat * 0.97 / Math.max(1, vf)); steer = -th.sg * omega / Math.max(0.15, wmax); mem.sat = Math.abs(steer) > 1.08; if (th.slideK > 0 && vf > 18 && Math.abs(steer) > th.slideOn && !r.air) { steer *= 1 + th.slideK; mem.sat = false; } steer = clamp(steer, -1, 1); }
   mem.noise = mem.noise * 0.96 + (rnd() - 0.5) * lv.noise * 0.5; steer = clamp(steer + mem.noise, -1, 1);
   const ia = Math.min(n - 2, idx + Math.max(0, vf) * 0.12 / STEP); const prof = r.boostT > 0 ? L.profB : L.profA; const k0 = Math.floor(ia); const vt0 = prof[k0] + (prof[k0 + 1] - prof[k0]) * (ia - k0);
   let vt = vt0 * mem.pace; if (mem.sat) vt *= 0.93; if (L.gapMin[k0] > vt) vt = L.gapMin[k0];

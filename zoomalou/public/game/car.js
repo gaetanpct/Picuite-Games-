@@ -27,6 +27,22 @@
   CARS.sauterelle = { id: "sauterelle", name: "Sauterelle", icon: "🦗", color: "#7ac943", vmax: 48, acc: 19, brake: 34, turn: 2.35, grip: 6.2, dirt: 0.75, ice: 0.22, drift: 0.6, bounce: 0, wall: 1.1, hill: 0.95, cv: 0.7, boostK: 1, mass: 0.85, airCtl: 1, airSteer: 0.5, glide: 0.88, soft: 0.2, trait: "Se pilote en l'air, plane et se pose en douceur", desc: "Reine des airs. En plein saut elle tourne comme au sol et corrige sa trajectoire, elle plane un peu plus loin que les autres et ses réceptions ne lui coûtent presque rien. Au sol elle reste moyenne." };
   // Comète, ses turbos s'additionnent au lieu de se remplacer, mais elle tourne mal pendant un turbo
   CARS.comete = { id: "comete", name: "Comète", icon: "☄️", color: "#ff5ab4", vmax: 50, acc: 18.5, brake: 35, turn: 2.2, grip: 6.4, dirt: 0.65, ice: 0.18, drift: 0.8, bounce: 0, wall: 1.1, hill: 1.05, cv: 0.68, boostK: 1.12, mass: 0.95, stack: 1, boostTurn: 0.62, trait: "Ses turbos s'additionnent, mais elle tourne mal pendant un turbo", desc: "Chaque turbo s'ajoute au précédent. Tapis, dérapages et anneaux enchaînés lui donnent des pointes folles, à condition de savoir tenir la route, car elle braque beaucoup moins pendant un turbo." };
+  // ---- PILOTAGE TECHNIQUE, les réglages qui font que la vitesse en virage compte ----
+  // lat. Part de la force latérale du braquage d'origine que les pneus tiennent vraiment. Plus c'est bas, plus on doit freiner avant un virage
+  // latCap. Plafond de cette force d'origine avant le calcul, pour que la Toupie ne sorte pas de la norme
+  // scrub. Perte de vitesse en sous-virage, par seconde et par unité de dépassement de la limite d'adhérence
+  // wallBase et wallRef. Part de vitesse perdue dans un choc, la pleine part arrive à partir d'un choc de wallRef mètres par seconde, un frôlement coûte presque rien
+  // wallScrape. Part de vitesse perdue à chaque pas passé collé au mur, mais jamais en dessous de wallFloor mètres par seconde pour qu'on puisse toujours repartir. wallGuide la part de redressement du cap par le mur
+  // glissade, frein touché en braquant à vitesse. gCap multiplie l'adhérence, gBrake le freinage, gGrip l'adhérence latérale
+  const TECH = { lat: 0.55, latCap: 56, scrub: 0.1, wallBase: 0.6, wallRef: 4, wallScrape: 0.1, wallFloor: 6, wallGuide: 0.02, gSteer: 0.25, gMinV: 20, gCap: 1.35, gBrake: 0.3, gGrip: 0.62 };
+  // limite d'adhérence en virage de chaque voiture, en m/s2. Déduite du braquage d'origine pour que chacune garde son caractère
+  Object.keys(CARS).forEach((id) => {
+    const c = CARS[id]; let best = 0;
+    for (let v = 5; v <= c.vmax * 1.3; v += 0.5) { const fall = 1 / (1 + Math.pow(v / ((c.cv || 0.68) * c.vmax), 1.6) * 0.85); const w = c.turn * Math.min(1, v / 6) * fall; if (v * w > best) best = v * w; }
+    c.aLat = +(TECH.lat * Math.min(best, TECH.latCap)).toFixed(2);
+  });
+  // le sol agit sur la limite d'adhérence, mais moins brutalement que sur le glissement, pour qu'on puisse encore tourner sur la glace
+  const capMul = (g) => (g >= 1 ? g : 0.35 + 0.65 * g);
   const CAR_ORDER = ["bolide", "petard", "toupie", "mastodonte", "libellule", "volt", "sauterelle", "comete"];
   // paliers du turbo de dérapage, en pas de 1/60 s de dérapage tenu, et durée du turbo donné à la sortie
   const DRIFT_TIERS = [{ at: 30, boost: 48 }, { at: 72, boost: 92 }, { at: 125, boost: 140 }];
@@ -275,7 +291,12 @@
     if (ph.wet && !r.air) gripMul *= 1 - ph.wet * Math.min(1, Math.abs(st) * 1.3) * Math.min(1, Math.abs(vf) / 25);
     const sgnV = vf >= 0 ? 1 : -1; const sf = Math.min(1, Math.abs(vf) / 6);
     const fall = 1 / (1 + Math.pow(Math.abs(vf) / (car.vmax * (car.cv || 0.68) * (1 + 1.25 * bk0)), 1.6) * 0.85);
-    let yaw = -st * car.turn * sf * fall * sgnV; if (r.air) yaw *= car.airCtl || 0.35; if (r.boostT > 0 && car.boostTurn) yaw *= car.boostTurn; r.hd += yaw * DT;
+    let yaw = -st * car.turn * sf * fall * sgnV; if (r.air) yaw *= car.airCtl || 0.35; if (r.boostT > 0 && car.boostTurn) yaw *= car.boostTurn;
+    // limite d'adhérence. Au dessus, la voiture ne tourne plus assez, pousse vers l'extérieur et perd de la vitesse. La glissade (frein touché en braquant) relève la limite
+    const gl = !r.air && inp.brk && Math.abs(st) > TECH.gSteer && vf > TECH.gMinV && surf !== S.ICE && surf !== S.VERGE; r.gliss = gl;
+    r.scrub = 0;
+    if (!r.air) { const a = Math.abs(vf * yaw), cap = car.aLat * capMul(gripMul) * (gl ? TECH.gCap : 1); if (a > cap) { const ex = (a - cap) / cap; yaw *= cap / a; vf -= vf * TECH.scrub * Math.min(1.5, ex) * DT; r.scrub = Math.min(1.5, ex); } }
+    r.hd += yaw * DT;
     if (r.spin) { r.hd += r.spin * DT; r.spin *= 0.9; if (Math.abs(r.spin) < 0.03) r.spin = 0; }
     // accélération
     const boosted = r.boostT > 0; if (boosted) { const bk = (ph.boost || 1) * (car.boostK || 1) * (r.boostLv || 1); vmax = Math.min(VCAP, vmax * (1 + 0.3 * bk)); accMul += 1.1 * bk; r.boostT--; if (r.boostT <= 0) r.boostLv = 1; }
@@ -285,15 +306,15 @@
       // batterie du Volt. Le freinage la remplit, elle pousse à la relance
       if (car.regen) { if (inp.brk && vf > 4) r.batt = Math.min(140, r.batt + 2.4); else if (inp.thr && r.batt > 0) { accMul += 1.0 * Math.min(1, r.batt / 40); vmax *= 1 + 0.06 * Math.min(1, r.batt / 40); r.batt = Math.max(0, r.batt - 1.5); } }
       if (inp.thr) { const k = 1 - Math.pow(Math.max(0, vf) / vmax, car.accPow || 2); vf += car.acc * accMul * Math.max(0, k) * DT; if (vf > vmax) vf -= (vf - vmax) * Math.min(1, DT * 2); }
-      if (inp.brk) { if (vf > 0.4) vf = Math.max(0, vf - car.brake * DT); else vf = Math.max(-12, vf - car.acc * 0.55 * DT); }
+      if (inp.brk) { if (vf > 0.4) vf = Math.max(0, vf - car.brake * (gl ? TECH.gBrake : 1) * DT); else vf = Math.max(-12, vf - car.acc * 0.55 * DT); }
       if (!inp.thr && !inp.brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.6 * DT);
       vf -= vf * drag * DT; vf -= g * sp.slope * 0.8 * (car.hill || 1) * DT;
       if (!inp.thr && vf > vmax) vf -= (vf - vmax) * Math.min(1, DT * 1.5);
       if (surf === S.VERGE && vf > vmax) vf -= (vf - vmax) * Math.min(1, DT * 2.2);
       // adhérence
-      const grip = car.grip * gripMul; const k = Math.exp(-grip * DT); const loss = Math.abs(vl) * (1 - k); vl *= k; vf -= Math.sign(vf) * loss * 0.12;
+      const grip = car.grip * gripMul * (gl ? TECH.gGrip : 1); const k = Math.exp(-grip * DT); const loss = Math.abs(vl) * (1 - k); vl *= k; vf -= Math.sign(vf) * loss * 0.12;
       // dérapage maintenu, trois paliers de turbo à la sortie
-      if (Math.abs(vl) > 0.17 * Math.max(8, Math.abs(vf)) && Math.abs(vf) > 17 && surf !== S.ICE && surf !== S.VERGE) { r.driftT++; r.drTier = driftTier(r.driftT); }
+      if ((gl || Math.abs(vl) > 0.17 * Math.max(8, Math.abs(vf))) && Math.abs(vf) > 17 && surf !== S.ICE && surf !== S.VERGE) { r.driftT++; r.drTier = driftTier(r.driftT); }
       else { if (r.drTier > 0) giveBoost(r, Math.min(BOOST_MAX, Math.round(DRIFT_TIERS[r.drTier - 1].boost * car.drift))); r.driftT = 0; r.drTier = 0; }
     }
     r.vx = fx * vf + rx * vl; r.vz = fz * vf + rz * vl;
@@ -341,10 +362,10 @@
       if (vn * sg > 0) {
         const rest = 0.22 + car.bounce; const hit = Math.abs(vn);
         r.vx -= (1 + rest) * vn * rrx; r.vz -= (1 + rest) * vn * rrz;
-        const ck = r.tr.crashK || 1; const keep = 1 - Math.min(0.6, hit * 0.032 * ck * car.wall); r.vx *= keep; r.vz *= keep; r.hits++; r.wallHit = hit;
+        const ck = r.tr.crashK || 1; const keep = 1 - Math.min(0.75, (TECH.wallBase * Math.min(1, hit / TECH.wallRef) + hit * 0.032) * ck * car.wall); r.vx *= keep; r.vz *= keep; r.hits++; r.wallHit = hit;
       }
-      // le cap se redresse un peu le long du mur, et frotter le mur freine fort
-      { const ck = r.tr.crashK || 1; const sc = 1 - Math.min(0.06, 0.012 * ck * car.wall); r.hd += wrap(ps.h - r.hd) * 0.05; r.vx *= sc; r.vz *= sc; }
+      // le mur ne redresse presque plus la voiture, et frotter le mur freine fort
+      { const ck = r.tr.crashK || 1; const sp0 = Math.hypot(r.vx, r.vz); const want = Math.max(sp0 * (1 - Math.min(0.12, TECH.wallScrape * ck * car.wall)), Math.min(sp0, TECH.wallFloor)); const sc = sp0 > 1e-6 ? want / sp0 : 1; r.hd += wrap(ps.h - r.hd) * TECH.wallGuide; r.vx *= sc; r.vz *= sc; }
       u = tgt;
     }
     if (tr.obs && tr.obs.length) collideObs(r, tr);
@@ -412,5 +433,5 @@
     for (let q = 0; q < others.length; q++) { const o = others[q]; const dx = o.x - r.x, dz = o.z - r.z; const ahead = dx * fx + dz * fz; const lat = Math.abs(dx * -Math.cos(r.hd) + dz * Math.sin(r.hd)); if (ahead < 3.5 || ahead > 17 || lat > 2.4 || Math.abs((o.y || 0) - r.y) > 2) continue; const k = 1 - Math.max(0, ahead - 5) / 12; if (k > best) best = k; }
     return Math.round(best * 4);
   }
-  return { DT, CARS, CAR_ORDER, DRIFT_TIERS, draftTarget, HALF_W, OBS_CAR, project, sampleAt, newRun, gridSlot, nudge, contactVs, step, resetToCheckpoint, packInput, unpackInput, quant, replay };
+  return { DT, CARS, CAR_ORDER, DRIFT_TIERS, TECH, capMul, draftTarget, HALF_W, OBS_CAR, project, sampleAt, newRun, gridSlot, nudge, contactVs, step, resetToCheckpoint, packInput, unpackInput, quant, replay };
 });

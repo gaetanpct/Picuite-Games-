@@ -2291,3 +2291,36 @@ Cette mise à jour touche la simulation, le serveur et les bots de Deadlight. Le
 ### Ce qu'il faut déposer sur GitHub
 - Les fichiers du ZIP picuite-games-v83, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
 - Fichiers modifiés, README.md, deadlight/dl-game.js, deadlight/public/game/dlsim.js, deadlight/public/game/dlbot.js, deadlight/public/game/dlnet.js, deadlight/public/js/game.js, deadlight/public/js/scene.js.
+
+## Quatre-vingt-quatrième mise à jour, Zoomalou devient un jeu de glisse technique
+
+Zoomalou était trop arcade, tout le monde arrivait à fond dans les virages et faisait les mêmes erreurs. Il s'inspire maintenant de Trackmania Turbo, surtout de la voiture Drift du Canyon. Routes larges, virages à doser, glissades. Tous les éléments déjà faits restent là, boucles, tubes, embranchements, ponts, trous, croisements, routes qui bougent, raccourcis, anneaux, les 12 biomes et les 8 voitures. Le style arcade est remplacé, il n'y a pas de réglage pour le retrouver.
+
+### Ce qui change
+- Pilotage. Les pneus ont maintenant une limite d'adhérence propre à chaque voiture, calculée à partir de leur braquage d'origine, donc les 8 voitures gardent leur caractère. Au delà, la voiture sous-vire vers l'extérieur et perd un peu de vitesse. Le sol, la pluie, la glace et l'inclinaison des virages relevés font varier cette limite.
+- Les murs coûtent cher. Un vrai choc fait perdre jusqu'aux trois quarts de la vitesse, un frôlement presque rien, et frotter le mur freine fort mais jamais sous 6 m/s, pour qu'on puisse toujours repartir. Le mur ne redresse presque plus la voiture. Les réglages de choc doux, normal et brutal agissent toujours sur ces coûts.
+- Glissade. En touchant le frein pendant qu'on braque à grande vitesse, la voiture pivote et garde sa vitesse, avec plus d'adhérence maximale et moins de freinage. Les trois paliers de turbo de dérapage sont conservés. Ça ne marche ni sur la glace ni sur les bas-côtés. Le bruit de dérapage se déclenche aussi en sous-virage.
+- Routes. Largeur moyenne autour de 18 m en difficulté moyenne, contre 12 à 13 m avant. La difficulté ne rétrécit plus la route partout, elle durcit les enchaînements. Les goulots, ponts et corniches restent étroits là où ils sont placés. La part de route de moins de 12 m passe de 31 pour cent à 11 pour cent en difficulté moyenne.
+- Virages. Épingles précédées d'une longue ligne droite, chicanes, doubles cordes, grands virages relevés qui se prennent presque à fond en glissade, et un turbo à la sortie des virages lents. Un virage au moins tous les 110 m, et un virage après la plupart des éléments spéciaux. Environ 4 virages marqués au kilomètre, dont 2 lents, 1 moyen et 1 rapide.
+- Obstacles. Moins au milieu de la route, davantage sur les bords, avec un nouveau motif de bordure.
+- Repères. Panneaux rouges de freinage à 100 m et 50 m avant un virage lent et à 50 m avant un virage moyen, flèches jaunes à l'extérieur, vibreur rouge et blanc à la corde.
+- Robots. Ils recalculent leur vitesse en virage avec la nouvelle limite d'adhérence, freinent aux bons endroits et gardent leurs quatre niveaux d'écart.
+- Un bug trouvé en cours de route, une voiture collée à un mur pouvait perdre toute sa vitesse à chaque pas et rester bloquée. C'est corrigé par le plancher de vitesse du frottement.
+- Une graine donne maintenant un autre circuit qu'avant. Aucun chrono n'est conservé entre les parties, donc rien n'est perdu.
+- Textes de l'aide et du réglage de difficulté mis à jour, avec une nouvelle fiche sur la vitesse en virage.
+
+### Mesuré
+- Courses de robots sur le vrai code, 8 voitures, 12 biomes, 5 difficultés, circuits courts, une combinaison sur deux. Débutant 220 sur 220, Moyen 220 sur 220, Champion 220 sur 220, Prodige 220 sur 220. Même chose sur circuits longs, 30 courses par niveau, toutes finies.
+- Rejeu des touches par le code partagé avec le serveur, même temps au dix-millième de seconde près, sur toutes les courses finies.
+- Pour un Prodige avec la Bolide en difficulté moyenne, moins d'un choc par course en moyenne, contre 17 à 38 pour un pilote qui ne freine jamais et dont la trajectoire est optimisée comme celle du Prodige. Ce pilote qui fonce est plus lent de 4 pour cent en moyenne pour la Bolide, 4 pour cent pour la Libellule et la Toupie, 5 pour cent pour la Volt, et ne perd presque rien avec la Mastodonte, qui encaisse les murs, ni avec le Pétard.
+- Deux parties jouées dans le navigateur avec un pilote automatique simple, flèches, vibreurs et traces de dérapage vus à l'écran, sans erreur dans la console.
+
+### Non vérifié
+- Le ressenti au clavier et à la manette. Je ne peux pas le tester, et tout se règle en haut de zoomalou/public/game/car.js dans la constante TECH. Adhérence avec lat, perte de vitesse en sous-virage avec scrub, coût des murs avec wallBase, wallRef, wallScrape et wallFloor, glissade avec gCap, gBrake et gGrip. Les largeurs de route sont dans les tableaux hw et maxR de zoomalou/public/game/track.js.
+- L'objectif d'un pilote qui fonce au moins 10 pour cent plus lent que le Prodige n'est pas atteint. Un robot qui ne freine jamais mais qui trouve la trajectoire parfaite ne perd que 4 pour cent. Un humain qui fonce sans réfléchir devrait perdre bien plus, mais je ne l'ai pas mesuré. Les circuits ont aussi seulement 3 à 5 virages vraiment lents par course.
+- Les robots de niveau Champion sont en moyenne plus lents qu'un pilote qui fonce, ils freinent trop prudemment.
+- Les panneaux de freinage, posés comme les flèches, n'ont pas été repérés à l'écran de près.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v84, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
+- Fichiers modifiés, README.md, zoomalou/zoom-bot.js, zoomalou/public/game/car.js, zoomalou/public/game/track.js, zoomalou/public/game/rules.js, zoomalou/public/js/render.js, zoomalou/public/js/game.js.

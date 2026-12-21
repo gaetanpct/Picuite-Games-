@@ -165,6 +165,13 @@
     for (let i = -2; i < 12; i++) { g.beginPath(); g.moveTo(i * 28, 48); g.lineTo(i * 28 + 14, 48); g.lineTo(i * 28 + 62, 0); g.lineTo(i * 28 + 48, 0); g.closePath(); g.fill(); }
     return new T.CanvasTexture(c);
   }
+  // flèche de virage posée à l'extérieur, elle pointe du côté où la route tourne
+  function turnTexture(dir) {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 160; const g = c.getContext("2d"); g.fillStyle = "#1c1c22"; g.fillRect(0, 0, 256, 160); g.strokeStyle = "#ffcf33"; g.lineWidth = 7; g.strokeRect(6, 6, 244, 148);
+    g.lineWidth = 16; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#ffcf33";
+    for (let k = 0; k < 2; k++) { const x0 = 78 + k * 56; g.beginPath(); if (dir > 0) { g.moveTo(x0 + 34, 40); g.lineTo(x0, 80); g.lineTo(x0 + 34, 120); } else { g.moveTo(x0, 40); g.lineTo(x0 + 34, 80); g.lineTo(x0, 120); } g.stroke(); }
+    return new T.CanvasTexture(c);
+  }
   function labelTexture(text) {
     const c = document.createElement("canvas"); c.width = 256; c.height = 64; const g = c.getContext("2d"); g.fillStyle = "rgba(0,0,0,0.55)"; const r = 24; g.beginPath(); g.moveTo(r, 4); g.arcTo(252, 4, 252, 60, r); g.arcTo(252, 60, 4, 60, r); g.arcTo(4, 60, 4, 4, r); g.arcTo(4, 4, 252, 4, r); g.fill();
     g.fillStyle = "#fff"; g.font = "700 32px Fredoka, Trebuchet MS, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 128, 34); return new T.CanvasTexture(c);
@@ -345,6 +352,45 @@
     while (i < n) { if (tr.flags[i] & 1) { let j = i; while (j < n && (tr.flags[j] & 1)) j++; const mid = Math.floor((i + j) / 2); const len = (j - i) * tr.step; const pl = new T.Mesh(new T.PlaneGeometry(tr.w[mid] * 1.5, len), new T.MeshBasicMaterial({ map: tr.surf[mid] === 5 ? chevSup : chev })); pl.rotation.x = -Math.PI / 2; const wr = new T.Object3D(); wr.position.set(tr.x[mid], tr.y[mid] + 0.06, tr.z[mid]); wr.rotation.y = tr.h[mid] + Math.PI; wr.add(pl); group.add(wr); i = j; } else i++; }
     // tapis turbo posés sur une seule voie
     { const chevS = chevTexture("#b45aff", "#ffd0ff"); (tr.pads || []).forEach((pd) => { const mid = Math.floor((pd.a + pd.b) / 2); const len = (pd.b - pd.a + 1) * tr.step; const fg = FM[mid] >= 0 ? fgeo(mid) : null; const lane = fg ? (pd.u0 < 0 ? fg.dA : fg.dB) : 0; const pl = new T.Mesh(new T.PlaneGeometry(pd.u1 - pd.u0, len), new T.MeshBasicMaterial({ map: pd.k === 2 ? chevS : chev })); pl.rotation.x = -Math.PI / 2; const wr = new T.Object3D(); const c = (pd.u0 + pd.u1) / 2; wr.position.set(tr.x[mid] + RX[mid] * c, tr.y[mid] + lane + 0.07, tr.z[mid] + RZ[mid] * c); wr.rotation.y = tr.h[mid] + Math.PI; wr.add(pl); group.add(wr); }); }
+    // repères de pilotage. Panneaux de freinage avant les virages lents, flèches à l'extérieur et vibreurs rouge et blanc à la corde
+    {
+      const cs = tr.corners || []; const step = tr.step; const kerbPos = [], kerbCol = []; const cRed = col("#e03a2f"), cWhite = col("#f4f1ea");
+      const turnTex = { 1: turnTexture(1), "-1": turnTexture(-1) };
+      cs.forEach((c) => {
+        const d = c.d;
+        // panneaux de freinage, deux pour un virage lent et un seul pour un virage moyen
+        if (c.R < 70) {
+          const marks = c.R < 45 ? [100, 50] : [50];
+          marks.forEach((m) => {
+            const j = c.a - Math.round(m / step); if (j < 2) return; if (hole(j) || inMag(j) || moving(j) || bare(j)) return;
+            const su = d * (W[j] + 1.8);
+            const post = mesh(G.box(0.16, 2.6, 0.16), mat("#4a4a52"), X[j] + RX[j] * su, Y[j] + RY[j] * su + 1.3, Z[j] + RZ[j] * su); group.add(post);
+            const sg = new T.Mesh(new T.PlaneGeometry(2.4, 0.9), new T.MeshBasicMaterial({ map: signTexture(m + " m", "#e03a2f", "#ffffff"), side: T.DoubleSide })); sg.position.set(X[j] + RX[j] * su, Y[j] + RY[j] * su + 2.7, Z[j] + RZ[j] * su); sg.rotation.y = H[j] + Math.PI; group.add(sg);
+          });
+        }
+        // flèches à l'extérieur, un panneau tous les 16 m dans les virages assez serrés
+        if (c.R < 90) {
+          for (let j = c.a + 2; j <= c.b - 2; j += Math.max(4, Math.round(16 / step))) {
+            if (hole(j) || inMag(j) || moving(j) || bare(j)) continue;
+            const su = d * (W[j] + 1.3);
+            const post = mesh(G.box(0.14, 1.5, 0.14), mat("#4a4a52"), X[j] + RX[j] * su, Y[j] + RY[j] * su + 0.75, Z[j] + RZ[j] * su); group.add(post);
+            const pl = new T.Mesh(new T.PlaneGeometry(2.4, 1.5), new T.MeshBasicMaterial({ map: turnTex[d > 0 ? 1 : -1], side: T.DoubleSide })); pl.position.set(X[j] + RX[j] * su, Y[j] + RY[j] * su + 1.9, Z[j] + RZ[j] * su); pl.rotation.y = H[j] + Math.PI; group.add(pl);
+          }
+        }
+        // vibreur à la corde, du côté intérieur autour du sommet du virage
+        if (c.R < 110) {
+          const k = Math.max(4, Math.min(16, Math.round((c.b - c.a) * 0.3))); const i0 = Math.max(c.a, c.p - k), i1 = Math.min(c.b, c.p + k);
+          for (let j = i0; j < i1; j++) {
+            if (hole(j) || hole(j + 1) || inMag(j) || moving(j) || bare(j)) continue;
+            const colr = Math.floor((j - i0) / 2) % 2 ? cWhite : cRed;
+            const uo = -d * W[j], ui = -d * (W[j] - 1.5), uo2 = -d * W[j + 1], ui2 = -d * (W[j + 1] - 1.5);
+            const a0 = P(j, uo, 0.05), a1 = P(j, ui, 0.05), b0 = P(j + 1, uo2, 0.05), b1 = P(j + 1, ui2, 0.05);
+            quad(a0, a1, b0, b1, colr, kerbPos, kerbCol);
+          }
+        }
+      });
+      if (kerbPos.length) { const kg = new T.BufferGeometry(); kg.setAttribute("position", new T.Float32BufferAttribute(kerbPos, 3)); kg.setAttribute("color", new T.Float32BufferAttribute(kerbCol, 3)); kg.computeVertexNormals(); group.add(new T.Mesh(kg, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))); }
+    }
     // carrefours à niveau, hachures au milieu du croisement
     if ((tr.xings || []).length) { const jt = junctionTexture(); tr.xings.forEach((x) => { const i = x.ja; const sz = 2 * Math.max(W[x.ja], W[x.jb]) + 1; const pl = new T.Mesh(new T.PlaneGeometry(sz, sz), new T.MeshBasicMaterial({ map: jt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); pl.rotation.x = -Math.PI / 2; const wr = new T.Object3D(); wr.position.set((X[x.ja] + X[x.jb]) / 2, Math.max(Y[x.ja], Y[x.jb]) + 0.1, (Z[x.ja] + Z[x.jb]) / 2); wr.rotation.y = H[i]; wr.add(pl); group.add(wr); }); }
     // raccourcis, un tremplin jaune et noir d'un seul côté de la route, et un panneau
