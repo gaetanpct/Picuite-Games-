@@ -54,6 +54,50 @@ function mod(p, key) {
   return a + b;
 }
 
+
+// ---------- Pente de jeu ----------
+// Le don oriente doucement les propositions de la vie, sans rien imposer.
+// grp donne un facteur par famille de projets, ids un facteur pour quelques projets précis.
+const PULL = {
+  genie: { grp: { ecole: 1.4, etudes: 1.5, culture: 1.4, pro_etudes: 1.3, pro_bureau: 1.15 }, ids: [/club_sciences|olympiades|echecs|langue|formation|b_certif|revise/, 1.5] },
+  ange: { grp: { amour: 1.4, social: 1.2, pro_scene: 1.2, carriere: 1.3 }, ids: [/mannequin|casting|gala|soiree_mondaine|rencontre/, 1.4] },
+  athlete: { grp: { sport: 1.8, sante: 1.3, pro_sport: 1.7 }, ids: [/marathon|ultratrail|trek|ski|velo|club_sport|competition|tournoi/, 1.4] },
+  etoile: { grp: { casino: 1.5, voyage: 1.25, loisir: 1.1 }, ids: [/loto|casino|opportunite|tombola|paris_match/, 1.4] },
+  heritier: { grp: { loisir: 1.25, voyage: 1.35, argent: 1.1, social: 1.15 }, ids: [/immo_acheter|golf|gala|soiree_mondaine|voyage_luxe|mecenat/, 1.5] },
+  bagout: { grp: { social: 1.5, amour: 1.3, carriere: 1.3, pro_scene: 1.1 }, ids: [/delegue|politique|pol_|election|standup|copains|asso/, 1.5] },
+  flair: { grp: { argent: 1.5, pro_patron: 1.6, pro_libre: 1.3, travail: 1.2 }, ids: [/creer|opportunite|immo|levee|pa_/, 1.4] },
+  mains: { grp: { pro_terrain: 1.7, loisir: 1.2 }, ids: [/jardin|cabane|lego|brocante|atelier|chantier|vide_grenier|^t_/, 1.5] },
+  oreille: { grp: { arts: 1.8, culture: 1.3, pro_scene: 1.5 }, ids: [/musique|instrument|chorale|fanfare|concert|s_tournee|s_festival|cours_musique/, 1.7] },
+  chef: { grp: { pro_bureau: 1.4, pro_patron: 1.4, travail: 1.3, parcours: 1.3, carriere: 1.2 }, ids: [/equipe|capitaine|pol_|esp_|prendre_la_tete|monter_en_grade|delegue/, 1.5] },
+  sixieme: { grp: { lunaire: 1.4, calme: 1.3, culture: 1.1, sante: 1.1 }, ids: [/yeti|fantome|tresor|religion|ecrire_dieu|yoga/, 1.3] },
+  baron: { grp: { louche: 1.9, pro_ombre: 1.9, pro_mafia: 1.7, casino: 1.3, argent: 1.1, prison: 1.2 }, ids: [/mafia|cartel|contrebande|magouille|baron_|blanch|recel|casse_bande|pari_clandestin/, 1.5] },
+};
+// facteur de poids pour un projet de la vie ou une option de carrière
+function pull(p, pr) {
+  if (!p || !p.gift || !pr) return 1;
+  const t = PULL[fix(p.gift)]; if (!t) return 1;
+  let m = (t.grp[pr.grp] || 1);
+  if (t.ids && t.ids[0].test(pr.id || "")) m *= t.ids[1];
+  return Math.min(2.4, m);
+}
+// vrai quand le don pousse vers cette proposition, pour afficher une petite pastille
+function fits(p, pr) { return pull(p, pr) >= 1.35; }
+const SOC_PULL = { baron: { coup_bas: 1.5, vendetta: 1.2, argent: 1.1 }, bagout: { social: 1.3, amitie: 1.3, coeur: 1.3 }, ange: { coeur: 1.3, couple: 1.25, fete: 1.15 }, etoile: { jeu: 1.3 }, flair: { argent: 1.4, travail: 1.2 }, athlete: { sport: 1.5 }, heritier: { fete: 1.3, voyage: 1.2 }, chef: { travail: 1.3, paix: 1.15 }, oreille: { fete: 1.3, delire: 1.15 }, genie: { ecole: 1.3, travail: 1.1 }, mains: { travail: 1.2, delire: 1.1 }, sixieme: { paix: 1.2, delire: 1.1 } };
+function socPull(p, spec) { const t = p && p.gift && SOC_PULL[fix(p.gift)]; return (t && spec && t[spec.grp]) || 1; }
+// scènes de vocation, 2 fois plus fréquentes quand elles collent au don
+const VOC = {
+  genie: /science|gamedev|hacker|astronaute|comptable/, ange: /mannequin|cinema|createur|mode|photo|animateur/,
+  athlete: /foot|tennis|rugby|cyclisme|boxe|f1|ski|natation/, etoile: /casino|explorateur|astronaute|cinema/,
+  heritier: /createur|mode|bijoutier/, bagout: /humour|animateur|cabaret|hotesse_air/, flair: /comptable|assistant_direction|bijoutier/,
+  mains: /plombier|electricien|menuisier|boulanger|fleuriste|mecano|bijoutier|tatoueur|coiffeur|peintre|patisserie/,
+  oreille: /chanteur|dj|danse|cabaret/, chef: /militaire|pompier|marin/, sixieme: /detective|voyante|marin|explorateur/, baron: /nuit|casino|hacker|cabaret/,
+};
+function sceneMult(p, e) {
+  if (!p || !p.gift || !e || !e.id || e.id.indexOf("vocation_") !== 0) return 1;
+  const re = VOC[fix(p.gift)];
+  return re && re.test(e.id.slice(9)) ? 2 : 1;
+}
+
 function applyStart(p) {
   const G = GIFTS[fix(p.gift)];
   if (G.stats) Object.keys(G.stats).forEach((k) => { if (k in p.stats) p.stats[k] = Math.max(0, Math.min(100, p.stats[k] + G.stats[k])); });
@@ -87,4 +131,4 @@ function yearly(g, p, rep) {
   if (id === "flair" && p.age >= 18 && rng() < 0.05) { const g2 = Math.round(1000 + (p.lastNetSalary || 20000) * 0.2); p.cash += g2; rep.income += g2; rep.lines.push("💼 Tu repères une bonne affaire et empoches " + C.fmt(g2) + "."); }
 }
 
-module.exports = { GIFTS, OLD, fix, mod, applyStart, yearly, R_PERKS };
+module.exports = { GIFTS, OLD, fix, mod, applyStart, yearly, R_PERKS, pull, fits, sceneMult, socPull };

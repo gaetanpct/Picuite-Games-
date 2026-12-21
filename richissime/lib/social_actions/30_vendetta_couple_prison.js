@@ -146,11 +146,11 @@ const { reg, coupleWith } = require("../socialkit");
 const F = require("../feud");
 const win = (base) => (g, A, B) => F.odds(g, A, B, base);
 const lose = (base) => (g, A, B) => 1 - F.odds(g, A, B, base);
-const close = (g, A, B, b) => b.aff >= 30 || !!b.tags.allie || coupleWith(A, B);
+const close = (g, A, B, b) => b.aff >= 15 || !!b.tags.allie || coupleWith(A, B);
 const P = { grp: "prison", status: "prisonnier", prison: true, mode: "direct", cool: 2, coolPair: 3, ages: [14, 110] };
 
 reg(Object.assign({ id: "colis_prison", ic: "📦", l: "Envoyer un colis", cost: 300, w: 6,
-  d: "Des livres, du chocolat, des lettres. Ça ne change pas la peine, mais ça change les journées.", ok: (g, A, B, b) => b.aff >= 12 || coupleWith(A, B), fit: (g, A, B, b) => 1 + b.aff / 80,
+  d: "Des livres, du chocolat, des lettres. Ça ne change pas la peine, mais ça change les journées.", ok: (g, A, B, b) => b.aff >= 8 || coupleWith(A, B), fit: (g, A, B, b) => 1 + b.aff / 80,
   direct: [{ w: 1, a: { bonheur: 2, bonte: 1 }, b: { bonheur: 5 }, ta: "Tu envoies un colis à $B.", tb: "Un colis de $A arrive jusqu'à ta cellule.", bond: { aff: 5 } }] }, P));
 
 reg(Object.assign({ id: "payer_avocat", ic: "⚖️", l: "Payer un grand avocat", cost: 15000, w: 5,
@@ -162,7 +162,7 @@ reg(Object.assign({ id: "evasion", ic: "🏃", l: "Organiser son évasion", cost
   direct: [{ w: win(0.35), special: "jailbreak_ok", a: { bonheur: 6, honnete: -6 }, b: {}, ta: "Le plan a fonctionné.", tb: "Quelqu'un te sort de là.", bond: { aff: 25 } }, { w: lose(0.35), special: "jailbreak_ko", a: {}, b: { bonheur: -8 }, ta: "Le plan s'écroule.", tb: "Une évasion échoue.", bond: { aff: 5 } }] }, P));
 
 reg(Object.assign({ id: "tourner_la_page", ic: "🚪", l: "Tourner la page", w: 3,
-  d: "Tu cesses de lui écrire et de venir. Tu n'as plus la force d'attendre. Si vous êtes en couple, c'est une rupture.", ok: (g, A, B, b) => b.aff < 70 && B.prison && B.prison.left >= 3, fit: (g, A, B, b) => 0.4 + (B.prison ? B.prison.left / 10 : 0) + (b.aff < 40 ? 0.5 : 0),
+  d: "Tu cesses de lui écrire et de venir. Tu n'as plus la force d'attendre. Si vous êtes en couple, c'est une rupture.", ok: (g, A, B, b) => true && B.prison && B.prison.left >= 3, fit: (g, A, B, b) => 0.4 + (B.prison ? B.prison.left / 10 : 0) + (b.aff < 40 ? 0.5 : 0),
   direct: [{ w: 1, special: "abandon", a: { bonheur: -3 }, b: {}, ta: "Tu laisses $B derrière toi.", tb: "$A ne répond plus à tes lettres.", bond: {} }] }, P));
 
 reg(Object.assign({ id: "gerer_biens", ic: "📒", l: "Gérer ses biens pendant son absence", w: 3,

@@ -159,4 +159,70 @@ E("echo_ecole_1", "ecole", "Les retrouvailles de classe", "🏫", "Un ancien cam
    D("Y aller pour observer", "🕵️", "Tu regardes tout le monde en douce. Il y a de belles histoires à glaner.", { intel: 1, bonheur: 2 }),
    D("Dire non et garder tes souvenirs intacts", "📦", "Parfois, la mémoire vaut mieux que la réalité.", { prudent: 1, bonheur: 1 })]);
 
+// ---- scènes supplémentaires, pour que les échos de tes choix de vie ne tournent pas en boucle
+E("echo_sport_3", "sport", "Une compétition te fait de l'œil", "🏅", "Une course ou un tournoi amateur s'organise près de chez toi. Les inscrits sont nombreux, et tu sens que ton passé sportif te démange encore.",
+  [D("T'inscrire pour gagner", "🥇", "Tu t'entraînes sérieusement trois semaines. Le jour J, tu termines dans les premiers et tu savoures chaque mètre.", { sport: 3, courage: 2, bonheur: 4, repute: 1 }),
+   D("Y aller pour le plaisir", "😎", "Tu pars sans pression, un sourire collé au visage. Le podium n'est pas pour toi, l'ambiance oui.", { bonheur: 3, sociable: 2 }),
+   D("Parrainer un jeune du club", "🧒", "Tu paies l'inscription d'un jeune prometteur. Il court pour deux, et ça se voit.", { bonte: 3, repute: 2, argent: -300 })]);
+E("echo_arts_3", "arts", "Une commande inattendue", "🖼️", "Quelqu'un qui a vu ton travail il y a longtemps te passe une commande. Ce n'est pas ce que tu fais le mieux, mais c'est bien payé.",
+  [D("Accepter et se donner à fond", "🎯", "Tu bûches des nuits entières. Le résultat étonne le client, et toi aussi.", { creatif: 3, repute: 3, argent: 1800 }),
+   D("Refuser pour garder ta liberté", "🕊️", "Tu préfères créer ce que tu veux. La liberté a un prix, mais elle te va bien.", { creatif: 2, courage: 1, bonheur: 2 }),
+   D("La confier à un ami du métier", "🤝", "Tu l'envoies vers quelqu'un de plus adapté. Il te doit une fière chandelle.", { bonte: 2, repute: 1, rel: { ami: 8 } })]);
+E("echo_argent_3", "argent", "Un bon plan se présente", "💡", "Quelqu'un te parle d'une occasion qui ressemble à celles que tu as déjà saisies. Les chiffres sont séduisants, un peu trop peut-être.",
+  [D("Vérifier chaque ligne", "🔍", "Tu passes une soirée sur les documents. Une clause cachée te met la puce à l'oreille, et tu évites un piège.", { intel: 2, prudent: 2, argent: 400 }),
+   D("Y aller à petite dose", "🪙", "Tu mises une somme modeste. Ça rapporte un peu, sans te faire dormir moins.", { prudent: 1, argent: 900 }),
+   D("Foncer sans réfléchir", "🚀", "Tu y crois dur comme fer. L'histoire est belle, l'addition un peu moins.", { courage: 2, ambition: 1, argent: -2200, bonheur: -1 })]);
+E("echo_famille_3", "famille", "Un repas qui change tout", "🍽️", "À l'occasion d'une fête, toute la famille se retrouve. Le choix que tu as fait pour elle revient dans les conversations, avec de la reconnaissance et quelques piques.",
+  [D("Porter un toast", "🥂", "Tu dis quelques mots simples. La salle se tait, puis applaudit.", { bonheur: 4, repute: 1, bonte: 1 }),
+   D("Aider en cuisine", "👩‍🍳", "Tu t'activez avec les cousins. Les meilleures conversations se passent près du four.", { sociable: 2, bonheur: 3 }),
+   D("Régler une vieille tension", "🕊️", "Tu prends un oncle à part. Une dispute vieille de dix ans se dénoue en dix minutes.", { courage: 2, bonte: 2, bonheur: 3, rel: { ami: 6 } })]);
+E("echo_amour_3", "amour", "Une surprise pour les années passées", "🎁", "Une date qui compte dans ton histoire d'amour approche. Tu as l'occasion de marquer le coup, ou de laisser filer.",
+  [D("Organiser un grand week-end", "🧳", "Tu réserves tout en secret. L'émotion est à la hauteur du pari.", { bonheur: 5, charme: 1, argent: -1200 }),
+   D("Préparer un dîner à la maison", "🕯️", "Des bougies, un plat un peu raté et beaucoup de rires. C'est parfait comme ça.", { bonheur: 4, creatif: 1 }),
+   D("Y penser trop tard", "😬", "Tu t'en rends compte la veille. Tu t'en sors avec une belle excuse et une promesse.", { bonheur: -1, honnete: 1 })]);
+E("echo_voyage_3", "voyage", "Le grand projet de départ", "🌅", "En feuilletant tes photos de voyage, tu imagines un départ bien plus long. Quelques mois, peut-être plus, sans programme précis.",
+  [D("Poser une date et s'y tenir", "📆", "Tu prépares tout méthodiquement. La date approche, et ton cœur bat plus fort.", { courage: 3, bonheur: 4, argent: -1500 }),
+   D("Partir une semaine seulement", "🎒", "Tu t'offres une version courte. C'est déjà beaucoup, et tu reviens avec des idées neuves.", { bonheur: 3, creatif: 1, argent: -600 }),
+   D("Remettre ça à plus tard", "⏳", "La vie reprend son cours. Le projet attend dans un tiroir, bien au chaud.", { prudent: 1 })]);
+E("echo_travail_3", "travail", "Une proposition qui bouscule", "📈", "À force d'avoir bien travaillé, on te propose une responsabilité plus grande. Tu sens le poids de l'honneur et celui des horaires.",
+  [D("Accepter sans hésiter", "💼", "Tu montes en puissance. Les semaines sont longues, mais le salaire et la reconnaissance suivent.", { ambition: 3, repute: 2, argent: 2400, bonheur: -1 }),
+   D("Négocier avant de dire oui", "📝", "Tu poses tes conditions avec calme. On t'écoute, et on te les accorde en partie.", { intel: 1, ambition: 2, argent: 1500 }),
+   D("Dire non pour garder ton équilibre", "🧘", "Tu refuses avec gratitude. Le temps libre est ta vraie promotion.", { sante: 2, bonheur: 3, prudent: 1 })]);
+E("echo_emploi_3", "emploi", "On parle de toi dans le métier", "🗞️", "Ton nom revient dans une conversation entre professionnels de ton secteur. On loue ton sérieux, et quelqu'un te cherche pour une mission.",
+  [D("Répondre vite et bien", "⚡", "Tu enchaînes sans trembler. La mission se passe bien, et les recommandations suivent.", { repute: 3, ambition: 1, argent: 1400 }),
+   D("Proposer un collègue à ta place", "🔁", "Tu es trop occupé, mais tu connais le bon profil. Il t'en remerciera longtemps.", { bonte: 2, rel: { ami: 8 } }),
+   D("Laisser passer", "😴", "Ce n'est pas le bon moment. Une autre occasion viendra, probablement.", { prudent: 1 })]);
+E("echo_louche_3", "louche", "Quelqu'un en sait trop", "👀", "Une personne croisée dans le milieu fait allusion à tes anciennes affaires. Elle ne dit rien de précis, mais son sourire en dit long.",
+  [D("Lui offrir un cadeau pour la calmer", "🎁", "Un petit geste, une vraie tension qui retombe. Elle y gagne, toi aussi.", { prudent: 1, argent: -1200 }),
+   D("Montrer que tu n'as pas peur", "😠", "Tu la regardes dans les yeux. Elle recule en bredouillant des excuses.", { courage: 3, repute: 1, honnete: -1 }),
+   D("Prendre les devants", "📣", "Tu racontes ta version avant qu'elle ne le fasse. Ça désamorce l'affaire et ça te rend plus libre.", { honnete: 2, bonheur: 2, repute: -1 })]);
+E("echo_casino_3", "casino", "Le casino t'invite", "🎟️", "Une lettre de prestige t'invite à une soirée privée dans un grand casino. Le dress code est strict, la mise de départ aussi.",
+  [D("Y aller sur ton trente et un", "🤵", "La soirée est somptueuse. Tu joues avec élégance et tu repars avec de beaux souvenirs.", { charme: 1, bonheur: 4, argent: -800 }),
+   D("Tenter le jackpot", "🎰", "Tu pousses tes jetons au centre. La roue tourne, ton cœur aussi.", { courage: 3, argent: 1500, bonheur: 2 }),
+   D("Décliner poliment", "✋", "Tu sais ce que tu risques. L'invitation attendra dans un tiroir.", { prudent: 3, bonheur: 1 })]);
+E("echo_social_3", "social", "Tu deviens le pilier du groupe", "🏛️", "Avec le temps, c'est vers toi que se tournent les gens pour organiser les soirées, régler les conflits et partager les bonnes nouvelles.",
+  [D("Assumer ce rôle avec joie", "🌟", "Tu t'y plonges avec plaisir. Les dîners chez toi deviennent légendaires.", { sociable: 3, bonheur: 3, repute: 2 }),
+   D("Déléguer un peu", "🗂️", "Tu partages les rôles. Chacun trouve sa place et tu respires.", { prudent: 1, bonheur: 2, sociable: 1 }),
+   D("Disparaître quelques semaines", "🏝️", "Tu coupes ton téléphone pour souffler. Tout le monde survit, et toi aussi.", { sante: 2, bonheur: 3 })]);
+E("echo_sante_3", "sante", "Une belle forme à partager", "🌿", "Tes efforts de santé commencent à se voir. On te demande ce que tu fais, et plusieurs personnes voudraient s'y mettre avec toi.",
+  [D("Monter un petit groupe", "🏃", "Tu réunis cinq personnes chaque dimanche. Vous vous encouragez, vous vous taquinez, et vous avancez.", { sante: 2, sociable: 2, bonheur: 3, repute: 1 }),
+   D("Garder ta routine pour toi", "🔒", "Ta méthode est personnelle. Tu la peaufines à ton rythme.", { sante: 2, prudent: 1 }),
+   D("Écrire tes conseils", "✍️", "Un petit guide naît de ton expérience. Quelques lecteurs te remercient chaleureusement.", { creatif: 2, repute: 2, bonte: 1 })]);
+E("echo_culture_2", "culture", "Une exposition qui te parle", "🏛️", "Une exposition ou une conférence touche à ce qui t'avait passionné. Tu y vas par curiosité et tu en ressors changé.",
+  [D("Y retourner avec quelqu'un", "👭", "Tu partages ta passion avec un proche. Les discussions durent jusqu'à la fermeture.", { sociable: 2, intel: 1, bonheur: 3, rel: { ami: 8 } }),
+   D("Te lancer dans de nouvelles lectures", "📚", "Une pile de livres envahit ta table de nuit. Ton esprit s'élargit.", { intel: 3, creatif: 1 }),
+   D("Écrire un petit article", "📝", "Tu poses tes impressions par écrit. Un blog en parle, et ton nom circule.", { creatif: 2, repute: 2 })]);
+E("echo_etudes_2", "etudes", "Un cours que tu aurais aimé garder", "🧠", "Une formation te rappelle ce que tu aimais dans tes études. L'envie d'apprendre refait surface, et le calendrier aussi.",
+  [D("T'inscrire à un nouveau cursus", "🎓", "Les premiers cours sont rudes, les suivants passionnants. Tu te surprends à travailler le soir avec plaisir.", { intel: 3, ambition: 2, bonheur: 2, argent: -600 }),
+   D("Suivre quelques cours libres", "📖", "Tu picores ce qui t'intéresse. C'est léger, nourrissant, sans pression.", { intel: 1, bonheur: 3 }),
+   D("Transmettre ce que tu sais", "🧑‍🏫", "Tu donnes un coup de main à un étudiant en difficulté. Tu y gagnes autant que lui.", { bonte: 2, repute: 1, intel: 1 })]);
+E("echo_ecole_2", "ecole", "Le souvenir d'une bêtise", "🤭", "Un vieux camarade te rappelle une bêtise de l'école dont tu ne te souvenais plus. Il l'a racontée si souvent qu'elle est devenue légende.",
+  [D("En rire de bon cœur", "😂", "Vous racontez chacun sa version. La vérité se perd, le plaisir reste.", { bonheur: 4, sociable: 1 }),
+   D("Rétablir quelques détails", "📏", "Tu corriges les exagérations. La légende y perd un peu, tu y gagnes en honnêteté.", { honnete: 2, bonheur: 1 }),
+   D("Organiser une vraie reconstitution", "🎭", "Un week-end entre anciens, costumes inclus. Des photos hilarantes circulent encore.", { creatif: 2, sociable: 2, bonheur: 4, rel: { ami: 8 } })]);
+E("echo_parcours_3", "parcours", "Une rencontre décisive", "🚪", "Quelqu'un que tu as croisé grâce à ton parcours te présente à un cercle que tu n'osais pas approcher. Un bon moment pour oser.",
+  [D("Te présenter avec assurance", "🗣️", "Tu parles de ce que tu as appris. On t'écoute avec un vrai intérêt.", { repute: 3, courage: 1, ambition: 1 }),
+   D("Rester en retrait et observer", "👁️", "Tu prends des notes mentales. Les infos que tu glanes valent de l'or.", { intel: 2, prudent: 1 }),
+   D("Repartir avant la fin", "🚶", "Tu trouves l'ambiance étouffante. Une autre occasion viendra, plus à ton goût.", { bonheur: 1 })]);
+
 module.exports = {};

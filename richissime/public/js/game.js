@@ -85,6 +85,7 @@
         h("div.plmain", h("div.nm", p.name, p.you ? " (toi)" : "", p.alive && ["agenda", "recap", "event"].includes(st.phase) ? h("span.dot" + (p.ready ? ".on" : ""), { style: { marginLeft: "6px" }, title: p.ready ? "a terminé" : "réfléchit" }) : null),
           h("div.job", { title: p.alive ? p.status : "" }, p.alive ? p.status : "Mort(e) à " + p.deathAge + " ans, " + (p.cause || "")),
           h("div.meta", p.alive ? p.age + " ans · " + p.marital + (p.kids ? " · " + p.kids + " enfant" + (p.kids > 1 ? "s" : "") : "") : ""),
+          p.alive && (p.giftTag || p.persoTag) ? h("div.tags", p.giftTag ? h("span.pill.gold", { title: "Don de naissance" }, p.giftTag.ic + " " + p.giftTag.l + ", " + p.giftTag.adj) : null, p.persoTag ? h("span.pill", { title: "Caractère du joueur automatique" }, p.persoTag.ic + " " + p.persoTag.l + ", " + p.persoTag.adj) : null) : null,
           p.role && p.alive ? h("div.rolepill" + (p.role.tone === "bad" ? ".bad" : p.role.tone === "good" ? ".good" : ""), p.role.ic + " " + p.role.word + " pour toi") : null,
           h("div.fbar", { title: p.net !== null && p.net !== undefined ? RD.money(p.net) : "Fortune secrète" }, h("i", { style: { width: (p.net !== null && p.net !== undefined ? Math.max(3, Math.round(100 * Math.sqrt(n / mx))) : 0) + "%" } })),
           h("div.meta", p.net !== null && p.net !== undefined ? h("b", RD.moneyShort ? RD.moneyShort(p.net) : RD.money(p.net)) : p.tier ? h("b", "Niveau " + p.tier) : "Fortune secrète", " · ⭐ " + p.repute))))));
@@ -157,16 +158,13 @@
   function stakeField(st, key, label, opts) {
     opts = opts || {};
     const m = st.me; const liq = Math.max(0, m.liquid !== undefined ? m.liquid : Math.floor(m.cash));
-    const pk = key + ".pct";
-    const set = (v) => { setVal(key, String(Math.max(0, Math.min(liq, Math.floor(v))))); RD.render(); };
+    const cap = Math.max(liq, m.stakeCap || 0);
+    const cur = Number(val(key, 0)) || 0;
     return h("div.stakebox",
       h("label.field", label),
       numInput(key, "", { min: 0, step: 100, placeholder: opts.optional ? "0 pour l'honneur" : "Montant" }),
-      h("div.stakebtns",
-        h("button.btn.small.light", { type: "button", title: "Tout ton argent disponible, placements faciles à vendre compris", on: { click: () => set(liq) } }, "100 % de mon liquide"),
-        h("span.stakepct", numInput(pk, "", { min: 0, max: 100, step: 1, placeholder: "X" }), h("span.small", " % de mon patrimoine"),
-          h("button.btn.small.light", { type: "button", on: { click: () => { const pct = Math.max(0, Math.min(100, Number(val(pk, 0)) || 0)); set((m.net > 0 ? m.net : 0) * pct / 100); } } }, "OK"))),
-      h("p.small.muted", "Disponible " + RD.money(liq) + ", placements faciles à vendre compris. La maison et l'entreprise ne sont jamais touchées."));
+      h("p.small.muted", "Tu peux miser jusqu'à " + RD.money(cap) + ". Ton argent disponible est " + RD.money(liq) + ", placements faciles à vendre compris. Au-delà, la banque te prête le reste si tu perds. La maison et l'entreprise ne sont jamais touchées."),
+      cur > liq && cur <= cap ? h("p.small", { style: { fontWeight: 700 } }, "Si tu perds, tu empruntes " + RD.money(cur - liq) + " à la banque.") : null);
   }
 
   function socialPanel(st) {
@@ -174,13 +172,21 @@
     const sp = S().ui.sPlayer;
     const acts = (SO.actions || []).filter((a) => sp === null || sp === undefined || a.targets.some((t) => t.seat === sp));
     const body = h("div");
-    const title = "🤝 Une action envers un autre joueur" + (acts.length ? " (" + acts.length + " idées cette année)" : "");
+    const title = "🤝 Une action envers un autre joueur" + (acts.length ? " (" + acts.length + " idées)" : "");
     if (SO.blocked) { body.appendChild(h("p.muted", SO.blocked)); return body; }
     if (!acts.length) { body.appendChild(h("p.muted", "Rien d'adapté cette année entre vous. Les idées changent chaque année selon l'âge, la situation et les liens.")); return body; }
     const kind = val("soc.kind", "");
-    body.appendChild(h("div.kinds", [h("button.opt" + (!kind ? ".sel" : ""), { type: "button", on: { click: () => { setVal("soc.kind", ""); RD.render(); } } }, h("div.t", "🚫 Aucune action"))].concat(acts.map((k) =>
-      h("button.opt" + (kind === k.id ? ".sel" : "") + (k.hostile ? ".hostile" : ""), { type: "button", title: k.d, on: { click: () => { setVal("soc.kind", k.id); setVal("soc.target", ""); RD.render(); } } },
-        h("div.t", k.ic + " " + k.l), k.step ? h("span.pill.gold", { style: { fontSize: ".65rem" } }, "étape") : null)))));
+    const GL = { amitie: "Amitié", coeur: "Cœur", couple: "Couple", famille: "Famille", jeu: "Jeux et défis", argent: "Argent", travail: "Travail", delire: "Délires", fete: "Fêtes", voyage: "Voyages", paix: "Paix", reaction: "Réactions", coup_bas: "Coups bas", vendetta: "Vendetta", prison: "Prison", social: "Soirées", ecole: "École", arts: "Arts", sport: "Sport", vie: "Vie à deux" };
+    const kb = (k) => h("button.opt" + (kind === k.id ? ".sel" : "") + (k.hostile ? ".hostile" : ""), { type: "button", title: k.d, on: { click: () => { setVal("soc.kind", k.id); setVal("soc.target", ""); RD.render(); } } },
+      h("div.t", k.ic + " " + k.l), k.step ? h("span.pill.gold", { style: { fontSize: ".65rem" } }, "étape") : k.star ? h("span.pill", { style: { fontSize: ".65rem" } }, "⭐") : null);
+    body.appendChild(h("div.kinds", h("button.opt" + (!kind ? ".sel" : ""), { type: "button", on: { click: () => { setVal("soc.kind", ""); RD.render(); } } }, h("div.t", "🚫 Aucune action"))));
+    const groups = {}; acts.forEach((k) => { (groups[k.grp] = groups[k.grp] || []).push(k); });
+    const order = Object.keys(groups).sort((a, b) => (groups[b].some((k) => k.step) - groups[a].some((k) => k.step)) || (groups[b].some((k) => k.star) - groups[a].some((k) => k.star)) || groups[b].length - groups[a].length);
+    order.forEach((gk) => {
+      const list = groups[gk].slice().sort((a, b) => (b.step - a.step) || ((b.star ? 1 : 0) - (a.star ? 1 : 0)));
+      const open = list.some((k) => k.id === kind) || list.some((k) => k.star || k.step);
+      body.appendChild(openDetails("actgrp." + gk, (GL[gk] || gk) + " (" + list.length + ")", h("div.kinds", list.map(kb)), open));
+    });
     if (kind) {
       const def = acts.find((k) => k.id === kind);
       if (!def) { setVal("soc.kind", ""); return body; }
@@ -269,12 +275,6 @@
       return h("div.card", h("h2", "Une année s'achève"), h("p", "Tu n'as pas de bilan cette année."), !m.alive ? null : h("button.btn", { on: { click: () => emit("game:recapReady") } }, "Continuer"));
     }
     const rp = R.report;
-    const nums = [
-      ["Revenus", RD.money(rp.income), ""], ["Dépenses", RD.money(-rp.expenses), ""],
-      ["Impôts déjà retirés", RD.money(rp.tax || 0), ""],
-      ["Placements", (rp.assetDelta >= 0 ? "+" : "") + RD.money(rp.assetDelta), rp.assetDelta >= 0 ? ".pos" : ".neg"],
-      ["Patrimoine", RD.money(rp.netAfter), rp.netAfter >= rp.netBefore ? ".pos" : ".neg"],
-    ];
     const stats = Object.keys(rp.stats).map((k) => ({ k, v: rp.stats[k] })).filter((s) => s.v.d !== 0);
     const meta = S().meta.stats;
     const delta = rp.netAfter - rp.netBefore;
@@ -288,12 +288,16 @@
           h("div.in", y.lines.length ? y.lines.map((l) => h("div.rep-line", l)) : h("div.rep-line.muted", "Une année sans histoire."))))) : null,
       rp.groups && rp.groups.length ? h("div.recap-groups", rp.groups.map((g) => h("div.rg", h("div.rgh", g.ic + " " + g.l),
         g.lines.map((l) => h("div.rep-line", l)), g.more.map((l) => h("div.rep-line", l))))) : null,
-      rp.flashes.length ? h("div", { style: { marginTop: "8px" } }, h("h4", "Dans les journaux"), rp.flashes.map((f) => h("div.rep-line", f.ic + " " + f.t))) : null,
-      h("div.rep-nums", { style: { marginTop: "10px" } }, nums.map(([l, v, c]) => h("div.num" + c, h("span.small", l), h("b", v)))));
+      rp.flashes.length ? h("div", { style: { marginTop: "8px" } }, h("h4", "Dans les journaux"), rp.flashes.map((f) => h("div.rep-line", f.ic + " " + f.t))) : null);
     return h("div.card.recapcard",
       h("div.kicker", "Bilan"), h("h2", "Tes " + rp.age + " ans"),
       h("div.recap-hero", h("div.rh-l", h("span.small", "Patrimoine"), h("b", RD.money(rp.netAfter))), h("div.rh-r" + (delta >= 0 ? ".pos" : ".neg"), (delta >= 0 ? "+ " : "− ") + RD.money(Math.abs(delta)))),
-      h("div.recap-mini", h("span", "Revenus ", h("b", RD.money(rp.income))), h("span", "Dépenses ", h("b", RD.money(rp.expenses)))),
+      h("div.rep-nums.main", [
+        ["Revenus", "+ " + RD.money(rp.income), ".pos", "Salaires, loyers et gains de l'année, impôts déjà retirés."],
+        ["Dépenses", "− " + RD.money(rp.expenses), ".neg", "Vie courante, loyers, frais et sorties."],
+        ["Impôts déjà retirés", "− " + RD.money(rp.tax || 0), "", "Ce qui a déjà été prélevé sur tes revenus. Il n'y a rien à payer en plus."],
+        ["Placements", (rp.assetDelta >= 0 ? "+ " : "− ") + RD.money(Math.abs(rp.assetDelta)), rp.assetDelta >= 0 ? ".pos" : ".neg", "Ce que tes placements et tes biens ont gagné ou perdu en valeur."],
+      ].map(([l, v, c, d]) => h("div.num" + c, { title: d }, h("span.small", l), h("b", v)))),
       stats.length ? h("div.chips", { style: { marginTop: "10px" } }, stats.map((s) => h("span.chip." + (s.v.d > 0 ? "up" : "down"), meta[s.k].ic + " " + RD.signed(s.v.d)))) : null,
       top.length ? h("div.highlights", top.map((t) => h("div.hl", t))) : h("p.muted", "Une année sans histoire."),
       openDetails("rc" + rp.age, "Tout le détail de l'année", detail, false),

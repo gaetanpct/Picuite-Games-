@@ -2,7 +2,7 @@
 const { reg } = require("../socialkit");
 const STK = require("../stake");
 
-const liq2 = (n) => (g, A, B) => Math.min(STK.liquidity(A), STK.liquidity(B)) >= n;
+const liq2 = (n) => (g, A, B) => Math.min(STK.capacity(A), STK.capacity(B)) >= n;
 
 reg({ id: "des_menteur", grp: "jeu", ic: "🎲", l: "Jouer aux dés du menteur", d: "Quatre dés cachés dans un gobelet. On annonce à tour de rôle, et on peut crier « menteur ». Un seul tour, et la mise que tu choisis est en jeu.",
   stake: true, ages: [16, 110], w: 9, cool: 1, coolPair: 2, ok: liq2(200),

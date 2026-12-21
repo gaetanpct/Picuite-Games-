@@ -90,15 +90,15 @@ function offersFor(g, p) {
   const shuffle = (a) => a.slice().sort(() => rng() - 0.5);
   // commerces, trois à quatre offres
   const shops = shuffle(SHOPS.filter((s) => fresh(s) && s.cost[0] <= budget * 0.9 && (s.tier <= 2 || net >= (s.tier === 3 ? 1.2e6 : 6e6)))).map((s) => ({ s, c: price(s.cost, net * 0.02) })).filter((x) => afford(x.c)).slice(0, 4);
-  shops.forEach((x) => out.push({ ...x.s, cat: "commerce", cost: x.c, name: x.s.l }));
-  if (net >= 120000) shuffle(LANDS.filter(fresh)).map((s) => ({ s, c: price(s.cost, net * 0.02) })).filter((x) => afford(x.c)).slice(0, 2).forEach((x) => out.push({ ...x.s, cat: "terres", cost: x.c, name: x.s.l }));
-  if (net >= 40000) shuffle(COLLECTIONS.filter(fresh)).map((s) => ({ s, c: price(s.cost, Math.max(1500, net * 0.004)) })).filter((x) => afford(x.c)).slice(0, 2).forEach((x) => out.push({ ...x.s, cat: "collection", cost: x.c, name: x.s.l }));
+  // plus de commerces, plus de fermes ni de vignobles. Seules restent les forêts, les collections, les clubs et les concessions
+  if (net >= 120000 && rng() < 0.55) shuffle(LANDS.filter((s) => /^foret/.test(s.id) && fresh(s))).map((s) => ({ s, c: price(s.cost, net * 0.02) })).filter((x) => afford(x.c)).slice(0, 1).forEach((x) => out.push({ ...x.s, cat: "terres", cost: x.c, name: x.s.l }));
+  if (net >= 40000 && rng() < 0.7) shuffle(COLLECTIONS.filter(fresh)).map((s) => ({ s, c: price(s.cost, Math.max(1500, net * 0.004)) })).filter((x) => afford(x.c)).slice(0, 1).forEach((x) => out.push({ ...x.s, cat: "collection", cost: x.c, name: x.s.l }));
   // clubs réels
   if (net >= 600000) {
     const LI = require("./lieux");
     const sports = Object.keys(LI.CLUBS).filter((k) => ["foot", "rugby"].includes(k));
     const wantLvl = net >= 5e8 ? 3 : net >= 6e7 ? 2 : net >= 6e6 ? 1 : 0;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (rng() < 0.6 ? 1 : 0); i++) {
       const sp = pickOf(rng, sports), lvls = LI.CLUBS[sp].filter((x) => x[0] <= wantLvl);
       if (!lvls.length) continue;
       const lv = lvls[lvls.length - 1], club = pickOf(rng, lv[1]);
@@ -191,7 +191,8 @@ function yearly(g, p, rep) {
       profit = a.value * v.m * (1 + v.vol * gauss(rng)) * mg.mult;
       if (rng() < v.risk) {
         const wine = /saint|champagne|bourgogne|provence/.test(v.type);
-        profit *= 0.15; a.value = Math.round(a.value * (wine ? 0.9 : 0.75));
+        const prot = !!v.shield; v.shield = 0;
+        profit *= prot ? 0.6 : 0.15; a.value = Math.round(a.value * (1 - (wine ? 0.1 : 0.25) * (prot ? 0.4 : 1)));
         line(wine ? "Le gel de printemps détruit une grande partie de la récolte de " + a.name + "." : "Un incendie traverse " + a.name + ". Une partie de la valeur est partie en fumée.");
       } else if (/saint|champagne|bourgogne/.test(v.type) && rng() < 0.12) { profit *= 1.8; line("Un millésime exceptionnel sur " + a.name + ", les caves se vident à prix d'or."); }
       a.value = Math.round(a.value * (1 + v.grow + 0.03 * gauss(rng)));
@@ -204,7 +205,7 @@ function yearly(g, p, rep) {
       profit = -a.value * 0.01; // assurance et stockage
     } else if (v.cat === "club") {
       const LV = ["troisième division", "deuxième division", "première division", "élite européenne"];
-      const w = (v.level || 0) + 0.5, sc = rng() + 0.1 * gauss(rng) + (v.mgr === "brillant" ? 0.12 : 0);
+      const w = (v.level || 0) + 0.5, sc = rng() + 0.1 * gauss(rng) + (v.mgr === "brillant" ? 0.12 : 0) + 0.07 * (v.mom || 0);
       const rev = a.value * (0.05 + 0.02 * v.level) * (0.7 + sc * 0.7), pay = a.value * 0.05 * (1 + (v.level || 0) * 0.15);
       profit = (rev - pay) * (v.mgr === "self" ? 0.9 : 1);
       if (sc > 0.82 && v.level < 3) { v.level++; a.value = Math.round(a.value * 1.5); p.stats.repute = C.clamp(p.stats.repute + 4, 0, 100); p.stats.bonheur = C.clamp(p.stats.bonheur + 4, 0, 100); line(a.name + " est promu en " + LV[v.level] + ". La ville fait la fête.", ""); }
@@ -222,6 +223,9 @@ function yearly(g, p, rep) {
       profit = a.value * v.m;
       if (rng() < 0.1) { a.value = Math.round(a.value * 0.2); line("Ton emprunteur disparaît avec une partie de l'argent."); } else if (rng() < 0.06) { try { require("./pro").bump(p, { heat: 8 }); } catch (e) { /* jauge absente */ } line("Un recouvrement musclé attire l'attention de la police."); }
     }
+    // gestion active du joueur, bonus de l'année et élan
+    if (v.bonus) { profit += a.value * v.bonus; v.bonus = 0; }
+    if (v.mom) { a.value = Math.max(1, Math.round(a.value * (1 + 0.012 * v.mom))); v.mom += v.mom > 0 ? -1 : 1; }
     // gérant
     if (profit > 0 && mg.cut) { const fee = Math.round(profit * mg.cut); profit -= fee; }
     if (profit > 0 && v.mgr !== "self" && v.cat !== "collection" && rng() < mg.theft) { const stolen = Math.round(profit * (0.5 + rng())); profit -= stolen; line("Ton gérant a puisé dans la caisse de " + a.name + ", " + C.fmt(stolen) + " ont disparu.", ""); }

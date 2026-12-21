@@ -26,14 +26,14 @@ ev("love_rencontre", {
   c: [
     C("Engager la conversation", "💬", [
       O(luck((p) => 0.5 + (p.stats.charme - 50) / 170, "amour_essais"), "La conversation dure quatre heures et traverse tous les sujets, de la météo à la meilleure façon de couper une pizza. Tu repars avec un numéro et un sourire.", { rel: { crush: 26 }, bonheur: 5, charme: 1, arcreset: ["amour_essais"], next: "love_date" }),
-      O(unluck((p) => 0.5 + (p.stats.charme - 50) / 170, "amour_essais"), "Tu bafouilles, tu renverses ton verre, tu cites un proverbe qui n'existe pas. $crush rit, gentiment. Vous échangez au moins vos prénoms.", { rel: { crush: 8 }, bonheur: -1, arc: { amour_essais: 1 } }),
+      O(unluck((p) => 0.5 + (p.stats.charme - 50) / 170, "amour_essais"), "Tu bafouilles, tu renverses ton verre, tu cites un proverbe qui n'existe pas. $crush rit, gentiment. Vous échangez au moins vos prénoms.", { vanish: "crush", bonheur: -1, arc: { amour_essais: 1 } }),
     ]),
     C("Faire rire pour briser la glace", "😂", [
       O(luck((p) => 0.45 + (p.traits.sociable - 50) / 150 + (p.traits.creatif - 50) / 300, "amour_essais"), "Ta blague sur les canards marche au-delà de toute attente. $crush rit aux larmes, puis te demande comment tu t'appelles, ce qui est bon signe.", { rel: { crush: 28 }, bonheur: 6, sociable: 1, arcreset: ["amour_essais"], next: "love_date" }),
-      O(unluck((p) => 0.45 + (p.traits.sociable - 50) / 150 + (p.traits.creatif - 50) / 300, "amour_essais"), "Ta blague tombe dans un silence de cathédrale. $crush sourit par politesse. Vous restez cordiaux, dans une gêne tendre.", { rel: { crush: 7 }, bonheur: -1, arc: { amour_essais: 1 } }),
+      O(unluck((p) => 0.45 + (p.traits.sociable - 50) / 150 + (p.traits.creatif - 50) / 300, "amour_essais"), "Ta blague tombe dans un silence de cathédrale. $crush sourit par politesse. Vous restez cordiaux, dans une gêne tendre.", { vanish: "crush", bonheur: -1, arc: { amour_essais: 1 } }),
     ]),
     D("Laisser ton numéro et filer", "📲", "Tu glisses ton numéro sur un petit papier, tu lances un « à bientôt » trop fort et tu disparais. $crush garde le papier en souriant.", { rel: { crush: 14 }, bonheur: 2, charme: 1 }),
-    D("Passer ton chemin", "🚶", "Tu hésites, tu fais un pas, tu en fais un autre dans l'autre sens. L'occasion se glisse dans la foule sans faire de bruit.", { rel: { crush: -12 }, bonheur: -1 }),
+    D("Passer ton chemin", "🚶", "Tu hésites, tu fais un pas, tu en fais un autre dans l'autre sens. L'occasion se glisse dans la foule sans faire de bruit.", { vanish: "crush", bonheur: -1 }),
   ],
 });
 
@@ -44,7 +44,7 @@ const DATE_P = (bonus) => (p) => 0.42 + close(CORE.findNpc(p, "crush")[0]) / 230
 const dateWin = (bonus) => luck(DATE_P(bonus), "date_essais");
 const dateLose = (bonus) => unluck(DATE_P(bonus), "date_essais");
 const WIN_DATE = { becomes: { crush: "partner" }, bonheur: 8, charme: 1, arcreset: ["date_essais", "amour_essais"] };
-const LOSE_DATE = { rel: { crush: -4 }, bonheur: -3, arc: { date_essais: 1 } };
+const LOSE_DATE = { vanish: "crush", bonheur: -3, arc: { date_essais: 1 } };
 
 ev("love_date", {
   chainOnly: true, tags: ["amour"], ic: "🥂", who: { crush: "crush" },
@@ -70,7 +70,7 @@ ev("love_date", {
       O(dateWin(0.03), "Tu fais brûler les pâtes, $crush sauve la sauce. Vous mangez par terre en riant, et la soirée prend une tournure que le four n'aurait pas prévue.", WIN_DATE),
       O(dateLose(0.03), "Ta cuisine s'enfume, l'alarme sonne, un voisin sonne aussi. $crush s'éclipse avec élégance et une part de gâteau.", LOSE_DATE),
     ], { cost: 40 }),
-    D("Remettre à plus tard", "💤", "Tu repousses. Les jours passent, la confiance aussi.", { rel: { crush: -2 } }),
+    D("Remettre à plus tard", "💤", "Tu repousses. Les jours passent, la confiance aussi, et la personne finit par ne plus répondre.", { vanish: "crush" }),
   ],
 });
 

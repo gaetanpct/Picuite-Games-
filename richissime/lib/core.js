@@ -3,6 +3,7 @@
 // ============================================================
 const R = require("./rules");
 const { POOLS, pick, firstName } = require("./pools");
+const GEN = require("./genre");
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rint = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));
@@ -62,16 +63,16 @@ function findNpc(p, kind) { return p.npcs.filter((n) => relMatch(n, kind)); }
 function hasRel(p, kind) { return p.npcs.some((n) => relMatch(n, kind)); }
 // Ce que l'on crée si l'on n'a pas la personne demandée
 const CREATABLE = { friend: [18, 70], bestfriend: [-1, 1], rival: [-1, 1], teacher: [30, 60], neighbor: [20, 80], crush: [-1, 1], stranger: [10, 70], boss: [30, 60], colleague: [22, 55], mentor: [40, 70], enemy: [-1, 1], sibling: [-3, 3], parent: [30, 60], mere: [28, 45], pere: [28, 45], grandparent: [60, 85], pet: [0, 3], star: [22, 60], client: [20, 70] };
-function getOrMakeNpc(p, rng, kind) {
+function getOrMakeNpc(p, rng, kind, want) {
   const ex = findNpc(p, (kind === "partner" || kind === "spouse") ? "love" : kind);
-  if (ex.length) return pick(rng, ex);
+  if (ex.length) { const same = want ? ex.filter((n) => n.gender === want) : ex; return pick(rng, same.length ? same : ex); }
   if (kind === "parent") kind = rng() < 0.5 ? "mere" : "pere";
   const spec = CREATABLE[kind] || [18, 60];
   let age;
   if (["friend", "bestfriend", "rival", "crush", "enemy"].includes(kind)) age = p.age + rint(rng, -1, 1);
   else age = (kind === "sibling") ? p.age + rint(rng, -3, 3) : rint(rng, spec[0], spec[1]);
   if (age < 0) age = 0;
-  let g = kind === "mere" ? "f" : kind === "pere" ? "m" : undefined;
+  let g = kind === "mere" ? "f" : kind === "pere" ? "m" : want || undefined;
   const o = { age };
   if (kind === "star") { const st = pick(rng, POOLS.stars); o.name = st.n; g = st.g; o.tag = "célèbre"; o.close = rint(rng, 5, 25); o.blurb = st.j; }
   if (g) o.gender = g;
@@ -84,6 +85,11 @@ const fmtN = (n) => fmt(n);
 function render(text, p, x) {
   if (!text) return "";
   let s = String(text);
+  // pronoms écrits en dur, remis dans le genre réel du personnage de la scène
+  if (x && x.gwant) {
+    const n = (x.slots && x.slots[x.gref]) || (p && NPC_ALIAS[x.gref] ? findNpc(p, NPC_ALIAS[x.gref])[0] : null);
+    if (n && n.gender && n.gender !== x.gwant) s = GEN.swap(s, n.gender);
+  }
   // genre d'un personnage secondaire  {$ami:il|elle}
   s = s.replace(/\{\$(\w+):([^|}]*)\|([^}]*)\}/g, (m, slot, a, b) => {
     const n = x && x.slots && x.slots[slot];
@@ -181,4 +187,4 @@ function check(p, need, g, x) {
 
 function hasFlag(p, f) { const v = p.flags[f]; return v !== undefined && v !== 0; }
 
-module.exports = { de, lerp, clamp, rint, fmt, assetsValue, netWorth, wealthTier, addNpc, findNpc, hasRel, getOrMakeNpc, relMatch, render, check, inSchool, studying, hasFlag, NPC_TAGS, FAMILY_KINDS };
+module.exports = { de, lerp, clamp, rint, fmt, assetsValue, netWorth, wealthTier, addNpc, findNpc, hasRel, getOrMakeNpc, relMatch, render, check, inSchool, studying, hasFlag, NPC_TAGS, FAMILY_KINDS, NPC_ALIAS };

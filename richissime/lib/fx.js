@@ -149,6 +149,7 @@ function applyFx(g, p, fx, x) {
       case "kill": (Array.isArray(v) ? v : [v]).forEach((s) => { const n = slot(x, p, s); if (n) { n.alive = false; n.deadAge = p.age; if (p.partner && p.partner.npc === n.id) p.partner = null; } }); break;
       case "drop": (Array.isArray(v) ? v : [v]).forEach((s) => { const n = slot(x, p, s); if (n) { if (n.kind === "partner" || n.kind === "spouse") { n.kind = "ex"; if (p.partner && p.partner.npc === n.id) { p.partner = null; } } else if (n.kind !== "mere" && n.kind !== "pere") n.kind = "ex"; n.close = Math.min(n.close, 15); } }); break;
       case "out": (Array.isArray(v) ? v : [v]).forEach((s) => { const n = slot(x, p, s); if (n) require("./proche").pushOut(g, p, n); }); break;
+      case "vanish": (Array.isArray(v) ? v : [v]).forEach((s) => { const n = slot(x, p, s); if (n && n.kind === "crush") p.npcs = p.npcs.filter((q) => q !== n); }); break;
       case "back": (Array.isArray(v) ? v : [v]).forEach((s) => { const n = slot(x, p, s); if (n && n.alive) { n.out = false; n.close = Math.max(n.close, 35); } }); break;
       case "run": break;
       case "becomes":
@@ -170,6 +171,8 @@ function applyFx(g, p, fx, x) {
       case "later": {
         (Array.isArray(v) ? v : [v]).forEach((l) => {
           if (l.p !== undefined && rng() >= l.p) return;
+          // les suites liées à des proches secondaires sont rares, voir proche.allowEcho
+          if (/^proche_/.test(l.id) && !require("./proche").allowEcho(g, p, slot(x, p, "proche"), l.id)) return;
           const d = Array.isArray(l.in) ? l.in[0] + Math.floor(rng() * (l.in[1] - l.in[0] + 1)) : (l.in || 1);
           p.queue.push({ id: l.id, at: p.age + Math.max(1, d), slots: l.keep ? serializeSlots(x) : null, because: becauseText(p, x, l, d) });
         });

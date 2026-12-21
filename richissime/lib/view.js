@@ -58,8 +58,8 @@ function pubPlayer(g, q, viewerSeat, extra) {
     net: w.net, tier: w.tier, tierK: w.k, bot: !!q.bot, auto: !!q.auto, you: q.seat === viewerSeat,
     ready: g.phase === "agenda" || g.phase === "recap" ? !!q.ready : g.phase === "event" ? !!q.eventsDone : false,
     kids: q.npcs.filter((n) => n.kind === "child" && n.alive).length,
-    persoTag: q.alive && q.age <= 10 && q.bot ? require("./persona").tag(q) : null,
-    giftTag: q.alive && q.age <= 10 && R.GIFTS[q.gift] ? { ic: R.GIFTS[q.gift].ic, l: R.GIFTS[q.gift].l, adj: R.GIFTS[q.gift].adj } : null,
+    persoTag: q.alive && g.round <= 3 && q.bot ? require("./persona").tag(q) : null,
+    giftTag: q.alive && g.round <= 3 && R.GIFTS[q.gift] ? { ic: R.GIFTS[q.gift].ic, l: R.GIFTS[q.gift].l, adj: R.GIFTS[q.gift].adj } : null,
     cause: q.death ? q.death.cause : null, deathAge: q.death ? q.death.age : null, survivor: !!(q.death && q.death.survivor),
   };
   if (extra && extra[q.seat]) Object.assign(o, extra[q.seat]);
@@ -75,7 +75,7 @@ function meView(g, p) {
     seat: p.seat, name: p.name, gender: p.gender, avatar: p.avatar, alive: p.alive, age: p.age, gift: p.gift, city: p.city,
     stats: Object.keys(R.STATS).map((k) => ({ id: k, l: R.STATS[k].l, ic: R.STATS[k].ic, v: Math.round(p.stats[k]) })),
     traits: Object.keys(R.TRAITS).map((k) => ({ id: k, l: R.TRAITS[k].l, ic: R.TRAITS[k].ic, v: Math.round(p.traits[k]) })),
-    liquid: require("./stake").liquidity(p), cash: Math.round(p.cash), dirty: Math.round(p.dirty || 0), org: p.org ? { name: p.org.name, rank: require("./justice").rankLabel(p) } : null, pris: p.prison && p.pris ? { gang: p.pris.gang, rep: Math.round(p.pris.rep), plan: Math.round(p.pris.plan), dossier: Math.round(p.pris.dossier), bribed: p.pris.bribed } : null, debt: Math.round(p.debt), net: nw, tier: C.wealthTier(nw).l, tierK: C.wealthTier(nw).k,
+    liquid: require("./stake").liquidity(p), stakeCap: require("./stake").capacity(p), cash: Math.round(p.cash), dirty: Math.round(p.dirty || 0), org: p.org ? { name: p.org.name, rank: require("./justice").rankLabel(p) } : null, pris: p.prison && p.pris ? { gang: p.pris.gang, rep: Math.round(p.pris.rep), plan: Math.round(p.pris.plan), dossier: Math.round(p.pris.dossier), bribed: p.pris.bribed } : null, debt: Math.round(p.debt), net: nw, tier: C.wealthTier(nw).l, tierK: C.wealthTier(nw).k,
     home: p.home, prison: p.prison ? { left: p.prison.left, total: p.prison.total } : null, record: p.record,
     retired: !!p.retired, pension: Math.round(p.pension || 0),
     job: p.job ? { title: p.job.title + (p.job.club ? " · " + p.job.club : ""), salary: p.job.salary, level: p.job.level, since: p.job.since, perf: Math.round(p.job.perf), track: T.l, ic: T.ic, illicit: !!T.illicit, next: T.levels[p.job.level + 1] ? T.levels[p.job.level + 1][0] : null, levels: T.levels.map((l) => l[0]) } : null,
@@ -129,12 +129,12 @@ function recapGroups(lines) {
 const PLC = require("./placements");
 function ventureSheet(a) {
   const v = a.venture; const mg = PLC.MGR[v.mgr] || PLC.MGR.hon;
-  const CAT = { commerce: "Commerce", terres: "Terres", collection: "Collection", club: "Club de sport", ressource: "Ressources", pret: "Prêt au noir" };
+  const CAT = { commerce: "Commerce", terres: /^foret/.test(v.type) ? "Forêt" : "Terres", collection: "Collection", club: "Club de sport", ressource: "Ressources", pret: "Prêt au noir" };
   return { cat: v.cat, catL: CAT[v.cat] || "Placement", mgr: v.mgr, mgrL: mg.l, since: v.since, last: v.lastProfit === undefined ? null : v.lastProfit, log: v.log.slice(), info: a.info || "", level: v.level, city: v.city, producing: !!v.producing, canDrill: v.cat === "ressource", hasMgr: v.cat !== "collection" && v.cat !== "pret" };
 }
 function financeInfo(g, p) {
   return {
-    kinds: R.INVEST_KINDS.map((k) => { const K = R.ASSET_KINDS[k]; return { id: k, l: K.l, ic: K.ic, rate: K.g, vol: K.v, risk: K.risk, d: K.d || "", jackpot: K.jackpot ? K.jackpot[1] : 0, jackpotP: K.jackpot ? K.jackpot[0] : 0, fee: k === "startup" ? 0.1 : 0 }; }),
+    kinds: R.INVEST_KINDS.map((k) => { const K = R.ASSET_KINDS[k]; const RS = R.returnStats()[k]; return { id: k, l: K.l, ic: K.ic, rate: Math.round(RS.mean * 1000) / 1000, loss: Math.round(RS.loss * 10), worst: Math.round(RS.worst * 100), best: Math.round(RS.best * 100), vol: K.v, risk: K.risk, d: K.d || "", jackpot: K.jackpot ? K.jackpot[1] : 0, jackpotP: K.jackpot ? K.jackpot[0] : 0, fee: k === "startup" ? 0.1 : 0 }; }),
     lifestyles: [],
     cache: (p.dirty || 0) > 0 || p.org || p.flags.mafia ? { dirty: Math.round(p.dirty || 0), auto: !p.noAutoLaunder, spendLeft: Math.max(0, require("./justice").DIRTY_SPEND_CAP - (p.dirtySpent || 0)), channels: Object.keys(require("./justice").CHANNELS).map((k) => { const c = require("./justice").CHANNELS[k]; return { id: k, l: c.l, ic: c.ic, fee: Math.round(c.fee * (require("./justice").feeFactor ? require("./justice").feeFactor(p) : 1) * 1000) / 10, d: c.d }; }) } : null,
     canInherit: !!g.settings.inheritance,
@@ -319,7 +319,7 @@ function proInfo(g, p) {
   return {
     contexts: ctxs, main,
     meters: { skill: Math.round(S.skill), net: Math.round(S.net), rep: Math.round(S.rep), heat: Math.round(S.heat), showHeat: illegal || S.heat > 0 },
-    options: g.availablePro(p).map((pr) => ({ id: pr.id, l: pr.l, ic: pr.ic, d: pr.d, cost: pr.cost || 0, step: !!pr.step, ill: !!pr.ill, risk: pr.risk === undefined ? -1 : pr.risk, gain: pr.gain || "", build: pr.build || "" })),
+    options: g.availablePro(p).map((pr) => ({ gift: require("./gifts").fits(p, pr), id: pr.id, l: pr.l, ic: pr.ic, d: pr.d, cost: pr.cost || 0, step: !!pr.step, ill: !!pr.ill, risk: pr.risk === undefined ? -1 : pr.risk, gain: pr.gain || "", build: pr.build || "" })),
     spe: p.spe ? { l: p.spe.l, ic: p.spe.ic, xp: p.spe.xp, done: !!p.spe.done } : null,
   };
 }
@@ -339,11 +339,12 @@ function getStateFor(g, seat, now) {
   st.scene = sceneView(g, p);
   if (g.phase === "agenda") {
     st.agenda = {
-      ready: !!p.ready, cap: p.cap || null, plan: p.plan ? { project: p.plan.project, social: p.plan.social || null, pro: p.plan.pro || null, proche: p.plan.proche || null, company: p.plan.company || null } : null,
+      ready: !!p.ready, cap: p.cap || null, plan: p.plan ? { project: p.plan.project, social: p.plan.social || null, pro: p.plan.pro || null, proche: p.plan.proche || null, company: p.plan.company || null, gestion: p.plan.gestion || null } : null,
+      gestion: require("./gestion").offer(g, p),
       societes: require("./societes").offer(g, p),
       proches: PROCHE.offer(g, p).map((o) => Object.assign(o, { label: relLabel({ kind: o.kind, gender: (p.npcs.find((x) => x.id === o.npc) || {}).gender }), ic: KIND_ICON[o.kind] || "🙂" })),
       pro: proInfo(g, p),
-      projects: g.availableProjects(p).map((pr) => ({ id: pr.id, l: pr.l, ic: pr.ic, d: pr.d, cost: pr.cost || 0, step: !!pr.step })),
+      projects: g.availableProjects(p).map((pr) => ({ id: pr.id, l: pr.l, ic: pr.ic, d: pr.d, cost: pr.cost || 0, step: !!pr.step, gift: require("./gifts").fits(p, pr) })),
       finance: financeInfo(g, p), social: socialInfo(g, p),
     };
   }

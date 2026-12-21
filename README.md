@@ -2141,3 +2141,29 @@ Troisième partie, elle ne contient que ce fichier d'explications, avec le déta
 ### Ce qu'il faut déposer sur GitHub
 - Les fichiers du ZIP picuite-games-v79, en gardant leurs dossiers. Rien à supprimer.
 - Nouveaux fichiers, richissime/lib/stake.js, richissime/lib/minigames2.js, richissime/lib/societes.js, richissime/lib/live.js, richissime/lib/social_actions/40_mises_et_defis.js, richissime/lib/content/84_plans.js, richissime/public/js/live.js.
+
+
+## Quatre-vingtième mise à jour, Richissime Destiny, cohérence, relations, biens, enchères et mises
+
+### Ce qui change
+- Prénoms et sexe. Chaque proche et chaque joueur automatique garde toujours le même sexe, celui de son prénom. Quand une scène écrite au masculin ou au féminin tombe sur quelqu'un de l'autre sexe, le jeu choisit une personne du bon sexe ou accorde les pronoms. Nouveau fichier richissime/lib/genre.js.
+- Don de naissance. Le jeu te tire doucement vers ton don, un peu plus de projets, de scènes et d'actions qui lui correspondent, sans jamais forcer. Le don et le caractère des joueurs automatiques sont de nouveau affichés pendant les trois premières années, dans le panneau des joueurs, et un projet qui colle à ton don porte la pastille « Ton don ».
+- Flirts. Une personne proposée par le jeu n'entre plus dans les proches si tu refuses, remets à plus tard, annules le rendez-vous ou fuis. Elle disparaît.
+- Relations. Tes proches et tous les autres joueurs sont affichés ensemble. Tu touches une personne et tu vois toutes les actions possibles avec elle, rangées par thème, même avec un meilleur ami ou ton amour. Les actions tirées pour toi cette année portent une étoile. Seules quelques actions restent propres à une situation. Les liens positifs démarrent plus vite.
+- Argent et biens. Plus de commerces, de fermes ni de vignobles. Restent les forêts, les collections, les clubs de sport et les concessions. Chaque bien a un bouton « Gérer » avec quatre idées par an, qui marchent une fois sur deux ou sur trois, et que tu gères toi-même. Elles peuvent faire décoller ou flopper le bien. Nouveau fichier richissime/lib/gestion.js.
+- Rendements. Le gain moyen monte maintenant avec le risque, du livret à 2 % jusqu'aux produits à effet de levier. Chaque placement affiche aussi le nombre d'années perdantes sur dix, et le pire et le meilleur cas d'une année sur dix. Les gros lots des cryptos et des produits à effet de levier sont plus rares.
+- Enchères. Seulement à partir de 50 000 €. Fourchettes beaucoup plus larges, jamais centrées, avec un nom qui suit la largeur réelle. Les robots misent au fil du temps, chacun à son rythme, avec un plafond secret, et se couchent quand le prix le dépasse. Bouton « Me coucher ». Chrono plus court, 25 secondes puis 8 secondes après chaque mise. Beaucoup moins de lots surprise.
+- Mises. Un seul champ de montant. Tu peux miser plus que ton argent disponible, jusqu'à ton patrimoine. Si tu perds, la banque te prête la différence. Les robots proposent bien plus de parties de blackjack, poker, dés, portefeuille et quête, acceptent de gros paris selon leur caractère et certains s'endettent pour jouer.
+- Récap de l'année. Revenus, dépenses, impôts déjà retirés, placements et patrimoine sont en haut, en chiffres.
+- Rappels « parce que tu as choisi ». Les suites liées à des proches secondaires sont devenues rares. Elles ne concernent que les liens forts, jamais deux en même temps, et reviennent de moins en moins. Les échos de tes vrais choix de vie sont plus variés, dix-sept nouvelles scènes, et une scène déjà vue ne revient presque plus dans la même vie.
+
+### Vérifié
+- Dix parties de bots complètes, six en année par année et quatre en deux ans par deux ans, sans erreur.
+- Une simulation de 14 parties sans faute de genre. Une enchère simulée en temps réel avec un humain qui mise, qui se couche et qui ne fait rien. Une simulation de gestion de biens. Les rendements calculés par tirage au sort.
+- À l'écran sur ordinateur et sur un écran de 390 pixels sans défilement latéral, une enchère avec le bouton Me coucher, l'onglet Relations avec tous les joueurs, le panneau Gérer, les rendements, le champ de mise et le récap.
+- Aucun deux-points dans les textes.
+- Non vérifié, un vrai téléphone, Render, et une longue partie entre plusieurs vrais joueurs. Les actions propres à une situation, comme le témoin de mariage, n'ont pas été revues une par une.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v80, en gardant leurs dossiers. Rien à supprimer.
+- Nouveaux fichiers, richissime/lib/genre.js et richissime/lib/gestion.js.

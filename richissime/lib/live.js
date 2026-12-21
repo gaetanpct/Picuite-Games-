@@ -10,7 +10,8 @@ const STK = require("./stake");
 const SK = require("./socialkit");
 
 const pick = (rng, a) => a[Math.floor(rng() * a.length)];
-const FIRST_MS = 30000, BID_MS = 10000, HOLD_MS = 7000, VOTE_MS = 35000;
+const FIRST_MS = 25000, BID_MS = 8000, HOLD_MS = 7000, VOTE_MS = 35000;
+const MIN_LOT = 50000; // aucune enchère sous ce montant
 
 const TABLE_LOTS = [
   { name: "Un domaine viticole", ic: "🍇", kind: "immo", f: [0.8, 2.2] },
@@ -28,14 +29,19 @@ const TABLE_LOTS = [
 const KIND_IC = { immo: "🏠", art: "🖼️", entreprise: "🏭", loufoque: "🦄" };
 
 const nice = (v) => STK.nice(Math.max(10, v));
-// fourchette publique autour de la valeur vraie, parfois très serrée, parfois très large, jamais centrée exactement
+// fourchette publique autour de la valeur vraie. Les bornes sont tirées chacune de leur côté, jamais centrées.
+// Le nom de l'estimation vient de la largeur réelle, bas contre haut.
 function fourchette(rng, value) {
-  const r = rng(); let w, label;
-  if (r < 0.3) { w = 0.05 + rng() * 0.05; label = "Estimation précise"; }
-  else if (r < 0.7) { w = 0.2 + rng() * 0.15; label = "Estimation moyenne"; }
-  else { w = 0.45 + rng() * 0.25; label = "Estimation très large"; }
-  const u = rng();
-  return { lo: nice(value * (1 - w * (0.3 + 0.7 * u))), hi: nice(value * (1 + w * (0.3 + 0.7 * (1 - u)))), label };
+  const r = rng(); let lo, hi;
+  if (r < 0.2) { lo = value * (0.82 + rng() * 0.13); hi = value * (1.08 + rng() * 0.14); }
+  else if (r < 0.55) { lo = value * (0.55 + rng() * 0.25); hi = value * (1.3 + rng() * 0.6); }
+  else { lo = value * (0.2 + rng() * 0.3); hi = value * (2 + rng() * 2.8); }
+  lo = nice(lo); hi = Math.max(nice(hi), lo + 10);
+  return { lo, hi, label: labelOf(lo, hi) };
+}
+function labelOf(lo, hi) {
+  const k = hi / Math.max(1, lo);
+  return k <= 1.4 ? "Estimation précise" : k <= 2.2 ? "Estimation moyenne" : k <= 4 ? "Estimation large" : "Estimation très large";
 }
 
 const queue = (g) => (g.liveQueue = g.liveQueue || []);
@@ -45,12 +51,14 @@ const nextId = (g) => (g.liveSeq = (g.liveSeq || 0) + 1);
 // ---------- ce qui peut être mis aux enchères ----------
 function queueEstate(g, p, net) {
   const share = Math.floor(Math.max(0, net) * 0.25);
-  if (share < 2000) return;
+  if (share < MIN_LOT) return;
   queue(g).push({ type: "estate", name: "25 % de l'héritage de " + p.name, ic: "🪦", desc: "Un quart du patrimoine final de " + p.name + ". La somme que tu mises est perdue pour tout le monde, seul l'héritage compte.", value: share, deceased: p.seat });
 }
 function queueAsset(g, p, asset) {
+  if (asset.value < MIN_LOT) return false;
   queue(g).push({ type: "asset", name: asset.name, ic: KIND_IC[asset.kind] || "🏷️", desc: p.name + " met ce bien en vente. Le prix final lui revient, moins 5 % de frais.", value: asset.value, seller: p.seat, assetId: asset.id });
   asset.onAuction = true;
+  return true;
 }
 function queueShare(g, co, p) {
   const SOC = require("./societes");
@@ -59,14 +67,14 @@ function queueShare(g, co, p) {
 function rollTable(g) {
   const elig = g.alivePlayers().filter((p) => p.age >= 16 && !p.prison);
   if (elig.length < 2) return;
-  if (g.lastTableLot !== undefined && g.round - g.lastTableLot < 4) return;
-  if (g.rng() > 0.14) return;
+  if (g.lastTableLot !== undefined && g.round - g.lastTableLot < 8) return;
+  if (g.rng() > 0.06) return;
   g.lastTableLot = g.round;
   const nets = elig.map((p) => Math.max(1000, C.netWorth(p))).sort((a, b) => a - b);
-  const ref = Math.max(8000, nets[Math.floor(nets.length / 2)] * 0.5);
+  const ref = Math.max(90000, nets[Math.floor(nets.length / 2)] * 0.5);
   const lot = pick(g.rng, TABLE_LOTS);
   const f = lot.f[0] * Math.pow(lot.f[1] / lot.f[0], g.rng());
-  queue(g).push({ type: "table", name: lot.name, ic: lot.ic, desc: "Une vente aux enchères publique, ouverte à toute la table.", value: nice(ref * f), kind: lot.kind });
+  queue(g).push({ type: "table", name: lot.name, ic: lot.ic, desc: "Une vente aux enchères publique, ouverte à toute la table.", value: Math.max(MIN_LOT, nice(ref * f)), kind: lot.kind });
 }
 
 // ---------- ouverture ----------
@@ -75,25 +83,29 @@ function bidders(g, lot) {
 }
 function build(g, q) {
   // une enchère n'a de sens que s'il y a au moins un acheteur possible
-  const value = Math.max(100, q.value);
+  const value = Math.max(MIN_LOT, q.value);
   const fr = fourchette(g.rng, value);
-  const start = nice(fr.lo * 0.25);
+  const start = nice(fr.lo * 0.4);
   const a = { id: nextId(g), kind: "auction", state: "live", type: q.type, name: q.name, ic: q.ic, desc: q.desc, value, lo: fr.lo, hi: fr.hi, label: fr.label, start, price: 0, leader: null, history: [],
     seller: q.seller === undefined ? null : q.seller, deceased: q.deceased === undefined ? null : q.deceased, assetId: q.assetId, co: q.co, akind: q.kind, bots: {}, result: null };
   const bs = bidders(g, a);
   if (!bs.length || !bs.some((p) => STK.liquidity(p) >= start)) return null;
-  // les robots ne connaissent que la fourchette
+  // les robots ne connaissent que la fourchette. Chacun s'en fait son idée, entre les bornes, sans viser le milieu.
+  a.folded = {}; a.log = [];
   bs.forEach((p) => {
     if (!g.controlled(p)) return;
-    const est = fr.lo + (fr.hi - fr.lo) * (0.1 + 0.8 * g.rng());
-    const greed = 0.75 + g.rng() * 0.4 + (p.traits.ambition - 50) / 350 + (p.traits.courage - 50) / 500;
-    const budget = STK.liquidity(p) * (0.3 + g.rng() * 0.35);
+    if (g.rng() < 0.15) return; // certains ne s'intéressent pas à ce lot
+    const u = 0.1 + 0.8 * g.rng();
+    const est = fr.lo * Math.pow(fr.hi / Math.max(1, fr.lo), u);
+    const greed = 0.8 + g.rng() * 0.4 + (p.traits.ambition - 50) / 350 + (p.traits.courage - 50) / 500;
+    const budget = STK.liquidity(p) * (0.3 + g.rng() * 0.4);
     const max = Math.min(est * greed, budget);
-    if (max >= start * 1.1) a.bots[p.seat] = Math.floor(max);
+    const tempo = Math.max(0.6, 1.1 - (p.traits.courage - 50) / 160 + (g.rng() - 0.5) * 0.5);
+    if (max >= start * 1.1) a.bots[p.seat] = { max: Math.floor(max), tempo, out: false, next: 0 };
   });
   const now = g.now(), ts = g.timeScale;
+  Object.keys(a.bots).forEach((k) => { const b = a.bots[k]; b.next = now + (2500 + g.rng() * 6500) * b.tempo * ts; });
   a.endAt = now + FIRST_MS * ts;
-  a.botAt = Object.keys(a.bots).length ? now + (2500 + Math.floor(g.rng() * 3500)) * ts : Infinity;
   a.at = now;
   return a;
 }
@@ -111,13 +123,21 @@ function open(g) {
 // ---------- enchères ----------
 const minStep = (a) => Math.max(10, nice(a.price * 0.03));
 const minNext = (a) => (a.price > 0 ? a.price + minStep(a) : a.start);
+const speedOf = (g, a) => (g.alivePlayers().some((p) => !g.controlled(p) && !a.folded[p.seat] && a.seller !== p.seat) || !g.alivePlayers().some((p) => !g.controlled(p)) ? 1 : 0.3);
+function humansIn(g, a) { return bidders(g, a).filter((p) => !g.controlled(p) && !a.folded[p.seat]); }
 function placeBid(g, a, seat, amount, at) {
+  const prev = a.leader;
   a.price = amount; a.leader = seat;
   a.history.push({ seat, amount });
-  const now = at === undefined ? g.now() : at;
-  a.endAt = Math.max(a.endAt, now + BID_MS * g.timeScale);
-  a.botAt = Math.min(a.botAt === Infinity ? Infinity : a.botAt, now + (1400 + Math.floor(g.rng() * 2400)) * g.timeScale);
-  if (Object.keys(a.bots).length && a.botAt === Infinity) a.botAt = now + (1400 + Math.floor(g.rng() * 2400)) * g.timeScale;
+  a.log.push({ seat, amount });
+  const now = at === undefined ? g.now() : at, ts = g.timeScale, sp = speedOf(g, a);
+  a.endAt = Math.max(a.endAt, now + BID_MS * ts * (sp < 1 ? 0.6 : 1));
+  // les robots réagissent chacun à leur rythme, jamais tous d'un coup
+  Object.keys(a.bots).forEach((k) => {
+    const b = a.bots[k]; if (b.out || Number(k) === seat) return;
+    const react = (Number(k) === prev ? 1500 + g.rng() * 3300 : 1000 + g.rng() * 3600) * b.tempo * ts * sp;
+    b.next = now + react;
+  });
 }
 function act(g, seat, id, action, arg) {
   if (g.phase !== "live") return { ok: false, error: "Pas d'enchère en cours." };
@@ -126,8 +146,18 @@ function act(g, seat, id, action, arg) {
   if (it.kind === "trial") return voteTrial(g, it, seat, arg);
   const a = it; const p = g.players[seat];
   if (a.state !== "live") return { ok: false, error: "La vente est terminée." };
-  if (action !== "bid") return { ok: false, error: "Action inconnue." };
   if (!p || !p.alive || p.prison || a.seller === seat) return { ok: false, error: "Tu ne peux pas enchérir ici." };
+  if (action === "fold") {
+    if (a.folded[seat]) return { ok: true };
+    if (a.leader === seat) return { ok: false, error: "Tu es en tête, tu ne peux pas te coucher." };
+    a.folded[seat] = true; a.log.push({ seat, fold: true });
+    // s'il n'y a plus d'humain en jeu, les robots accélèrent
+    const now = g.now(), sp = speedOf(g, a);
+    if (sp < 1) Object.keys(a.bots).forEach((k) => { const b = a.bots[k]; if (b.next > now) b.next = now + (b.next - now) * sp; });
+    return { ok: true };
+  }
+  if (action !== "bid") return { ok: false, error: "Action inconnue." };
+  if (a.folded[seat]) return { ok: false, error: "Tu t'es couché, tu ne peux plus miser sur ce lot." };
   if (a.leader === seat) return { ok: false, error: "Tu es déjà en tête." };
   const amount = Math.floor(Number(arg));
   if (!(amount >= minNext(a))) return { ok: false, error: "Il faut miser au moins " + C.fmt(minNext(a)) + "." };
@@ -135,14 +165,24 @@ function act(g, seat, id, action, arg) {
   placeBid(g, a, seat, amount);
   return { ok: true };
 }
-function botBid(g, a, at) {
-  const cand = Object.keys(a.bots).map(Number).filter((s) => s !== a.leader && g.players[s].alive && a.bots[s] >= minNext(a));
-  if (!cand.length) { a.botAt = Infinity; return false; }
-  const s = pick(g.rng, cand);
-  const step = Math.max(minStep(a), nice(Math.max(a.price, a.start) * (0.03 + g.rng() * 0.1)));
-  const amt = Math.min(a.bots[s], a.price > 0 ? a.price + step : a.start + Math.round(step * g.rng()));
-  placeBid(g, a, s, Math.max(amt, minNext(a)), at);
-  return true;
+// fait avancer les robots jusqu'à l'instant t. Un robot dont le plafond est dépassé se couche.
+function stepBots(g, a, t, force) {
+  let guard = 0, changed = false;
+  while (a.state === "live" && guard++ < 600) {
+    let best = null;
+    Object.keys(a.bots).forEach((k) => { const b = a.bots[k]; if (b.out || Number(k) === a.leader || !g.players[k].alive) return; if (!best || b.next < best.b.next) best = { seat: Number(k), b }; });
+    if (!best) break;
+    const at = best.b.next;
+    if ((!force && at > t) || (at >= a.endAt && !force)) break;
+    const need = minNext(a);
+    if (need > best.b.max) { best.b.out = true; a.log.push({ seat: best.seat, fold: true }); changed = true; if (force && !Object.values(a.bots).some((b) => !b.out)) break; continue; }
+    if (g.rng() < 0.1) { best.b.next = at + (1500 + g.rng() * 3500) * best.b.tempo * g.timeScale; continue; }
+    const step = Math.max(minStep(a), nice(Math.max(a.price, a.start) * (0.04 + g.rng() * 0.11)));
+    const amt = Math.min(best.b.max, a.price > 0 ? a.price + step : a.start + Math.round(step * g.rng()));
+    placeBid(g, a, best.seat, Math.max(amt, need), at);
+    best.b.next = Infinity; changed = true;
+  }
+  return changed;
 }
 function finishAuction(g, a) {
   a.state = "done";
@@ -290,9 +330,15 @@ function tick(g, t) {
       break;
     }
     // enchère, les robots enchérissent à leur rythme, même si l'horloge a sauté de plusieurs secondes
-    let guard = 0;
-    while (it.state === "live" && it.botAt <= t && it.botAt < it.endAt && guard++ < 300) { const at = it.botAt; if (botBid(g, it, at)) changed = true; else break; }
-    if (it.state === "live" && t >= it.endAt) { finishAuction(g, it); changed = true; }
+    if (it.state === "live") {
+      const noHuman = !g.alivePlayers().some((p) => !g.controlled(p));
+      if (noHuman) { stepBots(g, it, t, true); finishAuction(g, it); changed = true; break; }
+      if (stepBots(g, it, t, false)) changed = true;
+      // quand tous les autres se sont couchés, le tour se termine plus vite
+      const others = bidders(g, it).filter((p) => p.seat !== it.leader && ((g.controlled(p) && it.bots[p.seat] && !it.bots[p.seat].out) || (!g.controlled(p) && !it.folded[p.seat])));
+      if (it.leader !== null && !others.length && it.endAt > t + 2500 * g.timeScale) { it.endAt = t + 2500 * g.timeScale; changed = true; }
+      if (t >= it.endAt) { finishAuction(g, it); changed = true; }
+    }
     break;
   }
   return changed;
@@ -312,8 +358,8 @@ function viewFor(g, seat) {
   const nm = (s) => (s === null || s === undefined ? null : { seat: s, name: g.players[s].name });
   const liq = p && p.alive ? STK.liquidity(p) : 0;
   return { done, cur: { kind: "auction", id: cur.id, state: cur.state, ic: cur.ic, name: cur.name, desc: cur.desc, lo: cur.lo, hi: cur.hi, label: cur.label, start: cur.start, price: cur.price, leader: nm(cur.leader), seller: nm(cur.seller),
-    history: cur.history.slice(-6).map((h) => ({ name: g.players[h.seat].name, amount: h.amount, you: h.seat === seat })).reverse(), endAt: cur.endAt, minNext: minNext(cur), minStep: minStep(cur), liquidity: liq,
-    canBid: cur.state === "live" && !!p && p.alive && !p.prison && cur.seller !== seat && cur.leader !== seat, iLead: cur.leader === seat, result: cur.result,
-    bidders: bidders(g, cur).map((q) => ({ name: q.name, you: q.seat === seat })) } };
+    history: cur.log.slice(-8).map((h) => ({ name: g.players[h.seat].name, amount: h.amount || 0, fold: !!h.fold, you: h.seat === seat })).reverse(), endAt: cur.endAt, minNext: minNext(cur), minStep: minStep(cur), liquidity: liq,
+    canBid: cur.state === "live" && !!p && p.alive && !p.prison && cur.seller !== seat && cur.leader !== seat && !cur.folded[seat], iLead: cur.leader === seat, folded: !!cur.folded[seat], canFold: cur.state === "live" && !!p && p.alive && !p.prison && cur.seller !== seat && cur.leader !== seat && !cur.folded[seat], result: cur.result, span: FIRST_MS * g.timeScale,
+    bidders: bidders(g, cur).map((q) => ({ name: q.name, you: q.seat === seat, out: !!cur.folded[q.seat] || !!(cur.bots[q.seat] && cur.bots[q.seat].out) })) } };
 }
 module.exports = { queueEstate, queueAsset, queueShare, queueTrial, canTrial, rollTable, pending, open, act, tick, viewFor, fourchette, lives, minNext };

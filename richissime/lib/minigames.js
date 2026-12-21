@@ -52,7 +52,7 @@ function stageDeadline(g, m) {
 
 function queue(g, f, t, game, amount) {
   g.minis = g.minis || [];
-  const amt = Math.max(0, Math.min(Math.floor(amount || 0), STK.liquidity(f), STK.liquidity(t)));
+  const amt = Math.max(0, Math.min(Math.floor(amount || 0), STK.capacity(f), STK.capacity(t)));
   const m = { id: g.minis.length + 1, kind: game, a: f.seat, b: t.seat, amount: amt, state: "play", deck: newDeck(g.rng), hands: {}, log: [], result: null, round: g.round };
   m.hands[f.seat] = []; m.hands[t.seat] = [];
   if (SIM[game]) { m.moves = {}; m.rounds = []; m.score = {}; m.score[f.seat] = 0; m.score[t.seat] = 0; m.stage = "jeu"; m.stood = {}; }

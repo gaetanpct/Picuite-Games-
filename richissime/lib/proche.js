@@ -30,7 +30,23 @@ function couple(g, p, n, base) {
 }
 
 // programme une suite des années plus tard, avec le rappel « parce que tu as choisi de ... »
+// Les proches sont surtout des personnages secondaires. Leurs suites restent rares, réservées aux liens forts,
+// jamais deux en même temps, et plus on en a déjà vu, moins elles reviennent.
+const STRONG = ["partner", "spouse", "mere", "pere", "child", "bestfriend"];
+function allowEcho(g, p, n, id) {
+  if (!n) return false;
+  const m = p.mem || (p.mem = {});
+  const strong = STRONG.includes(n.kind) || (n.kind === "ex" && n.close >= 55) || (n.close >= 80);
+  if ((p.queue || []).some((q) => /^proche_/.test(q.id))) return false;
+  if (m.procheEchoAt !== undefined && p.age - m.procheEchoAt < 8) return false;
+  const seen = (m.procheEchoN = m.procheEchoN || {});
+  const prob = (strong ? 0.35 : 0.06) * Math.pow(0.5, seen[id] || 0);
+  if (g.rng() >= prob) return false;
+  seen[id] = (seen[id] || 0) + 1; m.procheEchoAt = p.age;
+  return true;
+}
 function later(g, p, id, a, b, n, because, extra) {
+  if (!allowEcho(g, p, n, id)) return;
   p.queue.push({ id, at: p.age + a + Math.floor(g.rng() * (b - a + 1)), slots: Object.assign({ proche: n.id }, extra || {}), because: { t: because, age: p.age } });
 }
 const L = (n, m, f) => (n.gender === "f" ? f : m);
@@ -428,4 +444,4 @@ function botPick(g, p, peaceful) {
   for (const x of pool) { r -= x.w; if (r <= 0) return x.sel; }
   return pool.length ? pool[pool.length - 1].sel : null;
 }
-module.exports = { offer, validate, run, botPick, group, sync, pushOut };
+module.exports = { offer, validate, run, botPick, group, sync, pushOut, allowEcho };

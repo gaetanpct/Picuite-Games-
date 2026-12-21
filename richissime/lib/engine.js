@@ -5,6 +5,8 @@
 // ============================================================
 const R = require("./rules");
 const C = require("./core");
+const GEN = require("./genre");
+const GIFTS_M = require("./gifts");
 const FX = require("./fx");
 const kit = require("./content");
 const { POOLS, pick, firstName } = require("./pools");
@@ -16,6 +18,7 @@ const EXP = require("./experience");
 const JU = require("./justice");
 const PROCHE = require("./proche");
 const SOC = require("./societes");
+const GEST = require("./gestion");
 const LIVE = require("./live");
 const GF = require("./gifts");
 const PERSO = require("./persona");
@@ -283,7 +286,7 @@ class Game {
       p.lifeOffer = life.offer(this, p);
       p.proOffer = life.offerPro(this, p);
       if (!p.bot && p.age >= 18) PL.ensureOffers(this, p);
-      p.socialOffer = this.alivePlayers().length > 1 && social.offerActions ? social.offerActions(this, p) : [];
+      p.socialOffer = this.alivePlayers().length > 1 && social.offerActions ? social.offerActions(this, p, !p.bot) : [];
     });
     this.offers = [];
     this.group = null;
@@ -487,9 +490,11 @@ class Game {
       const v = SOC.validate(this, p, plan.company);
       if (v.ok) company = v.sel; else if (strict) return { ok: false, error: v.error || "Action impossible pour la société." };
     }
+    let gestion = null;
+    if (Array.isArray(plan.gestion) && plan.gestion.length) gestion = GEST.validate(this, p, plan.gestion).sel;
     const cap = CAPS[plan.cap] ? plan.cap : (p.cap || null);
     if (cap) p.cap = cap;
-    return { ok: true, plan: { project: project.id, social: act, pro, proche, company, cap } };
+    return { ok: true, plan: { project: project.id, social: act, pro, proche, company, gestion, cap } };
   }
 
   submitAgenda(seat, plan) {
@@ -512,6 +517,7 @@ class Game {
     if (plan.social && plan.social.kind) clean.social = Object.assign({}, plan.social, { kind: String(plan.social.kind).slice(0, 60) });
     if (plan.proche && plan.proche.npc) clean.proche = { npc: String(plan.proche.npc).slice(0, 40), act: String(plan.proche.act || "").slice(0, 40) };
     if (plan.company && plan.company.co) clean.company = { co: String(plan.company.co).slice(0, 40), act: String(plan.company.act || "").slice(0, 40), amount: Number(plan.company.amount) || 0 };
+    if (Array.isArray(plan.gestion)) clean.gestion = plan.gestion.slice(0, 20).map((x) => ({ asset: String(x.asset || "").slice(0, 20), act: String(x.act || "").slice(0, 30) }));
     p.draft = clean;
     return { ok: true };
   }
@@ -573,7 +579,7 @@ class Game {
     const habW = (x) => { if (!H) return 1; const gsum = Math.max(1, Object.values(H.grp).reduce((a, b) => a + b, 0)); return 1 + Math.min(3, (H.proj[x.id] || 0) * 0.8) + 3 * ((H.grp[x.grp] || 0) / gsum); };
     const CP = silent ? CAPS[p.cap] : null;
     const capW = (x) => (!CP ? 1 : (CP.g.test(x.grp || "") ? CP.w : 1) * (CP.avoid && CP.avoid.test(x.grp || "") ? 0.3 : 1) * (CP.routine && x.id === "routine" ? CP.routine : 1));
-    const ws = avail.map((x) => capW(x) * habW(x) * PERSO.grpWeight(p, x.grp) * (x.step ? 3 : 1) * (/mafia|monter_en_grade|prendre_la_tete|cartel_|pari_fou/.test(x.id) ? AI.ill * 1.5 : 1) * (x.id === "routine" ? 0.3 : 1) * (x.cost && x.cost > p.cash * 0.5 ? 0.3 : 1));
+    const ws = avail.map((x) => capW(x) * habW(x) * PERSO.grpWeight(p, x.grp) * GIFTS_M.pull(p, x) * (x.step ? 3 : 1) * (/mafia|monter_en_grade|prendre_la_tete|cartel_|pari_fou/.test(x.id) ? AI.ill * 1.5 : 1) * (x.id === "routine" ? 0.3 : 1) * (x.cost && x.cost > p.cash * 0.5 ? 0.3 : 1));
     let r = rng() * ws.reduce((a, b) => a + b, 0), pr = avail[avail.length - 1];
     for (let i = 0; i < avail.length; i++) { r -= ws[i]; if (r <= 0) { pr = avail[i]; break; } }
     // pendant les années silencieuses, on garde le cap choisi par le joueur quand c'est encore possible
@@ -599,7 +605,7 @@ class Game {
     let proche = null;
     if (!careful || rng() < 0.3) proche = PROCHE.botPick(this, p, careful);
     const company = SOC.botPick(this, p);
-    p.plan = { project: pr.id, social: act, pro, proche, company };
+    p.plan = { project: pr.id, social: act, pro, proche, company, gestion: GEST.botPick(this, p) };
     p.ready = true;
   }
 
@@ -609,7 +615,7 @@ class Game {
       if (!p.plan) {
         // joueur trop lent : on retient ses clics non validés, sinon une année tranquille
         const b = p.draft && !this.controlled(p) ? this._buildPlan(p, p.draft, false) : null;
-        if (b && b.ok && (b.plan.project !== "routine" || b.plan.social || b.plan.pro || b.plan.proche || b.plan.company)) {
+        if (b && b.ok && (b.plan.project !== "routine" || b.plan.social || b.plan.pro || b.plan.proche || b.plan.company || (b.plan.gestion && b.plan.gestion.length))) {
           p.plan = b.plan;
           p.yearLog.push("⏱️ Le temps était écoulé. Tes choix non validés ont été retenus pour cette année.");
           p.missed = 0;
@@ -700,8 +706,13 @@ class Game {
   _planEcho(p, pr) {
     try {
       const pending = p.queue.filter((q) => /^echo_/.test(q.id));
-      if (pending.length >= 2 || p.prison || this.rng() > 0.28) return;
-      const cands = kit.EVENTS.filter((e) => e.echo === pr.grp && !pending.some((q) => q.id === e.id) && !(p.seen && p.seen[e.id] && this.round - p.seen[e.id] < 6));
+      // un écho vient d'un vrai choix de vie. Pas de choix sans relief, et jamais plus de deux en attente
+      if (pending.length >= 2 || p.prison || pr.id === "routine" || this.rng() > 0.3) return;
+      const seen = p.seen || {};
+      const all = kit.EVENTS.filter((e) => e.echo === pr.grp && !pending.some((q) => q.id === e.id));
+      // une scène déjà vue dans cette vie ne revient que si toutes les autres du groupe ont été vues
+      let cands = all.filter((e) => seen[e.id] === undefined);
+      if (!cands.length) cands = all.filter((e) => this.round - seen[e.id] >= 15);
       if (!cands.length) return;
       const e = cands[Math.floor(this.rng() * cands.length)];
       const lab = typeof pr.l === "function" ? pr.l(p, this) : pr.l;
@@ -747,7 +758,7 @@ class Game {
         const a = p.assets.find((x) => x.id === op.id);
         if (!a || a.pool || a.partnerCompany || a.onAuction) return { ok: false, error: "Ce bien ne peut pas être mis aux enchères." };
         if (this.alivePlayers().filter((q) => q !== p).length < 1) return { ok: false, error: "Il faut au moins un autre joueur en vie." };
-        LIVE.queueAsset(this, p, a);
+        if (!LIVE.queueAsset(this, p, a)) return { ok: false, error: "Les enchères commencent à 50 000 € de valeur." };
         p.yearLog.push("🔨 Tu mets " + a.name + " aux enchères. La vente se tient cette année, devant toute la table.");
         return { ok: true };
       }
@@ -805,6 +816,7 @@ class Game {
     let w = e.w === undefined ? 5 : e.w;
     const tags = e.tags || [];
     if (tags.includes("loufoque")) w *= C.lerp([0, 0.35, 1, 2.6], p.cfg.loufoque);
+    w *= GIFTS_M.sceneMult(p, e);
     if (tags.length && tags[0] === p.lastTag) w *= 0.45;
     if (!e.once && p.seen[e.id]) w *= 0.5;
     const nf = e.need && e.need.flag;
@@ -843,6 +855,8 @@ class Game {
   _makeCtx(p, e, prev, saved, preset) {
     const rng = this.rng;
     const x = { slots: {}, vals: {}, next: null };
+    const gan = GEN.analyse(e, C.NPC_ALIAS);
+    if (gan) { x.gwant = gan.want; x.gref = gan.ref; }
     if (prev) { Object.assign(x.slots, prev.slots); Object.assign(x.vals, prev.vals); }
     if (saved) Object.keys(saved).forEach((k) => { const n = p.npcs.find((q) => q.id === saved[k]); if (n) x.slots[k] = n; });
     if (e.who) {
@@ -852,9 +866,9 @@ class Game {
         if (x.slots[slot] && !spec.fresh) return;
         if (spec.fresh) {
           const ag = typeof spec.age === "function" ? spec.age(p, rng, this) : spec.age;
-          const n = C.addNpc(p, rng, spec.kind, { age: ag !== undefined ? ag : p.age + C.rint(rng, -2, 4), close: spec.close !== undefined ? spec.close : C.rint(rng, 20, 50), gender: spec.gender });
+          const n = C.addNpc(p, rng, spec.kind, { age: ag !== undefined ? ag : p.age + C.rint(rng, -2, 4), close: spec.close !== undefined ? spec.close : C.rint(rng, 20, 50), gender: spec.gender || (gan && gan.pick && gan.ref === slot ? gan.want : undefined) });
           x.slots[slot] = n;
-        } else x.slots[slot] = C.getOrMakeNpc(p, rng, spec.kind);
+        } else x.slots[slot] = C.getOrMakeNpc(p, rng, spec.kind, gan && gan.pick && gan.ref === slot ? gan.want : undefined);
       });
     }
     if (e.roll) {

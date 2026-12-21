@@ -624,3 +624,15 @@ html { background: #f3e9cf; }
 .live-hist .you { font-weight: 700; }
 .live-bid { margin-top: 8px; }
 .copanel { margin: 6px 0 10px; padding: 12px; border-radius: 14px; background: #fff; border: 2px dashed var(--line); display: grid; gap: 8px; }
+.plmain .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0; }
+.plmain .tags .pill { font-size: .72rem; padding: 2px 8px; }
+.actgrp { margin: 6px 0; }
+.actgrp > summary { cursor: pointer; font-weight: 800; padding: 6px 2px; list-style: none; }
+.actgrp > summary::before { content: "▸ "; }
+.actgrp[open] > summary::before { content: "▾ "; }
+.gestbox { margin: 4px 0 10px; padding: 10px; border: 1px dashed var(--line, #ccc); border-radius: 12px; background: rgba(255,255,255,.04); }
+.rep-nums.main { grid-template-columns: repeat(2, 1fr); margin: 8px 0 4px; }
+.rep-nums.main .num { padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.04); display: grid; gap: 2px; }
+.rep-nums.main .num b { font-size: 1.15rem; }
+.rep-nums.main .num.pos b { color: var(--good); } .rep-nums.main .num.neg b { color: var(--bad); }
+@media (min-width: 700px) { .rep-nums.main { grid-template-columns: repeat(4, 1fr); } }

@@ -104,7 +104,7 @@ function freshness(p, g, pr) {
 const frac = (seed, str) => { let h = seed | 0; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 2654435761); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return ((h >>> 0) % 10000) / 10000; };
 function tune(g, p, pr) {
   if (p.tasteSeed === undefined) p.tasteSeed = Math.floor(g.rng() * 1e9);
-  let m = (0.45 + frac(p.tasteSeed, pr.id) * 1.3) * (0.55 + frac(p.tasteSeed, "g" + pr.grp) * 1.2);
+  let m = (0.45 + frac(p.tasteSeed, pr.id) * 1.3) * (0.55 + frac(p.tasteSeed, "g" + pr.grp) * 1.2) * require("./gifts").pull(p, pr);
   const cnt = (p.lifeCount && p.lifeCount[pr.id]) || 0;
   m /= 1 + 0.45 * cnt;
   if (p.lifeSeen[pr.id] === undefined) m *= 1.35;

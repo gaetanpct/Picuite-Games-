@@ -28,7 +28,7 @@ reg({ id: "chantage", grp: "coup_bas", ic: "🕶️", l: "Faire chanter", d: "Un
   ] });
 
 reg({ id: "arnaque", grp: "coup_bas", ic: "🎩", l: "Vendre une affaire en or", d: "Un terrain sur la lune, un tableau signé par un ami d'enfance, ou un super plan de retraite. Le charme fait le reste.", hostile: true, mature: true, mode: "direct",
-  ages: [20, 80], w: 4, cool: 4, ok: (g, A, B, b) => b.aff < 70,
+  ages: [20, 80], w: 4, cool: 4, ok: (g, A, B, b) => true,
   direct: [
     { w: 0.55, a: { honnete: -4, bonheur: 3 }, b: { bonheur: -4 }, ta: "$B tombe dans le panneau et sort son chéquier. Tu quittes la table avec le sourire du chat qui a mangé le canari.", tb: "Tu comprends deux jours trop tard que le terrain de $A est sur la lune. Littéralement.", bond: { riv: 14, aff: -12 }, special: "scam" },
     { w: 0.45, a: { repute: -6, bonheur: -3 }, b: { bonheur: 1 }, ta: "$B flaire l'arnaque et appelle un conseiller. Tout le monde est au courant avant la fin de la semaine.", tb: "Tu flaires l'arnaque de $A à trois kilomètres. Tu racontes l'histoire à tous les dîners pendant un mois.", bond: { riv: 12 }, news: "🎩 $A a tenté d'arnaquer $B et s'est ridiculisé(e)." },
@@ -57,7 +57,7 @@ reg({ id: "pari_absurde", grp: "delire", ic: "🎲", l: "Parier sur un détail a
   no: { ta: "$B refuse de parier sur un pigeon. Un homme sans imagination.", bond: { aff: -1 } } });
 
 reg({ id: "chasse_tresor", grp: "delire", ic: "🗺️", l: "Partir à la chasse au trésor", d: "Une carte dessinée à la main, une pelle, et un cœur qui bat plus vite que nécessaire.", loufoque: true,
-  ages: [8, 70], w: 6, cool: 3, ok: (g, A, B, b) => b.aff >= 12,
+  ages: [8, 70], w: 6, cool: 3, ok: (g, A, B, b) => b.aff >= 8,
   yes: [
     { w: 0.25, a: { argent: 900, bonheur: 7 }, b: { argent: 900, bonheur: 7 }, ta: "Vous trouvez un coffre rempli de pièces rouillées, d'un vieux livre et d'une montre. L'antiquaire du coin vous en offre un bon prix.", tb: "Le trésor existe ! Une petite fortune, des pièces rouillées et une montre arrêtée qui vaut très cher.", bond: { aff: 14 }, news: "🗺️ $A et $B ont découvert un vrai trésor." },
     { w: 0.75, a: { bonheur: 5, sport: 1 }, b: { bonheur: 5, sport: 1 }, ta: "Vous creusez pendant des heures et trouvez deux boutons, une cuillère et un caillou intéressant. Ce fut une belle journée.", tb: "Tu creuses avec $A jusqu'à la nuit. Le trésor n'existait pas, mais le sandwich oui.", bond: { aff: 10 } },
@@ -65,7 +65,7 @@ reg({ id: "chasse_tresor", grp: "delire", ic: "🗺️", l: "Partir à la chasse
   no: { ta: "$B pense que les cartes au trésor ne sont jamais fiables. Tu y vas seul, ça n'a pas du tout le même goût.", bond: { aff: -1 } } });
 
 reg({ id: "echange_vies", grp: "delire", ic: "🔄", l: "Échanger de vie pendant une journée", d: "Tu prends son planning, ses habitudes, ses chaussettes. Il ou elle prend les tiennes.", loufoque: true,
-  ages: [14, 90], w: 5, cool: 3, ok: (g, A, B, b) => b.aff >= 14,
+  ages: [14, 90], w: 5, cool: 3, ok: (g, A, B, b) => b.aff >= 8,
   yes: [
     { w: 0.6, a: { intel: 1, bonte: 2, bonheur: 4 }, b: { intel: 1, bonte: 2, bonheur: 4 }, ta: "Tu comprends pourquoi $B est tout le temps fatigué(e). L'inverse est vrai, ce qui rend la soirée plus tendre.", tb: "Vivre la journée de $A te rend admiratif(ve). Et reconnaissant(e) de ta propre routine.", bond: { aff: 15 } },
     { w: 0.4, a: { bonheur: 2, repute: -1 }, b: { bonheur: 2 }, ta: "Ton remplaçant ou remplaçante dit au chef que le café est « surévalué ». Tu récoltes des regards.", tb: "Tu remplaces $A à la réunion et tu prononces le mot « synergie » sans rire. On te félicite.", bond: { aff: 9 } },
@@ -73,7 +73,7 @@ reg({ id: "echange_vies", grp: "delire", ic: "🔄", l: "Échanger de vie pendan
   no: { ta: "$B trouve ta vie bien trop compliquée pour qu'on la prenne en main. Vexant et vrai.", bond: { aff: -1 } } });
 
 reg({ id: "secte_tarte", grp: "delire", ic: "🥧", l: "Fonder la secte de la tarte", d: "Une doctrine simple, un goûter par semaine et une robe de laine à fleurs. L'adhésion est gratuite, la dévotion à la pâte brisée est totale.", loufoque: true,
-  ages: [18, 90], w: 4, cool: 4, ok: (g, A, B, b) => b.aff >= 15 && !b.tags.secte,
+  ages: [18, 90], w: 4, cool: 4, ok: (g, A, B, b) => b.aff >= 8 && !b.tags.secte,
   yes: [
     { w: 0.4, a: { repute: 3, bonheur: 6, sociable: 3, argent: 400 }, b: { repute: 2, bonheur: 6, sociable: 3, argent: 400 }, ta: "La secte attire quarante adeptes dès le premier mois. Les dons affluent, la pâte aussi, et le gourou en chef s'appelle toujours $A.", tb: "La secte de la tarte de $A compte vite quarante fidèles. Tu es nommé(e) grand maître du fruit rouge.", bond: { aff: 12 }, tag: "secte", news: "🥧 $A et $B fondent la secte de la tarte, quarante fidèles déjà." },
     { w: 0.6, a: { bonheur: 4, creatif: 2 }, b: { bonheur: 4, creatif: 2 }, ta: "La secte compte deux membres, un chat et un voisin curieux. C'est suffisant pour un premier goûter.", tb: "Avec $A, la secte de la tarte a des débuts modestes. Mais les tartes sont excellentes.", bond: { aff: 9 }, tag: "secte" },
@@ -97,7 +97,7 @@ reg({ id: "scene_ex", grp: "coup_bas", ic: "🎭", l: "Faire une scène à son e
   ] });
 
 reg({ id: "medisance", grp: "coup_bas", ic: "🐍", l: "Dire du mal dans son dos", d: "Une confidence fausse, un air faussement navré, et la réputation de l'autre qui se dégonfle un peu.", hostile: true, mode: "direct",
-  ages: [12, 100], w: 7, cool: 2, coolPair: 3, ok: (g, A, B, b) => b.aff < 50 || !!b.tags.ex, fit: (g, A, B, b) => 0.8 + b.riv / 40 + (b.tags.ex ? 1 : 0),
+  ages: [12, 100], w: 7, cool: 2, coolPair: 3, ok: (g, A, B, b) => true, fit: (g, A, B, b) => 0.8 + b.riv / 40 + (b.tags.ex ? 1 : 0),
   direct: [
     { w: 0.65, a: { bonheur: 2, honnete: -2 }, b: { repute: -4, bonheur: -3 }, ta: "Tu glisses deux ou trois horreurs sur $B à la bonne personne. Le bruit court plus vite que toi.", tb: "Tu apprends que $A raconte des horreurs sur toi. Tu n'as même pas besoin de savoir lesquelles.", bond: { riv: 9, aff: -6 } },
     { w: 0.35, a: { repute: -5, bonheur: -3 }, b: { bonheur: 1 }, ta: "La personne à qui tu te confiais est la meilleure amie de $B. Elle sourit très poliment.", tb: "On te rapporte les médisances de $A, avec le nom du témoin. L'histoire se retourne contre lui.", bond: { riv: 9 } },
@@ -176,20 +176,20 @@ reg({ id: "ask", legacy: true, grp: "argent", ic: "🙏", l: "Demander de l'aide
   ages: [12, 120], w: 5, cool: 2, coolPair: 3, fit: (g, A) => (A.cash < 3000 || A.debt > 0 ? 1.6 : 0.5) });
 
 reg({ id: "couple", legacy: true, grp: "coeur", ic: "💘", l: "Sortir ensemble", d: "Vous deviendrez un couple, avec dépenses partagées et un petit plus de bonheur. Une rupture est toujours possible.",
-  ages: [15, 100], w: 8, cool: 2, coolPair: 2, prio: 1, ok: (g, A, B, b) => single(A) && single(B) && Math.abs(A.age - B.age) <= 25 && (b.aff >= 14 || !!b.tags.crush),
-  fit: (g, A, B, b) => (b.tags.crush ? 3 : b.aff >= 30 ? 1.5 : 0.8) * (Math.abs(A.age - B.age) <= 8 ? 1 : 0.4) });
+  ages: [15, 100], w: 8, cool: 2, coolPair: 2, prio: 1, ok: (g, A, B, b) => single(A) && single(B) && Math.abs(A.age - B.age) <= 25 && (b.aff >= 8 || !!b.tags.crush),
+  fit: (g, A, B, b) => (b.tags.crush ? 3 : b.aff >= 15 ? 1.5 : 0.8) * (Math.abs(A.age - B.age) <= 8 ? 1 : 0.4) });
 
 reg({ id: "marry", legacy: true, grp: "coeur", ic: "💍", l: "Demander en mariage", d: "Il faut déjà être en couple. Le mariage lie vos fortunes en cas de décès ou de divorce.",
   ages: [18, 120], w: 12, cool: 1, coolPair: 2, prio: 2, ok: (g, A, B, b) => !!(A.partner && A.partner.player === B.seat && A.partner.status === "couple") && (g.round - (b.tags.couple !== undefined ? b.tags.couple : g.round - 1)) >= 1 });
 
 reg({ id: "company", legacy: true, grp: "argent", ic: "🤝", l: "Fonder une entreprise", d: "Chacun investit la même somme dans une société à parts égales.", ui: "amount",
-  ages: [18, 80], w: 5, cool: 3, coolPair: 4, ok: (g, A, B) => A.cash >= 3000 && !A.retired, fit: (g, A, B, b) => (b.aff >= 20 ? 1.3 : 0.6) });
+  ages: [18, 80], w: 5, cool: 3, coolPair: 4, ok: (g, A, B) => A.cash >= 3000 && !A.retired, fit: (g, A, B, b) => (b.aff >= 8 ? 1.3 : 0.6) });
 
 reg({ id: "steal", legacy: true, grp: "coup_bas", ic: "🦹", l: "Voler", d: "Tu piques de l'argent. Risque d'être attrapé(e).", hostile: true, mode: "direct", ui: "tier",
-  ages: [10, 80], w: 4, cool: 2, coolPair: 2, ok: (g, A, B, b) => b.aff < 60 });
+  ages: [10, 80], w: 4, cool: 2, coolPair: 2, ok: (g, A, B, b) => true });
 
 reg({ id: "rumor", legacy: true, grp: "coup_bas", ic: "🗣️", l: "Répandre une rumeur", d: "Tu salis sa réputation. Si c'est découvert, ça se retourne contre toi.", hostile: true, mode: "direct",
-  ages: [12, 100], w: 5, cool: 2, coolPair: 2, ok: (g, A, B, b) => b.aff < 70 });
+  ages: [12, 100], w: 5, cool: 2, coolPair: 2, ok: (g, A, B, b) => true });
 
 reg({ id: "denounce", legacy: true, grp: "coup_bas", ic: "📢", l: "Dénoncer", d: "Tu signales ses casseroles à la police. Si c'est faux, ça te coûte cher.", hostile: true, mode: "direct",
   ages: [18, 100], w: 3, cool: 3, coolPair: 3, ok: (g, A, B, b) => b.riv >= 10 || !!b.tags.ex });
@@ -208,31 +208,31 @@ const { reg } = require("../socialkit");
 reg({ id: "pacte_alliance", grp: "amitie", ic: "🤝", l: "Sceller une alliance", mode: "offer", ages: [14, 100], w: 6, cool: 4, coolPair: 8,
   d: "Une vraie alliance. Vous vous défendez l'un l'autre, vous pouvez compter l'un sur l'autre quand ça va mal, et si l'un de vous trahit l'autre, la rupture sera brutale.",
   ask: "$A te propose une alliance, pour se défendre et se soutenir quoi qu'il arrive.",
-  ok: (g, A, B, b) => b.aff >= 25 && b.riv < 20 && !b.tags.allie && !b.tags.betrayed, fit: (g, A, B, b) => 0.8 + b.aff / 60,
+  ok: (g, A, B, b) => b.aff >= 8 && b.riv < 20 && !b.tags.allie && !b.tags.betrayed, fit: (g, A, B, b) => 0.8 + b.aff / 60,
   no: { ta: "$B préfère garder sa liberté pour le moment.", bond: { aff: -1 } },
   yes: [{ w: 1, tag: "allie", a: { bonheur: 5, repute: 1 }, b: { bonheur: 5, repute: 1 }, ta: "$B serre ta main. Vous voilà alliés, pour le meilleur et pour le pire.", tb: "Tu serres la main de $A. Vous voilà alliés, pour le meilleur et pour le pire.", bond: { aff: 12 }, news: "🤝 $A et $B scellent une alliance." }] });
 
 reg({ id: "sauver_dettes", grp: "amitie", ic: "🛟", l: "Éponger ses dettes", mode: "direct", ages: [20, 100], w: 4, cool: 4, coolPair: 5,
   d: "Tu règles une bonne partie de ses dettes, jusqu'à 40 % de ton argent. Il ou elle ne l'oubliera jamais.",
-  ok: (g, A, B, b) => B.debt >= 5000 && A.cash >= 3000 && (b.aff >= 30 || b.tags.allie || !!(A.partner && A.partner.player === B.seat)), fit: (g, A, B, b) => 1.2 + b.aff / 100,
+  ok: (g, A, B, b) => B.debt >= 5000 && A.cash >= 3000 && (b.aff >= 15 || b.tags.allie || !!(A.partner && A.partner.player === B.seat)), fit: (g, A, B, b) => 1.2 + b.aff / 100,
   direct: [{ w: 1, special: "bailout", a: { bonheur: 3, bonte: 2, repute: 3 }, b: { bonheur: 8 }, ta: "Tu tends la main à $B au pire moment.", tb: "$A tend la main au pire moment.", bond: { aff: 25 } }] });
 
 reg({ id: "presenter_reseau", grp: "travail", ic: "🥂", l: "Ouvrir son carnet d'adresses", mode: "direct", ages: [22, 75], w: 4, cool: 3, coolPair: 4,
   d: "Tu présentes ton proche aux bonnes personnes. Son travail est remarqué, il ou elle peut obtenir une augmentation, ou une piste d'emploi sérieuse s'il ou elle n'en a pas.",
-  ok: (g, A, B) => A.stats.repute >= 55 || A.cash >= 100000, fit: (g, A, B, b) => (b.aff >= 25 ? 1.2 : 0.4) + (A.stats.repute >= 70 ? 0.5 : 0),
+  ok: (g, A, B) => A.stats.repute >= 55 || A.cash >= 100000, fit: (g, A, B, b) => (b.aff >= 8 ? 1.2 : 0.4) + (A.stats.repute >= 70 ? 0.5 : 0),
   direct: [{ w: 1, special: "intro_network", a: { bonheur: 3 }, b: { bonheur: 5 }, ta: "Tu fais jouer ton réseau pour $B.", tb: "$A fait jouer son réseau pour toi.", bond: { aff: 8 } }] });
 
 reg({ id: "financer_projet", grp: "argent", ic: "💼", l: "Financer son projet", mode: "offer", ages: [22, 85], w: 4, cool: 4, coolPair: 5,
   d: "Tu mises environ 8 % de ton argent sur son idée. Si ça prend, tu retrouves ta mise avec un très joli bénéfice. Sinon, tu perds tout.",
   ask: "$A veut financer ton projet, en échange d'une part des bénéfices.",
-  ok: (g, A, B, b) => A.cash >= 15000 && b.aff >= 20 && b.riv < 25, fit: (g, A, B, b) => 0.8 + b.aff / 100 + (B.traits.ambition >= 60 ? 0.4 : 0),
+  ok: (g, A, B, b) => A.cash >= 15000 && b.aff >= 8 && b.riv < 25, fit: (g, A, B, b) => 0.8 + b.aff / 100 + (B.traits.ambition >= 60 ? 0.4 : 0),
   no: { ta: "$B ne veut pas mélanger l'argent et l'amitié.", bond: { aff: -1 } },
   yes: [{ w: 1, special: "fund", ta: "$B accepte ton financement.", tb: "Tu acceptes l'argent de $A.", bond: { aff: 3 } }] });
 
 reg({ id: "confidences", grp: "amitie", ic: "🤫", l: "Partager un secret", mode: "offer", ages: [12, 100], w: 5, cool: 5, coolPair: 8,
   d: "Tu confies quelque chose que personne ne sait. Ça vous rapproche beaucoup, mais si vous vous fâchez un jour, l'autre pourra s'en servir.",
   ask: "$A veut te confier un secret.",
-  ok: (g, A, B, b) => b.aff >= 25 && b.riv < 15 && !b.tags.confident, fit: (g, A, B, b) => 0.7 + b.aff / 70,
+  ok: (g, A, B, b) => b.aff >= 8 && b.riv < 15 && !b.tags.confident, fit: (g, A, B, b) => 0.7 + b.aff / 70,
   no: { ta: "$B préfère ne rien savoir.", bond: { aff: -1 } },
   yes: [{ w: 1, tag: "confident", a: { bonheur: 5 }, b: { bonheur: 4 }, ta: "$B écoute sans juger. Quelque chose de lourd s'envole.", tb: "$A te confie un secret. Tu mesures la confiance qu'on te fait.", bond: { aff: 16 } }] });
 }
@@ -242,7 +242,7 @@ reg({ id: "confidences", grp: "amitie", ic: "🤫", l: "Partager un secret", mod
 const { reg } = require("../socialkit");
 
 const STK = require("../stake");
-const cash2 = (n) => (g, A, B) => Math.min(STK.liquidity(A), STK.liquidity(B)) >= n;
+const cash2 = (n) => (g, A, B) => Math.min(STK.capacity(A), STK.capacity(B)) >= n;
 
 reg({ id: "table_blackjack", grp: "jeu", ic: "🂡", l: "Proposer une partie de blackjack", d: "Une table, un paquet de cartes et la mise que tu choisis. Le croupier, c'est le hasard.",
   stake: true, ages: [18, 110], w: 15, cool: 1, coolPair: 1, ok: cash2(300),
@@ -255,7 +255,7 @@ reg({ id: "tournoi_poker", grp: "jeu", ic: "🃏", l: "Lancer une partie de poke
   no: { ta: "$B refuse de jouer, au grand regret de ton paquet de cartes.", bond: { aff: -1 } } });
 
 reg({ id: "coinvest_duo", grp: "argent", ic: "📊", l: "Investir à deux dans une opportunité", d: "Vous mettez la même somme et vous partagez le résultat. Plus vous êtes lucides tous les deux, plus ça rapporte.",
-  ages: [21, 100], w: 7, cool: 2, coolPair: 3, ok: cash2(5000), fit: (g, A, B, b) => (b.aff >= 20 ? 1.4 : 0.8),
+  ages: [21, 100], w: 7, cool: 2, coolPair: 3, ok: cash2(5000), fit: (g, A, B, b) => (b.aff >= 8 ? 1.4 : 0.8),
   yes: [{ w: 1, a: {}, b: {}, ta: "Toi et $B misez ensemble sur une belle occasion, la main sur le cœur et l'autre sur le portefeuille.", tb: "$A t'embarque dans un investissement à deux. Vous signez sans trop relire.", bond: { aff: 3 }, special: "coinvest" }],
   no: { ta: "$B trouve ton plan trop risqué et décline poliment.", bond: { aff: -1 } } });
 
