@@ -652,3 +652,9 @@ html { background: #f3e9cf; }
 .exoffer .exkick{font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;color:#7a5a00}
 .exoffer .extitle{font-weight:800;margin:2px 0 4px}
 .exbanner.bad{background:linear-gradient(120deg,#1a0a0a,#5a1212 55%,#a82323);border-color:#e87878;box-shadow:0 4px 18px rgba(168,35,35,.45);animation:none}
+
+/* jauge de fréquence des situations exceptionnelles */
+.rangebox{display:flex;flex-direction:column;gap:6px;padding:4px 2px}
+.rangebox .rangeval{font-size:1.1rem}
+.rangebox input[type=range]{width:100%;accent-color:#d9a21b;height:28px}
+.rangebox .rangeends{display:flex;justify-content:space-between}

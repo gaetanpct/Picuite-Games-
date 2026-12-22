@@ -18,11 +18,21 @@ const { LIST: SOLO } = require("./exceptionnels_liste");
 const clamp = C.clamp, fmt = C.fmt;
 // chance de base par joueur éligible et par tour, réglée par simulation
 const cfg = { Q: 0.00012, O: 0.0004 };
+// l'écart entre vrais joueurs et robots ne change jamais, quel que soit le réglage de la partie
 const HUMAN = 1.6;
+// réglage de la partie, nombre visé d'exceptionnels par joueur robot et par partie. 0,25 est la valeur de départ.
+// MULT donne le coefficient appliqué aux chances de base pour chaque cran de la jauge, mesuré par simulation.
+const BASE = 0.25;
+const MULT = { "0.2": 0.74, "0.25": 1, "0.35": 1.4, "0.5": 1.65, "0.75": 3, "1": 4, "1.5": 6, "2": 8, "3": 12 };
+const level = (g) => { const v = Number(g && g.settings && g.settings.exc); return Number.isFinite(v) && v > 0 ? v : BASE; };
+const mult = (g) => { const k = String(level(g)); return MULT[k] !== undefined ? MULT[k] : level(g) / BASE; };
+// nombre maximal d'exceptionnels vécus par un même joueur dans une partie
+const capOf = (g) => { const v = level(g); return v <= 0.35 ? 1 : Math.max(2, Math.ceil(v * 1.6)); };
+const canExc = (g, p) => (p.excN || 0) < capOf(g);
 const net = (p) => C.netWorth(p);
 const bump = (p, k, d) => { if (k in p.stats) p.stats[k] = clamp(p.stats[k] + d, 0, 100); };
 const fxApply = (g, p, o) => require("./fx").applyFx(g, p, o, { slots: {}, vals: {}, hard: true });
-const ok = (g, q) => q && q.alive && !q.dying && !q.exc && q.age >= 18;
+const ok = (g, q) => q && q.alive && !q.dying && canExc(g, q) && q.age >= 18;
 const others = (g, p) => g.players.filter((q) => q !== p && ok(g, q));
 const bd = (g, p, q) => SK.bond(g, p.seat, q.seat);
 const pro = (g, p, o) => fxApply(g, p, { pro: o });
@@ -100,7 +110,7 @@ const MULTI = [
     } },
 ];
 
-const ALL = SOLO.map((x) => Object.assign({ multi: false }, x)).concat(MULTI);
+const ALL = require("./exceptionnels_suites").attach(SOLO.map((x) => Object.assign({ multi: false }, x)).concat(MULTI));
 
 // ---------- le déclenchement ----------
 const BYID = {}; ALL.forEach((x) => { BYID[x.id] = x; });
@@ -130,13 +140,16 @@ function trigger(g, p, rep, e, forced) {
     const team = x.multi ? cand.slice(0, 2) : null;
     res = x.run(g, p, q, team);
     const mates = res.team || (res.mate ? [res.mate] : []);
-    mates.forEach((m) => { m.exc = { id: x.id, age: m.age, round: g.round }; m.journal.push({ age: m.age, text: res.you, ic: x.ic, tag: "monde" }); m.yearLog.push("🌟 " + res.you); });
+    mates.forEach((m) => { m.exc = { id: x.id, age: m.age, round: g.round }; m.excN = (m.excN || 0) + 1; m.excYear = g.round; m.journal.push({ age: m.age, text: res.you, ic: x.ic, tag: "monde" }); m.yearLog.push("🌟 " + res.you); });
     res = { me: res.me, banner: res.banner };
   } else {
+    const n0 = net(p);
     const r = x.run(g, p);
     res = { me: r[0], banner: r[1] };
+    const dn = net(p) - n0;
+    if (x.after) { p.exAfter = p.exAfter || []; p.exAfter.push({ id: x.id, k: 0, born: g.round, d: { lost: Math.max(0, -dn), gain: Math.max(0, dn) } }); }
   }
-  p.exc = { id: x.id, age: p.age, round: g.round };
+  p.exc = { id: x.id, age: p.age, round: g.round }; p.excN = (p.excN || 0) + 1; p.excYear = g.round;
   p.excOffer = [];
   g.excTaken = g.excTaken || {}; g.excTaken[x.id] = p.seat;
   const bad = !!x.bad;
@@ -148,12 +161,35 @@ function trigger(g, p, rep, e, forced) {
   g.news(p, x.ic + (bad ? " MALHEUR EXCEPTIONNEL, " : " SITUATION EXCEPTIONNELLE, ") + x.t + ". " + res.banner, "exception");
 }
 
+// les suites des situations déjà vécues, un pas par année vécue
+function suites(g, p, rep) {
+  if (!p.exAfter || !p.exAfter.length) return;
+  const keep = [];
+  p.exAfter.forEach((en) => {
+    const x = BYID[en.id];
+    if (!x || !x.after) return;
+    if (en.born === g.round) { keep.push(en); return; }
+    en.k += 1;
+    en.left = x.after.y - en.k;
+    let t = null;
+    try { t = x.after.tick(g, p, en.d, en); } catch (er) { t = null; }
+    if (t) {
+      const line = "↪ " + x.t + ". " + t;
+      p.yearLog.push(line); if (rep && rep.lines) rep.lines.push(line);
+      p.journal.push({ age: p.age, text: x.t + ", la suite. " + t, ic: x.ic, tag: "monde" });
+    }
+    if (en.left > 0) keep.push(en);
+  });
+  p.exAfter = keep;
+}
+
 // les situations tombées du ciel, appelé une fois par joueur et par année vécue
 function yearly(g, p, rep) {
-  if (!p.alive || p.dying || p.exc || p.age < 6) return;
+  if (p.alive) suites(g, p, rep);
+  if (!p.alive || p.dying || !canExc(g, p) || p.excYear === g.round || p.age < 6) return;
   const el = eligible(g, p, false);
   if (!el.length) return;
-  const k = cfg.Q * humanMul(p);
+  const k = cfg.Q * mult(g) * humanMul(p);
   const order = el.slice().sort(() => g.rng() - 0.5);
   for (const e of order) { if (g.rng() < k * e.x.w) { trigger(g, p, rep, e); return; } }
 }
@@ -161,8 +197,8 @@ function yearly(g, p, rep) {
 // au début de chaque année, quelques occasions rares sont offertes dans les menus
 function rollOffers(g, p) {
   p.excOffer = [];
-  if (!p.alive || p.exc || p.age < 6) return;
-  const k = cfg.O * humanMul(p);
+  if (!p.alive || !canExc(g, p) || p.age < 6) return;
+  const k = cfg.O * mult(g) * humanMul(p);
   eligible(g, p, true).sort(() => g.rng() - 0.5).forEach((e) => {
     if (p.excOffer.length >= 2) return;
     if (g.rng() < k * e.x.w) p.excOffer.push({ id: e.x.id, targets: e.fit ? e.fit.map((q) => q.seat) : null });
@@ -173,7 +209,7 @@ const labelOf = (x, q) => (typeof x.opt.l === "function" ? x.opt.l(q) : x.opt.l)
 const oddsWord = (w) => (w >= 0.75 ? "plutôt sûre" : w >= 0.4 ? "incertaine" : "très risquée");
 
 function offerView(g, p) {
-  if (!p.excOffer || !p.excOffer.length || p.exc) return [];
+  if (!p.excOffer || !p.excOffer.length || !canExc(g, p)) return [];
   const out = [];
   p.excOffer.forEach((o) => {
     const x = BYID[o.id]; if (!x) return;
@@ -187,7 +223,7 @@ function offerView(g, p) {
   return out;
 }
 function validate(g, p, sel) {
-  if (!sel || !sel.id || p.exc || !p.alive) return null;
+  if (!sel || !sel.id || !canExc(g, p) || !p.alive) return null;
   const o = (p.excOffer || []).find((z) => z.id === sel.id); const x = BYID[sel.id];
   if (!o || !x) return null;
   const c = check(g, p, x); if (!c) return null;
@@ -197,7 +233,7 @@ function validate(g, p, sel) {
 }
 // exécution de l'occasion choisie, en fin d'agenda
 function execPlan(g, p) {
-  const sel = p.plan && p.plan.exc; if (!sel || !p.alive || p.exc) return;
+  const sel = p.plan && p.plan.exc; if (!sel || !p.alive || !canExc(g, p)) return;
   const v = validate(g, p, sel); if (!v) return;
   const x = BYID[v.id];
   const cand = x.find ? x.find(g, p) : null;
@@ -214,7 +250,7 @@ function execPlan(g, p) {
 }
 // les robots saisissent parfois l'occasion
 function botPick(g, p) {
-  if (!p.excOffer || !p.excOffer.length || p.exc || g.rng() > 0.6) return null;
+  if (!p.excOffer || !p.excOffer.length || !canExc(g, p) || g.rng() > 0.6) return null;
   const list = p.excOffer.filter((o) => BYID[o.id]);
   if (!list.length) return null;
   const o = list[Math.floor(g.rng() * list.length)]; const x = BYID[o.id];
@@ -229,4 +265,4 @@ function banner(g) {
   return (g.exc || []).filter((e) => g.round - e.round <= 1).map((e) => ({ ic: e.ic, title: e.title, name: e.name, text: e.text, seat: e.seat, bad: !!e.bad }));
 }
 
-module.exports = { yearly, rollOffers, offerView, validate, execPlan, botPick, banner, ALL, cfg, eligible };
+module.exports = { MULT, suites, level, mult, capOf, yearly, rollOffers, offerView, validate, execPlan, botPick, banner, ALL, cfg, eligible };

@@ -87,12 +87,25 @@
     S().meta.schema.forEach((cat) => {
       const c = h("div.setcat", h("h4", cat.category));
       cat.items.forEach((it) => {
-        const row = h("div.setting", h("div.lab", it.label, RD.infoBtn ? RD.infoBtn(it.label, it.info, it.type === "bool" ? [] : it.options.map((o) => o.icon + " " + o.label + " (" + o.desc + ")")) : null));
+        const row = h("div.setting", h("div.lab", it.label, RD.infoBtn ? RD.infoBtn(it.label, it.info, it.type === "bool" || it.type === "range" ? [] : it.options.map((o) => o.icon + " " + o.label + " (" + o.desc + ")")) : null));
         if (it.type === "bool") {
           const on = !!cur[it.id];
           row.appendChild(h("div.switch",
             h("button" + (on ? ".on" : ""), { type: "button", disabled: !isHost, "aria-pressed": on, "aria-label": it.label, on: { click: () => { RD.play("click"); change({ [it.id]: !on }); } } }),
             h("span.small", on ? "Activé" : "Désactivé")));
+        } else if (it.type === "range") {
+          const idx = Math.max(0, it.stops.indexOf(String(cur[it.id])));
+          const fr = (x) => String(x).replace(".", ",");
+          const nb = (room.players || []).length || 4;
+          const hum = (room.players || []).filter((q) => !q.bot).length;
+          const v = Number(it.stops[idx]);
+          const total = v * ((nb - hum) + 1.6 * hum);
+          const lab = h("div.rangeval", h("b", fr(it.stops[idx])), h("span.small", " " + it.unit + (it.stops[idx] === it.default ? " (réglage de départ)" : "")));
+          const sub = h("div.small.muted", "Pour cette table, environ " + fr(Math.round(total * 10) / 10) + " situation" + (total >= 1.5 ? "s" : "") + " exceptionnelle" + (total >= 1.5 ? "s" : "") + " par partie, vrais joueurs à 1,6 fois la chance des robots.");
+          const inp = h("input", { type: "range", min: 0, max: it.stops.length - 1, step: 1, value: idx, disabled: !isHost, "aria-label": it.label,
+            on: { input: (ev) => { const k = Number(ev.target.value); lab.firstChild.textContent = fr(it.stops[k]); }, change: (ev) => { RD.play("click"); change({ [it.id]: it.stops[Number(ev.target.value)] }); } } });
+          row.appendChild(h("div.rangebox", lab, inp,
+            h("div.rangeends", h("span.small.muted", "Très rares " + fr(it.stops[0])), h("span.small.muted", "Fréquentes " + fr(it.stops[it.stops.length - 1]))), sub));
         } else {
           row.appendChild(h("div.opts.compact", it.options.map((o) =>
             h("button.opt" + (String(cur[it.id]) === o.value ? ".sel" : ""), { type: "button", title: o.desc, disabled: !isHost, on: { click: () => { RD.play("click"); change({ [it.id]: o.value }); } } },

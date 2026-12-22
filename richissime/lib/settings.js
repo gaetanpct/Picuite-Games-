@@ -69,6 +69,7 @@ const SCHEMA = [
         { value: "choix", label: "Chacun choisit", icon: "🎁", desc: "Chaque joueur prend le don qu'il veut." },
         { value: "chaos", label: "Au hasard par joueur", icon: "🎲", desc: "Le don est tiré au sort pour chacun, sans appel." },
       ] },
+      { id: "exc", label: "Fréquence des situations exceptionnelles", type: "range", default: "0.25", stops: ["0.2", "0.25", "0.35", "0.5", "0.75", "1", "1.5", "2", "3"], unit: "par joueur et par partie", info: "Les situations exceptionnelles sont rares et marquantes, heureuses ou malheureuses (un gros lot, une faillite, un casse, un divorce du siècle). Ce curseur donne le nombre visé par joueur robot et par partie, de 0,2 à 3. Le réglage de départ est 0,25, soit environ une situation par partie pour une table de quatre joueurs. Un vrai joueur a toujours 1,6 fois plus de chances qu'un robot, quel que soit le réglage. À partir de 0,5, un joueur peut en vivre plusieurs dans la même partie, jusqu'à environ une fois et demie le réglage (deux de 0,5 à 1, trois à 1,5, quatre à 2, cinq à 3). Chaque situation demande un profil précis, donc les valeurs très hautes sont des objectifs, pas une garantie." },
     ],
   },
   {
@@ -115,7 +116,12 @@ function normalize(input) {
   SCHEMA.forEach((c) => c.items.forEach((i) => {
     let v = input && input[i.id] !== undefined ? input[i.id] : base[i.id];
     if (i.type === "bool") v = !!v;
-    else if (i.type === "choice") {
+    else if (i.type === "range") {
+      const n = Number(v);
+      let best = i.stops[0];
+      i.stops.forEach((x) => { if (Math.abs(Number(x) - n) < Math.abs(Number(best) - n)) best = x; });
+      v = Number.isFinite(n) ? best : base[i.id];
+    } else if (i.type === "choice") {
       v = String(v);
       if (!i.options.some((o) => o.value === v)) v = base[i.id];
     }
