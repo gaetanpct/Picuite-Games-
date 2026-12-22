@@ -135,6 +135,7 @@ function onSentence(g, p, yrs, opts) {
   // les clefs d'une organisation déjà liée
   if (p.org) { p.pris.gang = p.org.name; p.pris.rep += 10 + p.org.rank * 6; lines.push("🕴️ Ton organisation te protège même ici. Les détenus savent à qui ils ont affaire."); }
   lines.forEach((l) => p.yearLog.push(l));
+  require("./prison").onSentence(g, p, yrs);
 }
 
 // ---------- chaque année derrière les barreaux ----------
@@ -159,6 +160,8 @@ function prisonYear(g, p, rep) {
   S.rep = Math.max(0, S.rep - 1);
   // un balance est menacé
   if (S.snitch && rng() < 0.22) { p.stats.sante = clamp(p.stats.sante - rint(rng, 5, 14), 0, 100); rep.lines.push("🩹 Des détenus te font payer ta dénonciation. Tu en gardes des séquelles."); S.snitch = true; }
+  // la vie de l'établissement, les affaires, l'atelier, l'organisation
+  require("./prison").yearly(g, p, rep);
 }
 
 // ---------- sortie ----------
@@ -186,6 +189,7 @@ function onRelease(g, p, rep) {
     const n = p.npcs.find((q) => q.id === p.partner.npc);
     if (n) { n.close = clamp(n.close - rint(rng, 0, 8), 0, 100); }
   }
+  require("./prison").onRelease(g, p, rep);
   p.pris = null;
   // les scènes de l'après-peine, dès la première année dehors
   const f = (id) => p.forced.push({ id });

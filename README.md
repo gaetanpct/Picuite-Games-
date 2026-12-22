@@ -2352,3 +2352,126 @@ Retour sur la v84, c'était presque le même jeu. Les voitures restaient collée
 ### Ce qu'il faut déposer sur GitHub
 - Les fichiers du ZIP picuite-games-v85, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
 - Fichiers modifiés, README.md, zoomalou/public/game/car.js, zoomalou/public/game/track.js, zoomalou/public/js/game.js.
+
+## Quatre-vingt-sixième mise à jour, Richissime Destiny, la vie en prison
+
+Un joueur en prison n'est plus spectateur. Il ne peut toujours pas parler aux autres joueurs, mais sa partie continue avec des actions propres à la détention. Elle apporte aussi 80 situations exceptionnelles, rares et visibles par toute la table, avec des occasions à saisir dans les menus.
+
+### Ce qui change
+- Un panneau « Depuis ma cellule » apparaît dans l'onglet Argent dès que le joueur est en prison. On y choisit une action par rubrique et par année, en plus du projet de vie, de l'option de métier et de l'action avec un proche.
+- Le parloir d'affaires. Un gérant de confiance, pris parmi les proches adultes les plus attachés au joueur, exécute un ordre par an. Faire gérer l'empire (un peu de liquide et de la valeur en plus sur deux biens), placer un quart du liquide dans un fonds indiciel, faire acheter une affaire dehors, rembourser des dettes. Si le lien est tiède, le gérant peut se servir dans la caisse.
+- Le portable caché. L'option « Faire entrer un téléphone caché » ouvre les placements concrets et la gestion des biens comme dehors, et le gérant devient sûr. Chaque année, une fouille peut le confisquer, avec un dossier abîmé et parfois une année de plus. Les sociétés à deux restent fermées, elles engagent un autre joueur.
+- Les affaires de la prison. L'option « Prendre la main sur les petits commerces de l'aile » (ou le fait d'appartenir à un clan) ouvre cinq affaires à trois niveaux, la cantine, les téléphones, les paris, les prêts aux détenus et la buanderie, qui lave l'argent sale. Elles rapportent du liquide chaque année, le statut monte de nouveau venu à roi de l'établissement, un clan rival peut prendre une affaire, des gardes du corps protègent pour l'année. À la sortie, un homme de confiance verse un solde.
+- L'atelier pénitentiaire. L'option « Proposer un atelier à l'administration » ouvre trois ateliers (sous-traitance, imprimerie, centre d'appels), à agrandir et à faire profiter de formations. Il rapporte de l'argent propre, améliore le dossier et la réputation, et devient une vraie entreprise à la sortie.
+- Diriger son organisation. Un membre de rang 2 ou plus peut étendre le territoire, faire remonter les cotisations ou faire passer un message. Sans ordre, le lieutenant s'éloigne et peut finir par trahir, ce qui coûte de l'argent caché ou un grade.
+- La vie de l'établissement. Six prisons réelles aux traits différents (Fleury-Mérogis, La Santé, Les Baumettes, Fresnes, Rikers Island, Sing Sing). Chaque année, une émeute, une fouille générale, un transfert, un isolement ou une rencontre de cellule peut tomber. Sept profils de codétenus (escroc financier, hacker, braqueur à la retraite, ancien ministre, médecin radié, évadé repris, vieux caïd) donnent chacun un avantage durable. Les noms sont inventés. L'option « Faire connaissance avec un codétenu hors du commun » en provoque un. Un quartier aménagé, très cher (40 000 € puis 25 000 € par an), réduit la violence et les fouilles pour les grosses fortunes.
+- Les robots utilisent le panneau de cellule, selon leur goût du risque.
+- Onze nouvelles options de détention dans « Mon métier » (portable, commerces de l'aile, atelier, quartier aménagé, codétenu hors du commun, formation de gestion, médiation, bibliothèque, radio, dette d'un caïd, cuisine clandestine).
+
+### Les situations exceptionnelles
+- 80 situations, dont 45 occasions à saisir dans un menu (sept dans Relations, vingt-cinq dans Mon métier, huit dans Argent, cinq dans Ma vie) et 35 qui tombent du ciel sans que le joueur y puisse rien (dix-huit heureuses, dix-sept malheurs). Les six situations entre joueurs (sauvetage historique, pacte du siècle, rivalité légendaire, parrain d'un jeune, réconciliation historique, casse à plusieurs) sont des occasions dans l'onglet Relations.
+- Les occasions. Au début de l'année, un joueur peut recevoir au plus deux offres rares, affichées dans une carte dorée « Occasion exceptionnelle » en haut de l'onglet qui leur correspond. La carte donne le prix et le niveau de réussite (plutôt sûre, incertaine, très risquée). Si le joueur ne la choisit pas, il n'y a pas accès. Si elle est choisie, le prix est payé et la chance est tirée en fin d'année. En cas d'échec, une phrase le dit, la situation reste disponible pour plus tard et ne compte pas comme l'exceptionnelle du joueur. Les occasions entre joueurs demandent de choisir la personne visée.
+- Les malheurs, tous sans option. Pyramide de Ponzi qui s'effondre, incendie, divorce du siècle, scandale, deepfake, accident grave, maladie rare, redressement judiciaire, faillite de la banque, associé disparu, kidnapping, cambriolage, burn out, procès monstre, escroc romantique, catastrophe naturelle, spirale du jeu. Chacun ruine d'un coup un aspect de la vie du joueur. Leur bannière est rouge sombre au lieu de dorée.
+- Dix situations sans grand effet ont été retirées (mentor de vie, mariage du siècle, retrouvailles, enfant surdoué, retour de blessé, traversée, record du monde, tournoi, naufrage, élu surprise) et remplacées par vingt situations heureuses plus marquantes.
+- Chaque joueur en vit au plus une par partie. Chaque situation demande un profil (âge, métier, fortune, relations, prison, caractère), quelques unes n'ont presque aucune condition (héritage d'un inconnu, jumeau retrouvé, tableau du grenier, guérison miraculeuse, centenaire).
+- Les vrais joueurs ont 1,6 fois plus de chances que les robots. Les robots saisissent une occasion offerte une fois sur deux environ et ne paient que s'ils ont deux fois le prix.
+- Quand une situation arrive, une bannière apparaît en haut de l'écran de tous les joueurs pendant un an, en plus de la gazette. Le joueur concerné la voit aussi dans son bilan de l'année et dans son journal.
+- Les effets sont réels, de l'argent, des biens qui rapportent, des diplômes, de la santé, de la réputation, des liens, une libération ou une évasion, ou au contraire des pertes lourdes. Les montants suivent la fortune du joueur, avec un plancher et un plafond.
+- Les fichiers sont lib/exceptionnels.js (déclenchement, offres, bannière, situations entre joueurs) et lib/exceptionnels_liste.js (les 74 autres, avec le menu de chaque occasion dans le tableau OPT). Les réglages sont cfg.Q (chance des situations tombées du ciel) et cfg.O (chance d'une offre) en haut de lib/exceptionnels.js, les poids sont dans chaque situation.
+
+### Les noms de robots
+- Ajoutés dans lib/stars.js, avec leur genre. Penélope Cruz, Lana Rhoades (femmes), Antoine Dupont, Kylian Mbappé, Vladimir Poutine, Donald Trump, Pablo Escobar, Al Capone, Stephen Hawking, Manuel Ferreira, Gollum, Saddam Hussein, Kim Jong-un (hommes).
+- Déjà présents, donc pas ajoutés en double. Monica Bellucci, Adriana Lima et Cristiano Ronaldo. Ronaldo est marqué « supprimé » dans ta liste, je l'ai laissé tel quel dans la liste existante. Dis-moi si tu veux le retirer.
+- Non ajoutés. Adolf Hitler et Charlie Kirk, je ne veux pas de ces deux noms comme personnages de la partie. Le reste de ta liste est en place.
+
+### Mesuré
+- Courses de robots sur le vrai code, 8 voitures, 12 biomes, 5 difficultés, circuits courts, une combinaison sur deux. Débutant 220 sur 220, Moyen 220 sur 220, Champion 220 sur 220, Prodige 220 sur 220. Même chose sur circuits longs, 30 courses par niveau, toutes finies.
+- Rejeu des touches par le code partagé avec le serveur, même temps au dix-millième de seconde près, sur toutes les courses finies.
+- Pour un Prodige avec la Bolide en difficulté moyenne, moins d'un choc par course en moyenne, contre 17 à 38 pour un pilote qui ne freine jamais et dont la trajectoire est optimisée comme celle du Prodige. Ce pilote qui fonce est plus lent de 4 pour cent en moyenne pour la Bolide, 4 pour cent pour la Libellule et la Toupie, 5 pour cent pour la Volt, et ne perd presque rien avec la Mastodonte, qui encaisse les murs, ni avec le Pétard.
+- Deux parties jouées dans le navigateur avec un pilote automatique simple, flèches, vibreurs et traces de dérapage vus à l'écran, sans erreur dans la console.
+
+### Non vérifié
+- Le ressenti au clavier et à la manette. Je ne peux pas le tester, et tout se règle en haut de zoomalou/public/game/car.js dans la constante TECH. Adhérence avec lat, perte de vitesse en sous-virage avec scrub, coût des murs avec wallBase, wallRef, wallScrape et wallFloor, glissade avec gCap, gBrake et gGrip. Les largeurs de route sont dans les tableaux hw et maxR de zoomalou/public/game/track.js.
+- L'objectif d'un pilote qui fonce au moins 10 pour cent plus lent que le Prodige n'est pas atteint. Un robot qui ne freine jamais mais qui trouve la trajectoire parfaite ne perd que 4 pour cent. Un humain qui fonce sans réfléchir devrait perdre bien plus, mais je ne l'ai pas mesuré. Les circuits ont aussi seulement 3 à 5 virages vraiment lents par course.
+- Les robots de niveau Champion sont en moyenne plus lents qu'un pilote qui fonce, ils freinent trop prudemment.
+- Les panneaux de freinage, posés comme les flèches, n'ont pas été repérés à l'écran de près.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v84, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
+- Fichiers modifiés, README.md, zoomalou/zoom-bot.js, zoomalou/public/game/car.js, zoomalou/public/game/track.js, zoomalou/public/game/rules.js, zoomalou/public/js/render.js, zoomalou/public/js/game.js.
+
+## Quatre-vingt-cinquième mise à jour, Zoomalou glisse pour de vrai
+
+Retour sur la v84, c'était presque le même jeu. Les voitures restaient collées à la route, leur trajectoire suivait le cap en une fraction de seconde. Je n'avais fait que limiter combien elles tournaient, donc elles tournaient moins sans jamais glisser, et la Toupie ne dérapait plus.
+
+### Ce qui change
+- Vraie glisse. Les pneus ont une force latérale limitée. Si on braque plus fort que ce qu'ils tiennent, la voiture continue sa route pendant que son nez tourne, on la voit de travers, on contre-braque pour la tenir, et elle perd de la vitesse. Le nez ne peut pas dépasser environ 24 degrés d'écart avec la route en conduite normale, environ 52 degrés pendant une glissade.
+- Glissade. Toucher le frein en braquant à grande vitesse garde la vitesse presque entière, accepte un très grand angle et charge le turbo de dérapage. Les trois paliers de turbo sont conservés.
+- Les voitures tournent mieux, environ 23 pour cent de force latérale en plus par rapport à la v84. La Toupie glisse le plus, la Libellule ensuite, la Mastodonte et la Bolide restent les plus tenues.
+- Circuits. Une famille de grandes courbes de glisse, 110 à 190 degrés, rayon 46 à 72 m, souvent relevées, que la voiture peut prendre presque à fond en glissade. Elles sont plus fréquentes qu'avant.
+- Texte d'aide de la vitesse en virage réécrit pour ce moteur.
+
+### Mesuré
+- Robots, 8 voitures, 12 biomes, 5 difficultés, circuits courts, une combinaison sur deux. Débutant 220 sur 220, Moyen 220 sur 220, Champion 220 sur 220, Prodige 220 sur 220. Circuits longs, 30 courses par niveau, toutes finies.
+- Rejeu des touches par le code partagé avec le serveur, même temps au dix-millième de seconde sur toutes les courses finies.
+- Prodige passe 25 pour cent de son temps avec plus de 10 degrés de glisse avec la Bolide, 36 pour cent avec la Libellule et 46 pour cent avec la Toupie. Avant, c'était presque rien.
+- Un pilote qui ne freine jamais et suit une trajectoire simple met 35 s au lieu de 28 s pour Prodige sur les mêmes circuits avec la Bolide, soit 26 pour cent de plus, et tape 24 fois les murs contre 3.
+- Conduite au clavier simulée, braquage tout ou rien, Prodige et Moyen finissent toutes leurs courses avec la Bolide et la Toupie.
+- Une partie jouée dans le navigateur avec un pilote automatique simple. On voit la voiture de travers dans les virages, les panneaux rouges de freinage, les flèches et les vibreurs. Aucune erreur dans la console.
+
+### Non vérifié
+- Le ressenti réel, au clavier et à la manette, pour savoir si la glisse est agréable, trop forte ou pas assez. Tout se règle dans la constante TECH en haut de zoomalou/public/game/car.js. lat pour l'adhérence de toutes les voitures, bMax et bGl pour l'angle de glisse, slipDrag et gSlip pour la vitesse perdue en glissant, gCap, gBrake et gGrip pour la glissade.
+- Un pilote qui ne freine jamais mais qui trouve la trajectoire parfaite ne perd presque rien sur ces circuits. Les temps de robots ne mesurent pas le plaisir de jeu.
+- Les robots ne se servent pas de la glissade au frein. Ils glissent comme tout le monde mais ne cherchent pas le turbo de dérapage de façon volontaire.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v85, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
+- Fichiers modifiés, README.md, zoomalou/public/game/car.js, zoomalou/public/game/track.js, zoomalou/public/js/game.js.
+
+## Quatre-vingt-sixième mise à jour, Richissime Destiny, la vie en prison
+
+Un joueur en prison n'est plus spectateur. Il ne peut toujours pas parler aux autres joueurs, mais sa partie continue avec des actions propres à la détention. Elle apporte aussi 80 situations exceptionnelles, rares et visibles par toute la table, avec des occasions à saisir dans les menus.
+
+### Ce qui change
+- Un panneau « Depuis ma cellule » apparaît dans l'onglet Argent dès que le joueur est en prison. On y choisit une action par rubrique et par année, en plus du projet de vie, de l'option de métier et de l'action avec un proche.
+- Le parloir d'affaires. Un gérant de confiance, pris parmi les proches adultes les plus attachés au joueur, exécute un ordre par an. Faire gérer l'empire (un peu de liquide et de la valeur en plus sur deux biens), placer un quart du liquide dans un fonds indiciel, faire acheter une affaire dehors, rembourser des dettes. Si le lien est tiède, le gérant peut se servir dans la caisse.
+- Le portable caché. L'option « Faire entrer un téléphone caché » ouvre les placements concrets et la gestion des biens comme dehors, et le gérant devient sûr. Chaque année, une fouille peut le confisquer, avec un dossier abîmé et parfois une année de plus. Les sociétés à deux restent fermées, elles engagent un autre joueur.
+- Les affaires de la prison. L'option « Prendre la main sur les petits commerces de l'aile » (ou le fait d'appartenir à un clan) ouvre cinq affaires à trois niveaux, la cantine, les téléphones, les paris, les prêts aux détenus et la buanderie, qui lave l'argent sale. Elles rapportent du liquide chaque année, le statut monte de nouveau venu à roi de l'établissement, un clan rival peut prendre une affaire, des gardes du corps protègent pour l'année. À la sortie, un homme de confiance verse un solde.
+- L'atelier pénitentiaire. L'option « Proposer un atelier à l'administration » ouvre trois ateliers (sous-traitance, imprimerie, centre d'appels), à agrandir et à faire profiter de formations. Il rapporte de l'argent propre, améliore le dossier et la réputation, et devient une vraie entreprise à la sortie.
+- Diriger son organisation. Un membre de rang 2 ou plus peut étendre le territoire, faire remonter les cotisations ou faire passer un message. Sans ordre, le lieutenant s'éloigne et peut finir par trahir, ce qui coûte de l'argent caché ou un grade.
+- La vie de l'établissement. Six prisons réelles aux traits différents (Fleury-Mérogis, La Santé, Les Baumettes, Fresnes, Rikers Island, Sing Sing). Chaque année, une émeute, une fouille générale, un transfert, un isolement ou une rencontre de cellule peut tomber. Sept profils de codétenus (escroc financier, hacker, braqueur à la retraite, ancien ministre, médecin radié, évadé repris, vieux caïd) donnent chacun un avantage durable. Les noms sont inventés. L'option « Faire connaissance avec un codétenu hors du commun » en provoque un. Un quartier aménagé, très cher (40 000 € puis 25 000 € par an), réduit la violence et les fouilles pour les grosses fortunes.
+- Les robots utilisent le panneau de cellule, selon leur goût du risque.
+- Onze nouvelles options de détention dans « Mon métier » (portable, commerces de l'aile, atelier, quartier aménagé, codétenu hors du commun, formation de gestion, médiation, bibliothèque, radio, dette d'un caïd, cuisine clandestine).
+
+### Les situations exceptionnelles
+- 53 situations, 47 pour un seul joueur et 6 entre joueurs (sauvetage historique, pacte du siècle, rivalité légendaire, parrain d'un jeune, réconciliation historique, casse à plusieurs). Elles couvrent l'enfance et l'école, l'amour et la famille, la carrière et l'argent, la santé, le sport et les arts, le pouvoir, le banditisme et la prison.
+- Chaque joueur en vit au plus une par partie. Chaque situation demande un profil (âge, métier, fortune, relations, prison, caractère), quelques unes n'ont presque aucune condition (héritage d'un inconnu, jumeau retrouvé, tableau du grenier, retrouvailles, guérison miraculeuse, centenaire). Chaque situation a sa propre chance par an, la première qui réussit se produit.
+- Les vrais joueurs ont 1,6 fois plus de chances que les robots.
+- Quand une situation tombe, une bannière dorée apparaît en haut de l'écran de tous les joueurs pendant un an, en plus de la gazette. Le joueur concerné la voit aussi dans son bilan de l'année et dans son journal.
+- Les effets sont réels, de l'argent, des biens qui rapportent (royalties, droits, domaine), des diplômes, de la santé, de la réputation, des liens, une libération ou une évasion. Les montants suivent la fortune du joueur, avec un plancher et un plafond.
+- Les deux fichiers sont lib/exceptionnels.js (déclenchement, bannière, situations entre joueurs) et lib/exceptionnels_liste.js (les 47 autres). La chance de base est la constante cfg.Q en haut de lib/exceptionnels.js, les poids sont dans chaque situation.
+
+### Mesuré
+- Situations exceptionnelles, 50 parties de robots avec les réglages livrés, 1,02 situation par partie en moyenne (dont environ un tiers de malheurs) et 33 parties sur 50 avec au moins une. Avec des vrais joueurs à la table la moyenne monte. Les 80 situations ont chacune été exécutées une à une sur un joueur de test, 77 sans erreur et 3 non exécutables par mon test faute de conditions réunies (parrain des parrains, gisement, parrain d'un jeune), et leurs conditions évaluées sur tous les joueurs sans erreur.
+- Chemin d'un joueur humain, 36 occasions offertes de force à un joueur test dans des parties complètes. À chaque fois la carte est bien dans la vue de l'état, le choix est accepté et gardé dans le brouillon, un identifiant inconnu est refusé, l'occasion s'exécute en fin d'année, 15 réussites et 21 échecs, aucune erreur.
+- Bannière dorée, bannière rouge des malheurs et carte d'occasion (choix de la cible, bouton Renoncer, résumé en bas de l'écran) affichées dans un vrai navigateur, aucune erreur dans la console.
+- Simulations complètes avec des robots, 8 parties au rythme annuel et 4 au rythme de cinq ans après les dernières modifications, aucune erreur (14 et 8 avant). Simulations dédiées avec des joueurs jetés en prison pour 8 ans, 14 à 16 parties par cas, aucune erreur. Variation de fortune pendant la peine, environ 58 000 € sans rien débloquer, 54 000 € avec l'atelier seul au tout début des réglages (les montants de l'atelier ont ensuite été relevés, non remesuré), environ 223 000 € avec tout débloqué et une organisation de rang 3.
+- Les événements de l'établissement tombent tous en simulation, émeutes, fouilles, transferts, isolements, rencontres, attaques de clans rivaux, portable confisqué.
+- Un choix de cellule envoyé comme le ferait le navigateur est bien validé (une action par rubrique, les identifiants inconnus ignorés), conservé dans le brouillon et exécuté en fin d'année.
+- Écran de la cellule affiché dans un vrai navigateur à partir d'un état réel du jeu, aucune erreur dans la console, un clic sélectionne bien l'action.
+
+### Non vérifié
+- Les occasions entre joueurs s'appliquent à l'autre joueur sans qu'il ait à accepter (le pacte, le casse, le sauvetage et la rivalité touchent son argent ou sa prison). Seul le joueur qui tente l'occasion choisit.
+- Les montants des malheurs et des nouvelles situations n'ont pas été réglés sur de vraies parties. Les chances de réussite des occasions sont des estimations.
+- Les situations entre joueurs et plusieurs situations rares (cavale dorée, nouvelle identité, micronation, parrain des parrains) ont été exécutées en test forcé, jamais vues en partie complète.
+- Je n'ai pas vérifié avec des vrais joueurs si la fréquence d'environ une situation par partie convient.
+- Les chances de réussite des options de détention et les montants des affaires n'ont pas été réglés sur un grand nombre de parties humaines. Tout est dans le haut de lib/prison.js (tableaux AFF, ATL, PRISONS).
+- La trahison d'un lieutenant n'est pas apparue pendant les simulations, elle existe dans le code mais n'a pas été vue en action.
+- Une partie jouée de bout en bout par un humain en prison n'a pas été faite. Le gérant parmi les proches a été testé avec un proche créé pour le test.
+- Le gain annuel d'un atelier à la sortie, une fois devenu entreprise, n'a pas été comparé aux autres entreprises du jeu.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v86, en gardant leurs dossiers. Rien à supprimer.
+- Nouveaux fichiers, richissime/lib/prison.js, richissime/lib/exceptionnels.js et richissime/lib/exceptionnels_liste.js. Le dossier richissime passe à 93 fichiers sur 100.
+- Si tu as déjà déposé la première version de la v86, remplace simplement les fichiers par ceux de ce ZIP.
+- Fichiers modifiés, README.md, richissime/lib/engine.js, richissime/lib/fx.js, richissime/lib/gestion.js, richissime/lib/justice.js, richissime/lib/placements.js, richissime/lib/social.js, richissime/lib/stars.js, richissime/lib/view.js, richissime/lib/choices/40_options_professionnelles.js, richissime/public/js/agenda.js, richissime/public/js/game.js, richissime/public/style.css.

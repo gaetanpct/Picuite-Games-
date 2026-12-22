@@ -1020,6 +1020,103 @@ P("pj_affaires", "prison", "📱", "Faire tourner tes affaires du dehors depuis 
       out(0.3, "Quelqu'un en profite pour te doubler. Tu apprends vite qui compte vraiment, trop tard.", { sale: (p) => -Math.min(dis(p), 6000), pro: { heat: 4 }, bonheur: -4 }),
     ] });
 
+// ================= la vie en prison, nouvelles options =================
+{
+  const ch = (p) => clamp(0.4 + (pj(p).bribed || 0) * 0.12 + pj(p).rep / 220 + pj(p).dossier / 600, 0.25, 0.85);
+  P("pj_portable", "prison", "📱", "Faire entrer un téléphone caché", "Un surveillant complaisant, une visite, un colis de linge. Avec un portable, tu retrouves tes placements et la gestion de tes biens, mais une fouille peut tout te reprendre.",
+    { need: Object.assign({ fn: (p) => !(pj(p).phone > 0) }, cell), anywhere: true, cost: 6000, cool: 2, w: 6, risk: 3, ill: true, tag: "mature",
+      outs: [
+        out(ch, "Le téléphone passe les contrôles, caché dans un colis de linge. Tu peux de nouveau parler au monde, à condition de rester discret.", { pris: { phone: 1, dossier: -3 }, pro: { heat: 3 }, bonheur: 4 }, true),
+        out(fail(ch), "Le colis est ouvert à l'entrée. Le téléphone est saisi et ton dossier en pâtit.", { pris: { dossier: -8, rep: -3 }, bonheur: -3 }),
+      ] });
+}
+{
+  const ch = (p) => clamp(0.5 + pj(p).rep / 200 + (pj(p).gang ? 0.15 : 0), 0.3, 0.85);
+  P("pj_empire", "prison", "🕶️", "Prendre la main sur les petits commerces de l'aile", "Cantine, téléphones, paris, prêts, buanderie. Quelqu'un tient tout ça et il se fait vieux. Si tu t'imposes, tu montes ton propre empire dans la prison.",
+    { need: Object.assign({ fn: (p) => !(pj(p).uAff > 0) }, cell), anywhere: true, cost: 3000, cool: 2, w: 6, risk: 3, ill: true, tag: "mature",
+      outs: [
+        out(ch, "Tu t'imposes sans bruit et tu hérites de la cantine. Les autres détenus comprennent à qui ils ont affaire. De nouvelles affaires s'ouvrent à toi.", { pris: { uAff: 1, rep: 6 }, cell: { op: "affInit" }, pro: { heat: 3 }, bonheur: 3 }, true),
+        out(fail(ch), "L'ancien patron de l'aile te fait rappeler à l'ordre dans la douche. Tu y perds de la santé et du respect.", { pris: { rep: -4 }, sante: -8, bonheur: -3 }),
+      ] });
+}
+{
+  const ch = (p) => clamp(0.45 + pj(p).dossier / 300 + (pj(p).conduct > 0 ? 0.1 : 0), 0.25, 0.85);
+  P("pj_atelier", "prison", "🏭", "Proposer un atelier à l'administration", "Un projet écrit, un chef d'entreprise du dehors prêt à sous-traiter et un directeur à convaincre. Si ça passe, tu bâtis une vraie activité légale qui t'attendra à ta sortie.",
+    { need: Object.assign({ fn: (p) => !(pj(p).uAtl > 0) && left(p) >= 2 }, cell), anywhere: true, cost: 1500, cool: 2, w: 7, risk: 1, fit: (p) => (pj(p).dossier >= 15 ? 1.6 : 0.9),
+      outs: [
+        out(ch, "Le directeur accepte. Un atelier ouvre sous ta responsabilité, et ton dossier s'en trouve nettement amélioré.", { pris: { uAtl: 1, dossier: 6, conduct: 1 }, pro: { skill: 2, rep: 2 }, bonheur: 3 }, true),
+        out(fail(ch), "Le directeur trouve le projet trop ambitieux pour cette année. Il te demande de revenir avec un dossier plus solide.", { pris: { dossier: 2 }, bonheur: -1 }),
+      ] });
+}
+{
+  const ch = () => 0.6;
+  P("pj_vip", "prison", "🛋️", "Obtenir le quartier aménagé", "Une cellule individuelle, une vraie salle de bain et des repas décents, pour 25 000 € par an. Ça se paie, mais ça change tout.",
+    { need: Object.assign({ fn: (p) => !(pj(p).vip > 0) && require("../core").netWorth(p) >= 400000 }, cell), anywhere: true, cost: 40000, cool: 3, w: 5, risk: 1, ill: true,
+      outs: [
+        out(ch, "L'administration t'installe dans l'aile aménagée. Moins de violence, moins de fouilles, de meilleures nuits. La note tombera chaque année.", { pris: { vip: 1 }, bonheur: 6, sante: 3 }, true),
+        out(fail(ch), "Le dossier est refusé, un détenu ordinaire aurait eu plus de chance. On t'a quand même pris ton chèque.", { pris: { dossier: -4 }, bonheur: -3 }),
+      ] });
+}
+P("pj_codetenu", "prison", "🧑‍🤝‍🧑", "Faire connaissance avec un codétenu hors du commun", "Dans la cour, au réfectoire, à l'atelier. Certains détenus ont des histoires qui valent des fortunes, et ils aiment qu'on les écoute.",
+  { need: cell, anywhere: true, cool: 2, w: 6, risk: 1,
+    outs: [
+      out(0.8, "Tu passes de longues semaines à écouter quelqu'un qui sait des choses que les livres n'apprennent pas.", { cell: { op: "mate" }, bonheur: 1 }, true),
+      out(0.2, "Personne ne veut te parler cette année. La cour reste silencieuse.", { bonheur: -1 }),
+    ] });
+
+// ---------- encore des occupations de détention ----------
+{
+  const ch = chance(0.6, "intel", { skill: 0.002 });
+  P("pj_gestion", "prison", "📊", "Suivre une formation de gestion à distance", "Un organisme de formation, des cours par courrier et un surveillant qui te prête son bureau. À la sortie, tu sauras lire un bilan.",
+    { need: cell, anywhere: true, cost: 600, cool: 3, w: 7, risk: 0,
+      outs: [
+        out(ch, "Tu valides tous tes modules. Les chiffres n'ont plus de secret pour toi, et ton dossier d'insertion s'étoffe.", { intel: 2, pris: { dossier: 5, conduct: 1 }, pro: { skill: 5 }, bonheur: 2 }, true),
+        out(fail(ch), "Tu décroches en route, mais tu as retenu l'essentiel.", { intel: 1, pris: { dossier: 2 }, pro: { skill: 2 } }),
+      ] });
+}
+{
+  const ch = (p) => clamp(0.45 + pj(p).dossier / 300 + st(p, "bonte") / 400, 0.25, 0.85);
+  P("pj_mediateur", "prison", "🕊️", "Devenir médiateur de l'aile", "Tu règles les disputes avant qu'elles tournent mal. Les surveillants t'en savent gré et les détenus aussi, à condition de rester juste.",
+    { need: cell, anywhere: true, cool: 3, w: 6, risk: 1,
+      outs: [
+        out(ch, "Ton aile devient la plus calme de l'établissement. On t'écoute, on te remercie et on t'oublie dans les rapports de fouille.", { pris: { dossier: 6, conduct: 1, rep: 5 }, repute: 2, bonheur: 3 }, true),
+        out(fail(ch), "Une médiation tourne mal et tu reçois un mauvais coup. Le respect y gagne un peu, ta santé un peu moins.", { sante: -5, pris: { rep: 2 } }),
+      ] });
+}
+P("pj_biblio", "prison", "📚", "Tenir la bibliothèque de la prison", "Des étagères à ranger, des détenus à conseiller et mille livres à lire. Un poste calme et très bien noté.",
+  { need: cell, anywhere: true, cool: 3, w: 7, risk: 0,
+    outs: [
+      out(0.9, "Tu passes l'année à lire et à conseiller. Tu en sors plus cultivé et mieux considéré.", { intel: 3, pris: { dossier: 4, conduct: 1 }, pro: { skill: 2 }, bonheur: 3 }, true),
+      out(0.1, "Un livre disparaît, on te soupçonne. Tout se règle, mais la note reste.", { pris: { dossier: -2 }, bonheur: -1 }),
+    ] });
+{
+  const ch = (p) => clamp(0.4 + st(p, "charme") / 300 + st(p, "creatif") / 400, 0.25, 0.85);
+  P("pj_radio", "prison", "🎙️", "Animer la radio interne de la prison", "Des émissions, des dédicaces et des annonces. Les détenus et les surveillants écoutent, et ta voix traverse les murs.",
+    { need: cell, anywhere: true, cool: 3, w: 6, risk: 1,
+      outs: [
+        out(ch, "Ton émission devient un rendez-vous de l'établissement. Même les familles à l'extérieur t'écoutent par un relais.", { repute: 3, bonheur: 5, charme: 2, pris: { dossier: 3, rep: 3 }, pro: { rep: 2 } }, true),
+        out(fail(ch), "Personne n'écoute vraiment, mais tu t'es fait plaisir et tu as appris à parler au micro.", { bonheur: 2, charme: 1 }),
+      ] });
+}
+{
+  const ch = (p) => clamp(0.5 + pj(p).rep / 250, 0.3, 0.9);
+  P("pj_dette_caid", "prison", "🧾", "Racheter la dette d'un détenu influent", "Un homme respecté est en difficulté. Si tu règles ce qu'il doit, il saura s'en souvenir.",
+    { need: cell, anywhere: true, cost: 4000, cool: 3, w: 5, risk: 2, ill: true, tag: "mature",
+      outs: [
+        out(ch, "Le détenu te doit tout. Il parle de toi dans les couloirs, et ton nom fait le tour de l'aile.", { pris: { rep: 12, dossier: -1 }, pro: { net: 4 }, bonheur: 2 }, true),
+        out(fail(ch), "L'homme prend l'argent et rit dans ton dos. Tu apprends que le respect ne s'achète pas toujours.", { pris: { rep: -3 }, bonheur: -3 }),
+      ] });
+}
+{
+  const ch = (p) => clamp(0.5 + pj(p).rep / 300 + (pj(p).bribed || 0) * 0.08, 0.3, 0.85);
+  P("pj_cuisine", "prison", "🍳", "Ouvrir une cuisine clandestine", "Des plaques chauffantes, des ingrédients qui entrent avec les colis et des repas que tout le monde préfère à ceux de la cantine.",
+    { need: cell, anywhere: true, cost: 800, cool: 2, w: 6, risk: 2, ill: true, tag: "mature",
+      outs: [
+        out(ch, "La cuisine tourne à plein régime. Les détenus paient en liquide, et ta cellule sent le curry.", { sale: (p) => 2500 + Math.round(pj(p).rep * 40), pris: { rep: 3 }, bonheur: 3 }, true),
+        out(fail(ch), "Les surveillants débarquent à l'heure du service et confisquent tout. Tu prends un rapport.", { pris: { dossier: -4 }, bonheur: -2 }),
+      ] });
+}
+
 // ================= raccourcis de carrière (cinéma, musique, sport) =================
 const screen = (p) => IN.val(p, "screen") >= 2 || (p.job && p.job.track === "cinema") || p.flags.par_cine_1;
 const music = (p) => IN.val(p, "music") >= 2 || (p.job && ["chanteur", "dj"].includes(p.job.track)) || p.flags.par_music_1;

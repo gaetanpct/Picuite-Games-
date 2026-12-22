@@ -240,6 +240,7 @@ function applyFx(g, p, fx, x) {
           yrs = Math.max(1, Math.round(yrs * 0.75));
         }
         if (p.prison) { p.prison.left += yrs; p.prison.total += yrs; p.record += 1; break; } p.prison = { left: yrs, total: yrs }; p.record += 1; p.flags.ex_detenu = 1; JU.onSentence(g, p, yrs, { heavy: !!(x && x.heavy) }); if (p.job) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "prison" }); p.job = null; } break; }
+      case "cell": require("./prison").fx(g, p, v, x); break;
       case "free": if (p.prison) { p.prison = null; } break;
       case "record": p.record += v; break;
       case "school": Object.assign(p.school, v); break;

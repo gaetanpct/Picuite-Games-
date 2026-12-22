@@ -360,7 +360,7 @@
           : h("button.btn.small.light", { title: "Fait avancer les étapes automatiquement avec des choix au hasard. Ça s'arrête tout seul au moment du vote, et le bouton d'arrêt coupe tout de suite.", on: { click: () => emit("host:turbo", { on: true }) } }, "⏩ Accélérer")) : null,
         h("button.iconbtn", { title: RD.sound.on ? "Couper le son" : "Activer le son", "aria-label": "son", on: { click: () => { RD.setSound(!RD.sound.on); RD.render(); } } }, RD.sound.on ? "🔊" : "🔇"),
         h("button.iconbtn", { title: "Quitter la partie", "aria-label": "quitter", on: { click: () => { if (confirm("Quitter la partie ? Un pilote automatique prendra ta place.")) RD.leaveRoom(); } } }, "🚪"))),
-      h("div.wrap", grid),
+      h("div.wrap", (st.exceptionnels && st.exceptionnels.length) ? h("div.exbanners", st.exceptionnels.map((e) => h("div.exbanner" + (e.bad ? ".bad" : ""), h("div.exic", e.ic), h("div.exbody", h("div.exkick", e.bad ? "💥 Malheur exceptionnel" : "🌟 Situation exceptionnelle"), h("div.extitle", e.title), h("div.extext", e.text))))) : null, grid),
       RD.drawerView ? RD.drawerView() : null,
       h("div.mobilebar", [["jeu", "🎲 Jeu"], ["moi", "🙂 Moi"], ["autres", "👥 Autres"]].map(([k, l]) => h("button" + (ui.mob === k ? ".sel" : ""), { on: { click: () => { ui.mob = k; RD.render(); window.scrollTo(0, 0); } } }, l)))));
   };

@@ -276,7 +276,7 @@ function debtCheck(g, p, rep) {
 // ---- les robots s'en servent aussi
 function botPlay(g, p) {
   const rng = g.rng;
-  if (p.age < 25 || p.bankrupt || p.prison) return;
+  if (p.age < 25 || p.bankrupt || (p.prison && !(p.pris && p.pris.phone > 0))) return;
   p.assets.filter((a) => a.venture).forEach((a) => {
     const v = a.venture; if (v.cat === "ressource" && !v.producing && !v.drilled && rng() < 0.12 && p.cash > a.value * 0.1) drill(g, p, { id: a.id });
     if ((v.log.length >= 3 && v.log.slice(-3).every((x) => x < 0)) || a.value < a.cost * 0.4) if (rng() < 0.6) sell(g, p, a);

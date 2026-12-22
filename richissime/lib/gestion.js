@@ -159,7 +159,7 @@ function outcomes(p, x) {
 }
 
 function offer(g, p) {
-  if (p.age < 18 || p.prison) return [];
+  if (p.age < 18 || (p.prison && !(p.pris && p.pris.phone > 0))) return [];
   return p.assets.filter((a) => ventureOf(a)).map((a) => ({
     asset: a.id, name: a.name, ic: a.ic,
     acts: pickFor(g, a).map((x) => ({ id: x.id, l: x.l, ic: x.ic, d: x.d, cost: costOf(a, x) })),

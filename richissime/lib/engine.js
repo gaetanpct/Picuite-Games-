@@ -20,6 +20,8 @@ const JU = require("./justice");
 const PROCHE = require("./proche");
 const SOC = require("./societes");
 const GEST = require("./gestion");
+const CELL = require("./prison");
+const EXC = require("./exceptionnels");
 const LIVE = require("./live");
 const GF = require("./gifts");
 const PERSO = require("./persona");
@@ -288,6 +290,7 @@ class Game {
       this._rollFate(p);
       p.lifeOffer = life.offer(this, p);
       p.proOffer = life.offerPro(this, p);
+      EXC.rollOffers(this, p);
       if (!p.bot && p.age >= 18) PL.ensureOffers(this, p);
       p.socialOffer = this.alivePlayers().length > 1 && social.offerActions ? social.offerActions(this, p, !p.bot) : [];
     });
@@ -496,9 +499,11 @@ class Game {
     }
     let gestion = null;
     if (Array.isArray(plan.gestion) && plan.gestion.length) gestion = GEST.validate(this, p, plan.gestion).sel;
+    const exc = plan.exc ? EXC.validate(this, p, plan.exc) : null;
+    const cell = Array.isArray(plan.cell) && plan.cell.length ? CELL.validate(this, p, plan.cell) : null;
     const cap = CAPS[plan.cap] ? plan.cap : (p.cap || null);
     if (cap) p.cap = cap;
-    return { ok: true, plan: { project: project.id, social: act, pro, proche, company, gestion, cap } };
+    return { ok: true, plan: { project: project.id, social: act, pro, proche, company, gestion, cell, exc, cap } };
   }
 
   submitAgenda(seat, plan) {
@@ -521,6 +526,8 @@ class Game {
     if (plan.social && plan.social.kind) clean.social = Object.assign({}, plan.social, { kind: String(plan.social.kind).slice(0, 60) });
     if (plan.proche && plan.proche.npc) clean.proche = { npc: String(plan.proche.npc).slice(0, 40), act: String(plan.proche.act || "").slice(0, 40) };
     if (plan.company && plan.company.co) clean.company = { co: String(plan.company.co).slice(0, 40), act: String(plan.company.act || "").slice(0, 40), amount: Number(plan.company.amount) || 0 };
+    if (plan.exc && plan.exc.id) clean.exc = { id: String(plan.exc.id).slice(0, 40), target: plan.exc.target === null || plan.exc.target === undefined ? null : Number(plan.exc.target) };
+    if (Array.isArray(plan.cell)) clean.cell = plan.cell.slice(0, 8).map((x) => String(x).slice(0, 30));
     if (Array.isArray(plan.gestion)) clean.gestion = plan.gestion.slice(0, 20).map((x) => ({ asset: String(x.asset || "").slice(0, 20), act: String(x.act || "").slice(0, 30) }));
     p.draft = clean;
     return { ok: true };
@@ -612,7 +619,7 @@ class Game {
     let proche = null;
     if (!careful || rng() < 0.3) proche = PROCHE.botPick(this, p, careful);
     const company = SOC.botPick(this, p);
-    p.plan = { project: pr.id, social: act, pro, proche, company, gestion: GEST.botPick(this, p) };
+    p.plan = { project: pr.id, social: act, pro, proche, company, gestion: GEST.botPick(this, p), cell: p.prison ? CELL.botPick(this, p) : null, exc: EXC.botPick(this, p) };
     p.ready = true;
   }
 
@@ -622,7 +629,7 @@ class Game {
       if (!p.plan) {
         // joueur trop lent : on retient ses clics non validés, sinon une année tranquille
         const b = p.draft && !this.controlled(p) ? this._buildPlan(p, p.draft, false) : null;
-        if (b && b.ok && (b.plan.project !== "routine" || b.plan.social || b.plan.pro || b.plan.proche || b.plan.company || (b.plan.gestion && b.plan.gestion.length))) {
+        if (b && b.ok && (b.plan.project !== "routine" || b.plan.social || b.plan.pro || b.plan.proche || b.plan.company || (b.plan.gestion && b.plan.gestion.length) || (b.plan.cell && b.plan.cell.length) || b.plan.exc)) {
           p.plan = b.plan;
           p.yearLog.push("⏱️ Le temps était écoulé. Tes choix non validés ont été retenus pour cette année.");
           p.missed = 0;
@@ -1094,6 +1101,7 @@ class Game {
         this._rollFate(p);
         p.lifeOffer = life.offer(this, p);
         p.proOffer = life.offerPro(this, p);
+        EXC.rollOffers(this, p);
       if (!p.bot && p.age >= 18) PL.ensureOffers(this, p);
         p.socialOffer = p.bot && alive.length > 1 && social.offerActions ? social.offerActions(this, p) : [];
       });
@@ -1180,6 +1188,7 @@ class Game {
     // petite nouvelle de l'année
     this._flashes(p, rep);
     JU.yearly(this, p, rep);
+    require("./exceptionnels").yearly(this, p, rep);
     // fin de peine
     if (p.prison) JU.prisonYear(this, p, rep);
     if (p.prison) { p.prison.left--; if (p.prison.left <= 0) { JU.onRelease(this, p, rep); p.prison = null; rep.lines.push("🔓 Tu sors de prison. Il faut reprendre une vie normale."); p.journal.push({ age: p.age, text: "Libéré après sa peine.", ic: "🔓", tag: "justice" }); this.news(p, "🔓 " + p.name + " est sorti(e) de prison."); } }

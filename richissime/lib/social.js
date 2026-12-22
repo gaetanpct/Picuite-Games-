@@ -403,6 +403,8 @@ function resolveActions(g) {
   // les gestes envers une société commune
   for (const p of order) { const c = p.plan && p.plan.company; if (c && p.alive) SOC.exec(g, p, c); }
   for (const p of order) { const gs = p.plan && p.plan.gestion; if (gs && gs.length && p.alive) require("./gestion").exec(g, p, gs); }
+  for (const p of order) { const cl = p.plan && p.plan.cell; if (cl && cl.length && p.alive) require("./prison").exec(g, p, cl); }
+  for (const p of order) { if (p.plan && p.plan.exc && p.alive) require("./exceptionnels").execPlan(g, p); }
 }
 
 function offerText(g, o) {

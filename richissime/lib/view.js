@@ -334,6 +334,7 @@ function getStateFor(g, seat, now) {
     me: p ? meView(g, p) : null,
     relay: g.relayOf && g.relayOf[seat] !== undefined && g.relay && Object.values(g.relay).includes(seat) ? { from: g.players[g.relayOf[seat]].name, age: g.players[g.relayOf[seat]].death ? g.players[g.relayOf[seat]].death.age : null } : null,
     gazette: g.gazette.slice(-40).reverse(),
+    exceptionnels: require("./exceptionnels").banner(g),
     world: g.world && g.world.war ? { war: { by: g.world.war.byName, left: g.world.war.left } } : null,
     seat,
   };
@@ -341,8 +342,10 @@ function getStateFor(g, seat, now) {
   st.scene = sceneView(g, p);
   if (g.phase === "agenda") {
     st.agenda = {
-      ready: !!p.ready, cap: p.cap || null, plan: p.plan ? { project: p.plan.project, social: p.plan.social || null, pro: p.plan.pro || null, proche: p.plan.proche || null, company: p.plan.company || null, gestion: p.plan.gestion || null } : null,
+      ready: !!p.ready, cap: p.cap || null, plan: p.plan ? { project: p.plan.project, social: p.plan.social || null, pro: p.plan.pro || null, proche: p.plan.proche || null, company: p.plan.company || null, gestion: p.plan.gestion || null, cell: p.plan.cell || null, exc: p.plan.exc || null } : null,
       gestion: require("./gestion").offer(g, p),
+      cell: require("./prison").view(g, p),
+      exc: require("./exceptionnels").offerView(g, p),
       societes: require("./societes").offer(g, p),
       proches: PROCHE.offer(g, p).map((o) => Object.assign(o, { label: relLabel({ kind: o.kind, gender: (p.npcs.find((x) => x.id === o.npc) || {}).gender }), ic: KIND_ICON[o.kind] || "🙂" })),
       pro: proInfo(g, p),

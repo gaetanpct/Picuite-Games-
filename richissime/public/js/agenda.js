@@ -44,14 +44,35 @@
     return l.filter(Boolean);
   }
 
+  // ---------- occasions exceptionnelles, offertes dans le menu qui leur correspond ----------
+  function excCard(st, tab) {
+    const offs = ((st.agenda && st.agenda.exc) || []).filter((o) => o.tab === tab);
+    if (!offs.length) return null;
+    const ui = S().ui;
+    return h("div.excard", offs.map((o) => {
+      const on = ui.exc && ui.exc.id === o.id;
+      const tg = o.targets ? (on ? ui.exc.target : o.targets[0].seat) : null;
+      const cur = o.targets ? (o.targets.find((t) => t.seat === tg) || o.targets[0]) : null;
+      const pick = (seat) => { RD.play("select"); ui.exc = { id: o.id, target: seat }; RD.render(); };
+      return h("div.exoffer", h("div.exkick", "✨ Occasion exceptionnelle, rare et à saisir cette année"),
+        h("div.extitle", o.ic + " " + (cur ? cur.l : o.l)),
+        h("p.small", o.d),
+        h("div.row", { style: { flexWrap: "wrap", gap: "6px" } }, h("span.pill", "Réussite " + o.odds), h("span.pill", o.cost ? RD.money(o.cost) : "gratuit")),
+        o.targets && o.targets.length > 1 ? h("div.row", { style: { flexWrap: "wrap", gap: "6px", marginTop: "6px" } }, o.targets.map((t) => h("button.btn.small" + (tg === t.seat ? "" : ".light"), { type: "button", on: { click: () => pick(t.seat) } }, t.name))) : null,
+        h("div.row", { style: { marginTop: "8px", gap: "8px" } },
+          on ? h("button.btn.small.light", { type: "button", on: { click: () => { RD.play("click"); ui.exc = null; RD.render(); } } }, "Renoncer") : h("button.btn.small", { type: "button", disabled: !o.can, on: { click: () => pick(o.targets ? o.targets[0].seat : null) } }, o.can ? "Tenter ma chance" : "Pas assez d'argent"),
+          on ? h("span.pill", "Choisi pour cette année") : null));
+    }));
+  }
+
   // ---------- onglet Ma vie ----------
   function lifeTab(st) {
     const A = st.agenda, m = st.me;
-    return h("div.tiles", A.projects.map((p) => {
+    return h("div", excCard(st, "vie"), h("div.tiles", A.projects.map((p) => {
       const on = val("project", "") === p.id;
       return tile({ ic: p.ic, t: p.l, gift: p.gift, step: p.step, cost: p.cost, disabled: p.cost > m.cash, sel: on, ill: p.ill,
         info: [p.l, p.d, detailLines(p)], onClick: () => { RD.play("select"); setVal("project", on ? "" : p.id); RD.render(); } });
-    }));
+    })));
   }
 
   // ---------- onglet Mon métier ----------
@@ -71,7 +92,7 @@
     });
     const quit = m.job && !m.prison ? h("div.jobline", h("span", m.job.ic + " " + m.job.title + " · " + RD.money(m.job.salary) + " par an"),
       h("button.btn.small.light", { type: "button", on: { click: () => { if (confirm("Quitter ton poste de " + m.job.title.toLowerCase() + " ?")) { RD.play("bad"); emit("game:quitjob"); } } } }, "Quitter")) : null;
-    return h("div", head, quit, h("div.tiles", [none].concat(opts)));
+    return h("div", head, quit, excCard(st, "pro"), h("div.tiles", [none].concat(opts)));
   }
 
   // ---------- onglet Relations ----------
@@ -121,7 +142,7 @@
       parts.push(h("div.sitline", h("b", (bonded.find((o) => "pl:" + o.seat === open) || {}).name || ""), h("span.sit", " · une seule action envers un joueur par année"), infoBtn("Actions entre joueurs", "Une seule action par année, envers un seul joueur. C'est facultatif. Tu choisis parmi la sélection de l'année, la même pour tout le monde. Le nombre d'idées est celui des réglages de la partie. Elles valent pour tous les joueurs, même pour un ami ou ton amour, sauf quelques actions très particulières qui ne concernent qu'une relation précise.")));
       parts.push(U.socialBody(st));
     } else if (tiles.length) parts.push(h("p.hint", "Touche une personne pour voir ce que tu peux faire avec elle."));
-    return h("div", parts);
+    return h("div", excCard(st, "rel"), parts);
   }
   const ACT_IC = { coup_bas: "🗡️", confier: "🗝️", escapade: "🧳", service: "💶", couple: "💞", renouer: "🔄", bannir: "🚪", declarer: "💌", rdv: "🍷", geste: "🌹", liaison: "🤫", voyage: "✈️", avenir: "🏡", mariage: "💍", rompre: "💔", parler: "💬", reconquerir: "🔥", vengeance: "😈", toutquitter: "🧳",
     rupture_la: "🫂", rupture_sortir: "🎉", argent_depanner: "💶", argent_franc: "🗣️", projet_investir: "📈", projet_aider: "📝", emploi_reco: "📨", emploi_prepa: "🧑‍💼", sante_chevet: "🏥", sante_payer: "💊", fete_surprise: "🎂", fete_cadeau: "🎁", conflit_parti: "🛡️", conflit_mediateur: "⚖️", tension_parler: "🗣️", tension_therapie: "🛋️", carriere_soutenir: "📣", carriere_frein: "✋" };
@@ -151,6 +172,34 @@
     return box;
   }
 
+  // ---------- la vie en prison ----------
+  function cellPanel(st) {
+    const Cc = st.agenda.cell;
+    const sel = (S().ui.cell = S().ui.cell || {});
+    const box = h("div.gestbox", { style: { marginBottom: "12px" } });
+    box.appendChild(h("h4.sec", "🔒 Depuis ma cellule", infoBtn("La vie en prison", "Tu ne peux pas parler aux autres joueurs, mais ta partie continue. Chaque année, tu peux faire une chose dans chacune des rubriques ci-dessous, en plus de ton projet et de ton option de métier. Les actions secrètes coûtent de l'argent sale ou propre.")));
+    const bits = [h("span.pill", Cc.name + " (" + Cc.country + ")"), h("span.pill", "Statut " + Cc.status)];
+    if (Cc.phone) bits.push(h("span.pill", "📱 Portable caché"));
+    if (Cc.vip) bits.push(h("span.pill", "🛋️ Quartier aménagé"));
+    if (Cc.iso) bits.push(h("span.pill", "🔇 Isolement"));
+    box.appendChild(h("div.row", { style: { flexWrap: "wrap", gap: "6px" } }, bits));
+    box.appendChild(h("p.small.muted", Cc.info + (Cc.next ? " Prochain statut " + Cc.next + "." : "")));
+    if (Cc.aff && Cc.aff.some((x) => x.lvl)) box.appendChild(h("p.small", "🕶️ " + Cc.aff.filter((x) => x.lvl).map((x) => x.ic + " " + x.l + " niveau " + x.lvl).join(" · ")));
+    if (Cc.atl) box.appendChild(h("p.small", Cc.atl.ic + " " + Cc.atl.l + " niveau " + Cc.atl.lvl + ", " + Cc.atl.form + " formation" + (Cc.atl.form > 1 ? "s" : "") + ", " + RD.money(Cc.atl.made) + " gagnés depuis le début."));
+    if (Cc.mgr) box.appendChild(h("p.small", "🗂️ Gérant de confiance " + Cc.mgr.name + ", " + Cc.mgr.word + "."));
+    if (Cc.lt) box.appendChild(h("p.small", "🕴️ Ton lieutenant est " + Cc.lt.word + "."));
+    if (!Cc.slots.length) box.appendChild(h("p.softnote", Cc.iso ? "Tu es à l'isolement cette année, aucune action possible." : "Rien à faire pour l'instant. Choisis une option de métier de détention pour ouvrir de nouvelles possibilités."));
+    Cc.slots.forEach((sl) => {
+      box.appendChild(h("div.catname", sl.ic + " " + sl.l));
+      box.appendChild(h("p.small.muted", sl.d));
+      box.appendChild(h("div.kinds", [h("button.opt" + (!sel[sl.slot] ? ".sel" : ""), { type: "button", on: { click: () => { RD.play("select"); delete sel[sl.slot]; RD.render(); } } }, h("div.t", "🚫 Rien cette année"))].concat(sl.acts.map((a) =>
+        h("button.opt" + (sel[sl.slot] === a.id ? ".sel" : ""), { type: "button", title: a.d, disabled: !a.can, on: { click: () => { if (!a.can) return; RD.play("select"); sel[sl.slot] = a.id; RD.render(); } } },
+          h("div.t", a.ic + " " + a.l), h("span.pill", { style: { fontSize: ".65rem" } }, a.cost ? RD.money(a.cost) + (a.ill ? " en liquide" : "") : "gratuit"))))));
+      const cur = sl.acts.find((a) => a.id === sel[sl.slot]); if (cur) box.appendChild(h("p.small", cur.d));
+    });
+    return box;
+  }
+
   function moneyTab(st) {
     const m = st.me, F = st.agenda.finance;
     const body = h("div");
@@ -159,6 +208,8 @@
       h("div.bn" + (m.debt > 0 ? ".neg" : ""), h("span", "Dettes"), h("b", RD.money(m.debt))),
       h("div.bn", h("span", "Patrimoine"), h("b", RD.money(m.net)))));
     if (F.cache && F.cache.dirty > 0) body.appendChild(h("p.softnote", "🧺 " + RD.money(F.cache.dirty) + " d'argent sale en réserve. Il est blanchi tout seul chaque année, avec des frais.", infoBtn("Argent sale", "Rien à faire de ton côté. Chaque année, l'argent sale passe par des circuits propres, avec des frais, sans risque supplémentaire pour toi. Tu peux aussi en dépenser une petite partie directement pour des achats normaux.")));
+    if (st.agenda.cell) body.appendChild(cellPanel(st));
+    { const ec = excCard(st, "argent"); if (ec) body.appendChild(ec); }
     // placer
     const kinds = F.kinds;
     const retTxt = (k) => "Gain moyen " + pct(k.rate) + " par an. Plus le risque est grand, plus le gain moyen est grand, mais les années sont très inégales." + (k.risk > 0 ? " Environ " + k.loss + " année" + (k.loss > 1 ? "s" : "") + " sur 10 " + (k.loss > 1 ? "sont perdantes" : "est perdante") + ". Une année sur dix, tu perds " + (k.worst < 0 ? "plus de " + Math.abs(k.worst) + " %" : "moins de " + Math.abs(k.worst) + " % de gain") + ", et une autre sur dix, tu gagnes plus de " + k.best + " %." : "");
@@ -246,7 +297,7 @@
   // ---------- assemblage ----------
   RD.agendaView = function (st) {
     const A = st.agenda, m = st.me, ui = S().ui;
-    if (ui.round !== st.round) { ui.round = st.round; setVal("project", ""); setVal("pro", ""); ui.atab = "vie"; ui.gest = {}; ui.gestOpen = null; setVal("soc.kind", ""); setVal("soc.amount", ""); setVal("proche.npc", ""); setVal("proche.act", ""); setVal("co.id", ""); setVal("co.act", ""); setVal("co.amount", ""); S().ui.coOpen = null; ui.procheOpen = null; ui.sPlayer = null; ui.drawer = null; }
+    if (ui.round !== st.round) { ui.round = st.round; setVal("project", ""); setVal("pro", ""); ui.atab = "vie"; ui.gest = {}; ui.cell = {}; ui.exc = null; ui.gestOpen = null; setVal("soc.kind", ""); setVal("soc.amount", ""); setVal("proche.npc", ""); setVal("proche.act", ""); setVal("co.id", ""); setVal("co.act", ""); setVal("co.amount", ""); S().ui.coOpen = null; ui.procheOpen = null; ui.sPlayer = null; ui.drawer = null; }
     if (A.ready) {
       const pending = st.players.filter((p) => p.alive && !p.ready).map((p) => p.name);
       return waitCard("Ton année est prête", pending.length ? "On attend " + pending.join(", ") + "." : "Tout le monde est prêt.");
@@ -264,20 +315,22 @@
       const gp = S().ui.gest || {};
       const gl = (A.gestion || []).filter((x) => gp[x.asset] && x.acts.some((y) => y.id === gp[x.asset])).map((x) => ({ asset: x.asset, act: gp[x.asset] }));
       if (gl.length) plan.gestion = gl;
+      if (ui.exc && (A.exc || []).some((o) => o.id === ui.exc.id)) plan.exc = ui.exc;
+      if (A.cell) { const cs = S().ui.cell || {}; const ids = Object.keys(cs).map((k) => cs[k]).filter((id) => id && A.cell.slots.some((sl) => sl.acts.some((a) => a.id === id))); if (ids.length) plan.cell = ids; }
       if (five) plan.cap = val("cap", A.cap || "carriere");
       return plan;
     };
     const submit = () => { const plan = buildPlan(); RD.play("year"); U.draft.sent = JSON.stringify(plan); emit("game:agenda", plan); };
     U.draft.build = buildPlan; U.draft.round = st.round;
     U.pushDraft();
-    const hasPro = !!(A.pro && (A.pro.options.length || m.job));
-    const hasRel = !!((A.proches && A.proches.length) || st.players.some((p) => p.alive && !p.you));
+    const hasPro = !!(A.pro && (A.pro.options.length || m.job)) || (A.exc || []).some((o) => o.tab === "pro");
+    const hasRel = !!((A.proches && A.proches.length) || st.players.some((p) => p.alive && !p.you)) || (A.exc || []).some((o) => o.tab === "rel");
     
     const kind = val("soc.kind", ""), pn = val("proche.npc", ""), pa = val("proche.act", "");
     const tabs = [["vie", "🎲", "Ma vie", !!val("project", "")]];
     if (hasPro) tabs.push(["pro", "💼", "Mon métier", !!val("pro", "")]);
     if (hasRel) tabs.push(["rel", "🤝", "Relations", !!kind || !!(pn && pa)]);
-    tabs.push(["argent", "💰", "Argent", false]);
+    tabs.push(["argent", "💰", "Argent", Object.keys(S().ui.cell || {}).length > 0]);
     if (!ui.atab || !tabs.some((t) => t[0] === ui.atab)) ui.atab = "vie";
     const warBar = st.world && st.world.war ? h("p.small", { style: { background: "#fdecea", border: "1px solid #e5b4ad", borderRadius: "10px", padding: "6px 10px", margin: "0 0 8px" } }, "⚔️ La guerre déclarée par " + st.world.war.by + " dure encore environ " + st.world.war.left + " an" + (st.world.war.left > 1 ? "s" : "") + ". Les marchés sont secoués, les matières premières montent, le moral baisse.") : null;
     const bar = h("div.atabs2", tabs.map(([k, ic, l, done]) => h("button" + (ui.atab === k ? ".sel" : ""), { type: "button", on: { click: () => { RD.play("click"); ui.atab = k; RD.render(); } } },
@@ -292,6 +345,8 @@
     if (pn && pa) { const o = (A.proches || []).find((x) => x.npc === pn); const a = o && o.acts.find((x) => x.id === pa); if (a) picks.push("💬 " + a.l + " avec " + o.name); }
     const sa = (A.social.actions || []).find((a) => a.id === kind);
     if (sa) picks.push(sa.ic + " " + sa.l);
+    if (ui.exc) { const eo = (A.exc || []).find((o) => o.id === ui.exc.id); if (eo) picks.push("✨ " + eo.l); }
+    if (A.cell) { const cs = S().ui.cell || {}; A.cell.slots.forEach((sl) => { const a = sl.acts.find((x) => x.id === cs[sl.slot]); if (a) picks.push(a.ic + " " + a.l); }); }
     { const gp = S().ui.gest || {}; (A.gestion || []).forEach((x) => { const y = gp[x.asset] && x.acts.find((q) => q.id === gp[x.asset]); if (y) picks.push(y.ic + " " + y.l + " pour " + x.name); }); }
     { const cid = val("co.id", ""), cact = val("co.act", ""); const so = (A.societes || []).find((c) => c.co === cid); const xa = so && so.acts.find((x) => x.id === cact); if (xa) picks.push(xa.ic + " " + xa.l + " pour " + so.name); }
     return h("div.card.agenda",
