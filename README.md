@@ -2324,3 +2324,31 @@ Zoomalou était trop arcade, tout le monde arrivait à fond dans les virages et 
 ### Ce qu'il faut déposer sur GitHub
 - Les fichiers du ZIP picuite-games-v84, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
 - Fichiers modifiés, README.md, zoomalou/zoom-bot.js, zoomalou/public/game/car.js, zoomalou/public/game/track.js, zoomalou/public/game/rules.js, zoomalou/public/js/render.js, zoomalou/public/js/game.js.
+
+## Quatre-vingt-cinquième mise à jour, Zoomalou glisse pour de vrai
+
+Retour sur la v84, c'était presque le même jeu. Les voitures restaient collées à la route, leur trajectoire suivait le cap en une fraction de seconde. Je n'avais fait que limiter combien elles tournaient, donc elles tournaient moins sans jamais glisser, et la Toupie ne dérapait plus.
+
+### Ce qui change
+- Vraie glisse. Les pneus ont une force latérale limitée. Si on braque plus fort que ce qu'ils tiennent, la voiture continue sa route pendant que son nez tourne, on la voit de travers, on contre-braque pour la tenir, et elle perd de la vitesse. Le nez ne peut pas dépasser environ 24 degrés d'écart avec la route en conduite normale, environ 52 degrés pendant une glissade.
+- Glissade. Toucher le frein en braquant à grande vitesse garde la vitesse presque entière, accepte un très grand angle et charge le turbo de dérapage. Les trois paliers de turbo sont conservés.
+- Les voitures tournent mieux, environ 23 pour cent de force latérale en plus par rapport à la v84. La Toupie glisse le plus, la Libellule ensuite, la Mastodonte et la Bolide restent les plus tenues.
+- Circuits. Une famille de grandes courbes de glisse, 110 à 190 degrés, rayon 46 à 72 m, souvent relevées, que la voiture peut prendre presque à fond en glissade. Elles sont plus fréquentes qu'avant.
+- Texte d'aide de la vitesse en virage réécrit pour ce moteur.
+
+### Mesuré
+- Robots, 8 voitures, 12 biomes, 5 difficultés, circuits courts, une combinaison sur deux. Débutant 220 sur 220, Moyen 220 sur 220, Champion 220 sur 220, Prodige 220 sur 220. Circuits longs, 30 courses par niveau, toutes finies.
+- Rejeu des touches par le code partagé avec le serveur, même temps au dix-millième de seconde sur toutes les courses finies.
+- Prodige passe 25 pour cent de son temps avec plus de 10 degrés de glisse avec la Bolide, 36 pour cent avec la Libellule et 46 pour cent avec la Toupie. Avant, c'était presque rien.
+- Un pilote qui ne freine jamais et suit une trajectoire simple met 35 s au lieu de 28 s pour Prodige sur les mêmes circuits avec la Bolide, soit 26 pour cent de plus, et tape 24 fois les murs contre 3.
+- Conduite au clavier simulée, braquage tout ou rien, Prodige et Moyen finissent toutes leurs courses avec la Bolide et la Toupie.
+- Une partie jouée dans le navigateur avec un pilote automatique simple. On voit la voiture de travers dans les virages, les panneaux rouges de freinage, les flèches et les vibreurs. Aucune erreur dans la console.
+
+### Non vérifié
+- Le ressenti réel, au clavier et à la manette, pour savoir si la glisse est agréable, trop forte ou pas assez. Tout se règle dans la constante TECH en haut de zoomalou/public/game/car.js. lat pour l'adhérence de toutes les voitures, bMax et bGl pour l'angle de glisse, slipDrag et gSlip pour la vitesse perdue en glissant, gCap, gBrake et gGrip pour la glissade.
+- Un pilote qui ne freine jamais mais qui trouve la trajectoire parfaite ne perd presque rien sur ces circuits. Les temps de robots ne mesurent pas le plaisir de jeu.
+- Les robots ne se servent pas de la glissade au frein. Ils glissent comme tout le monde mais ne cherchent pas le turbo de dérapage de façon volontaire.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v85, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
+- Fichiers modifiés, README.md, zoomalou/public/game/car.js, zoomalou/public/game/track.js, zoomalou/public/js/game.js.

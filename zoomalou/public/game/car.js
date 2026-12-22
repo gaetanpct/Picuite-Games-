@@ -28,13 +28,14 @@
   // Comète, ses turbos s'additionnent au lieu de se remplacer, mais elle tourne mal pendant un turbo
   CARS.comete = { id: "comete", name: "Comète", icon: "☄️", color: "#ff5ab4", vmax: 50, acc: 18.5, brake: 35, turn: 2.2, grip: 6.4, dirt: 0.65, ice: 0.18, drift: 0.8, bounce: 0, wall: 1.1, hill: 1.05, cv: 0.68, boostK: 1.12, mass: 0.95, stack: 1, boostTurn: 0.62, trait: "Ses turbos s'additionnent, mais elle tourne mal pendant un turbo", desc: "Chaque turbo s'ajoute au précédent. Tapis, dérapages et anneaux enchaînés lui donnent des pointes folles, à condition de savoir tenir la route, car elle braque beaucoup moins pendant un turbo." };
   // ---- PILOTAGE TECHNIQUE, les réglages qui font que la vitesse en virage compte ----
-  // lat. Part de la force latérale du braquage d'origine que les pneus tiennent vraiment. Plus c'est bas, plus on doit freiner avant un virage
+  // lat. Part de la force latérale du braquage d'origine que les pneus tiennent vraiment. C'est la limite d'adhérence de chaque voiture
   // latCap. Plafond de cette force d'origine avant le calcul, pour que la Toupie ne sorte pas de la norme
-  // scrub. Perte de vitesse en sous-virage, par seconde et par unité de dépassement de la limite d'adhérence
+  // Au delà de la limite, la voiture continue sa route pendant que son nez tourne, elle glisse. bMax est l'angle de glisse maximal en conduite normale, bGl pendant une glissade, bFade la zone où le braquage s'éteint
+  // slipDrag. Vitesse perdue quand on glisse au delà de la limite, gSlip la part gardée pendant une glissade
   // wallBase et wallRef. Part de vitesse perdue dans un choc, la pleine part arrive à partir d'un choc de wallRef mètres par seconde, un frôlement coûte presque rien
   // wallScrape. Part de vitesse perdue à chaque pas passé collé au mur, mais jamais en dessous de wallFloor mètres par seconde pour qu'on puisse toujours repartir. wallGuide la part de redressement du cap par le mur
-  // glissade, frein touché en braquant à vitesse. gCap multiplie l'adhérence, gBrake le freinage, gGrip l'adhérence latérale
-  const TECH = { lat: 0.55, latCap: 56, scrub: 0.1, wallBase: 0.6, wallRef: 4, wallScrape: 0.1, wallFloor: 6, wallGuide: 0.02, gSteer: 0.25, gMinV: 20, gCap: 1.35, gBrake: 0.3, gGrip: 0.62 };
+  // glissade, frein touché en braquant. gCap multiplie la limite, gBrake le freinage, gGrip la force qui ramène la voiture dans l'axe
+  const TECH = { lat: 0.68, latCap: 56, bMax: 0.42, bGl: 0.9, bFade: 0.22, slipDrag: 0.25, gSlip: 0.35, wallBase: 0.6, wallRef: 4, wallScrape: 0.1, wallFloor: 6, wallGuide: 0.02, gSteer: 0.25, gMinV: 20, gCap: 1.2, gBrake: 0.3, gGrip: 0.55 };
   // limite d'adhérence en virage de chaque voiture, en m/s2. Déduite du braquage d'origine pour que chacune garde son caractère
   Object.keys(CARS).forEach((id) => {
     const c = CARS[id]; let best = 0;
@@ -292,10 +293,11 @@
     const sgnV = vf >= 0 ? 1 : -1; const sf = Math.min(1, Math.abs(vf) / 6);
     const fall = 1 / (1 + Math.pow(Math.abs(vf) / (car.vmax * (car.cv || 0.68) * (1 + 1.25 * bk0)), 1.6) * 0.85);
     let yaw = -st * car.turn * sf * fall * sgnV; if (r.air) yaw *= car.airCtl || 0.35; if (r.boostT > 0 && car.boostTurn) yaw *= car.boostTurn;
-    // limite d'adhérence. Au dessus, la voiture ne tourne plus assez, pousse vers l'extérieur et perd de la vitesse. La glissade (frein touché en braquant) relève la limite
+    // glissade, frein touché en braquant à vitesse. La voiture accepte alors un grand angle de glisse
     const gl = !r.air && inp.brk && Math.abs(st) > TECH.gSteer && vf > TECH.gMinV && surf !== S.ICE && surf !== S.VERGE; r.gliss = gl;
     r.scrub = 0;
-    if (!r.air) { const a = Math.abs(vf * yaw), cap = car.aLat * capMul(gripMul) * (gl ? TECH.gCap : 1); if (a > cap) { const ex = (a - cap) / cap; yaw *= cap / a; vf -= vf * TECH.scrub * Math.min(1.5, ex) * DT; r.scrub = Math.min(1.5, ex); } }
+    // angle de glisse. Quand le nez est déjà trop de travers par rapport à la route suivie, braquer encore davantage ne tourne plus rien
+    if (!r.air && vf > 3) { const beta = Math.atan2(vl, vf), bm = gl ? TECH.bGl : TECH.bMax; if (yaw * beta > 0 && Math.abs(beta) > bm) yaw *= Math.max(0, 1 - (Math.abs(beta) - bm) / TECH.bFade); }
     r.hd += yaw * DT;
     if (r.spin) { r.hd += r.spin * DT; r.spin *= 0.9; if (Math.abs(r.spin) < 0.03) r.spin = 0; }
     // accélération
@@ -312,7 +314,10 @@
       if (!inp.thr && vf > vmax) vf -= (vf - vmax) * Math.min(1, DT * 1.5);
       if (surf === S.VERGE && vf > vmax) vf -= (vf - vmax) * Math.min(1, DT * 2.2);
       // adhérence
-      const grip = car.grip * gripMul * (gl ? TECH.gGrip : 1); const k = Math.exp(-grip * DT); const loss = Math.abs(vl) * (1 - k); vl *= k; vf -= Math.sign(vf) * loss * 0.12;
+      // la force des pneus ramène la voiture dans son axe, mais elle est limitée. Au delà de la limite la voiture glisse et perd de la vitesse
+      const grip = car.grip * gripMul * (gl ? TECH.gGrip : 1); const lin = grip * Math.abs(vl), cap = car.aLat * capMul(gripMul) * (gl ? TECH.gCap : 1);
+      const dvl = Math.min(Math.abs(vl), Math.min(lin, cap) * DT); vl -= Math.sign(vl) * dvl; if (lin <= cap) vf -= Math.sign(vf) * dvl * 0.12;
+      if (lin > cap) { r.scrub = Math.min(1.5, (lin - cap) / cap); vf -= Math.sign(vf) * cap * Math.min(1, Math.abs(vl) / Math.max(12, Math.abs(vf))) * TECH.slipDrag * (gl ? TECH.gSlip : 1) * DT; }
       // dérapage maintenu, trois paliers de turbo à la sortie
       if ((gl || Math.abs(vl) > 0.17 * Math.max(8, Math.abs(vf))) && Math.abs(vf) > 17 && surf !== S.ICE && surf !== S.VERGE) { r.driftT++; r.drTier = driftTier(r.driftT); }
       else { if (r.drTier > 0) giveBoost(r, Math.min(BOOST_MAX, Math.round(DRIFT_TIERS[r.drTier - 1].boost * car.drift))); r.driftT = 0; r.drTier = 0; }

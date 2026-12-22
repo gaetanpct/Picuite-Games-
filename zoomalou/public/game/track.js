@@ -182,9 +182,10 @@
     const kBends = () => { const s = sgn(); return { surf: pickSurf(), parts: [{ angle: s * ang(30, 70), radius: rad(50, 95) }, { angle: -s * ang(30, 70), radius: rad(50, 95) }] }; };
     const kChic = () => { const s = sgn(); return { surf: pickSurf(), parts: [{ straight: rad(30, 60) }, { angle: s * ang(30, 45), radius: rad(26, 36) }, { angle: -s * ang(55, 80), radius: rad(26, 36) }, { angle: s * ang(30, 45), radius: rad(26, 36) }] }; };
     // grand virage ample, celui des pistes de glisse. Souvent relevé, il se prend presque à fond en glissade
-    const kSweep = () => { const s = sgn(); const banked = F.bank && rng() < clamp(0.6 * EL.bank, 0, 0.9); const L0 = 12; const tilt = clamp(0.2 + rng() * 0.14, 0.2, 0.34);
-      return { surf: banked ? SURF.ASPHALT : pickSurf(), parts: banked ? [{ straight: L0 }, { angle: s * ang(60, 125), radius: rad(80, 130) }, { straight: L0 }] : [{ angle: s * ang(60, 130), radius: rad(80, 130) }], reg(i0, i1) { if (banked) bankReg(i0, i1, s, tilt, L0); } }; };
-
+    // grand virage de glisse, deux familles. La courbe longue à prendre en glissade, souvent relevée, et le grand balayage rapide
+    const kSweep = () => { const s = sgn(); const arc = rng() < 0.6; const banked = F.bank && rng() < clamp((arc ? 0.85 : 0.6) * EL.bank, 0, 0.95); const L0 = 12; const tilt = arc ? clamp(0.24 + rng() * 0.12, 0.24, 0.36) : clamp(0.2 + rng() * 0.14, 0.2, 0.34);
+      const A = arc ? ang(110, 190) : ang(60, 130), R = arc ? rad(46, 72) : rad(80, 130);
+      return { surf: banked ? SURF.ASPHALT : pickSurf(), parts: banked ? [{ straight: L0 }, { angle: s * A, radius: R }, { straight: L0 }] : [{ angle: s * A, radius: R }], reg(i0, i1) { if (banked) bankReg(i0, i1, s, tilt, L0); } }; };
     // escargot, un virage qui se resserre ou s'ouvre sans jamais s'arrêter de tourner
     const kSpiral = () => { const s = sgn(); const open = rng() < 0.5; const R = open ? [rad(24, 32), rad(40, 52), rad(65, 90)] : [rad(65, 90), rad(40, 52), rad(24, 32)]; const A = [ang(70, 100), ang(80, 110), ang(60, 90)]; return { surf: pickSurf(), parts: [{ straight: rad(6, 12) }].concat(R.map((r, i) => ({ angle: s * A[i], radius: r }))) }; };
     // fer à cheval, demi-tour où la route s'étrangle au sommet
@@ -622,7 +623,7 @@
     // ---------- choix de la pièce suivante ----------
     let prevSpecial = false, sinceCorner = 0;
     function makeKind() {
-      const tw = mood.twist, fl = mood.flow; const cands = [[1.0 * fl, kStraight], [3.2, kCurve], [(0.9 + diff * 0.8) * tw, kHairpin], [2.4, kBends], [(0.8 + diff * 0.8) * tw, kChic], [1.1 * fl, kSweep], [(1.0 + diff * 0.6) * tw, kTight], [(0.8 + diff * 0.5) * tw, kEsses], [(0.15 + diff * 0.35) * tw, kDouble], [(0.25 + diff * 0.3) * tw, kSpiral], [(0.25 + diff * 0.3) * tw, kFer], [(0.5 + diff * 0.2) * fl, kSerpent]];
+      const tw = mood.twist, fl = mood.flow; const cands = [[1.0 * fl, kStraight], [3.2, kCurve], [(0.9 + diff * 0.8) * tw, kHairpin], [2.4, kBends], [(0.8 + diff * 0.8) * tw, kChic], [2.0 * fl, kSweep], [(1.0 + diff * 0.6) * tw, kTight], [(0.8 + diff * 0.5) * tw, kEsses], [(0.15 + diff * 0.35) * tw, kDouble], [(0.25 + diff * 0.3) * tw, kSpiral], [(0.25 + diff * 0.3) * tw, kFer], [(0.5 + diff * 0.2) * fl, kSerpent]];
       if (wild > 0) {
         const k = wild * 0.8 * 0.72 * elemK; const sizeOK = size >= 2; // les éléments spéciaux restent tous là, un peu plus espacés pour laisser de la place aux virages
         if (F.steep) { cands.push([2.4 * k * mood.steep * EL.steep, kSteep]); cands.push([0.9 * k * mood.steep * EL.steep, kLacets]); cands.push([0.45 * k * mood.steep * EL.steep, kCol]); }
