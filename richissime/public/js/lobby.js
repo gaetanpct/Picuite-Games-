@@ -25,6 +25,13 @@
     const nameDef = RD.store.get("name", "");
     const nameIn = bindInput("home.name", h("input", { type: "text", maxlength: 16, placeholder: "Ton prénom", value: val("home.name", nameDef), autocomplete: "nickname" }));
     const codeIn = bindInput("home.code", h("input", { type: "text", maxlength: 4, placeholder: "ABCD", value: val("home.code", S().ui.joinCode || ""), style: { textTransform: "uppercase", letterSpacing: ".3em", textAlign: "center", fontWeight: 700 }, autocapitalize: "characters" }));
+    const resumeIn = bindInput("home.resume", h("input", { type: "text", maxlength: 5, placeholder: "K7M2Q", value: val("home.resume", ""), style: { textTransform: "uppercase", letterSpacing: ".3em", textAlign: "center", fontWeight: 700 }, autocapitalize: "characters" }));
+    const goResume = () => {
+      const c = resumeIn.value.trim().toUpperCase();
+      if (c.length !== 5) { RD.toast("Le code de reprise fait 5 caractères.", "error"); resumeIn.focus(); return; }
+      RD.play("select");
+      RD.emit("room:resume", { code: c, token: S().token || RD.store.get("token", "") || undefined });
+    };
     const go = (ev) => {
       const nm = nameIn.value.trim();
       if (!nm) { RD.toast("Dis-nous comment tu t'appelles !", "error"); nameIn.focus(); return; }
@@ -54,7 +61,12 @@
             h("h3", "Rejoindre des amis"),
             h("p.muted.small", "Demande le code à quatre lettres à l'hôte, ou ouvre directement son lien d'invitation."),
             h("label.field", "Code du salon"), codeIn,
-            h("div", { style: { marginTop: "14px" } }, h("button.btn.navy.big", { on: { click: () => go("room:join") } }, "Rejoindre")))),
+            h("div", { style: { marginTop: "14px" } }, h("button.btn.navy.big", { on: { click: () => go("room:join") } }, "Rejoindre"))),
+          h("div.card",
+            h("h3", "Partie déjà commencée"),
+            h("p.muted.small", "Tu as été exclu, tu as quitté la partie ou tu veux la rejoindre en route ? Demande le code de reprise à cinq caractères, il se trouve dans la partie sur le bouton 🔑 en haut."),
+            h("label.field", "Code de reprise"), resumeIn,
+            h("div", { style: { marginTop: "14px" } }, h("button.btn.big", { on: { click: () => goResume() } }, "Reprendre une partie")))),
         h("div.howto",
           [["1", "Une classe, des destins", "Tout le monde entre dans la même classe à 8 ans. Famille et don de naissance peuvent être tirés au sort."],
            ["2", "Une année par tour", "Chaque année, tu choisis un projet de vie, tu gères ton argent, puis tu vis tes événements."],
@@ -95,17 +107,25 @@
             h("span.small", on ? "Activé" : "Désactivé")));
         } else if (it.type === "range") {
           const idx = Math.max(0, it.stops.indexOf(String(cur[it.id])));
-          const fr = (x) => String(x).replace(".", ",");
-          const nb = (room.players || []).length || 4;
-          const hum = (room.players || []).filter((q) => !q.bot).length;
-          const v = Number(it.stops[idx]);
-          const total = v * ((nb - hum) + 1.6 * hum);
-          const lab = h("div.rangeval", h("b", fr(it.stops[idx])), h("span.small", " " + it.unit + (it.stops[idx] === it.default ? " (réglage de départ)" : "")));
-          const sub = h("div.small.muted", "Pour cette table, environ " + fr(Math.round(total * 10) / 10) + " situation" + (total >= 1.5 ? "s" : "") + " exceptionnelle" + (total >= 1.5 ? "s" : "") + " par partie, vrais joueurs à 1,6 fois la chance des robots.");
+          const fr = (x) => String(Math.round(Number(x) * 100) / 100).replace(".", ",");
+          const WORDS = ["Très rares", "Rares", "Rares, réglage de départ", "Un peu plus souvent", "Assez fréquentes", "Fréquentes", "Très fréquentes", "Presque à chaque vie", "Plusieurs par partie"];
+          const nb = (room.players || []).length || 1;
+          const hum = (room.players || []).filter((q) => !q.bot).length || 1;
+          const show = (k) => {
+            const v = Number(it.stops[k]);
+            return { big: fr(v), word: WORDS[k] || "", robot: fr(v / 1.6), all: fr(Math.round((v * hum + (v / 1.6) * (nb - hum)) * 10) / 10) };
+          };
+          const f0 = show(idx);
+          const big = h("b", f0.big), word = h("span.small", " " + f0.word);
+          const line1 = h("div.small", "Un vrai joueur en vit en moyenne ", h("b", f0.big), " par partie.");
+          const line2 = h("div.small.muted", "Un robot en vit un peu moins, ", f0.robot, " par partie.");
+          const line3 = h("div.small.muted", "Pour ce salon, environ ", f0.all, " au total.");
+          const lab = h("div.rangeval", big, word);
           const inp = h("input", { type: "range", min: 0, max: it.stops.length - 1, step: 1, value: idx, disabled: !isHost, "aria-label": it.label,
-            on: { input: (ev) => { const k = Number(ev.target.value); lab.firstChild.textContent = fr(it.stops[k]); }, change: (ev) => { RD.play("click"); change({ [it.id]: it.stops[Number(ev.target.value)] }); } } });
+            on: { input: (ev) => { const z = show(Number(ev.target.value)); big.textContent = z.big; word.textContent = " " + (WORDS[Number(ev.target.value)] || ""); line1.replaceChildren("Un vrai joueur en vit en moyenne ", h("b", z.big), " par partie."); line2.textContent = "Un robot en vit un peu moins, " + z.robot + " par partie."; line3.textContent = "Pour ce salon, environ " + z.all + " au total."; },
+              change: (ev) => { RD.play("click"); change({ [it.id]: it.stops[Number(ev.target.value)] }); } } });
           row.appendChild(h("div.rangebox", lab, inp,
-            h("div.rangeends", h("span.small.muted", "Très rares " + fr(it.stops[0])), h("span.small.muted", "Fréquentes " + fr(it.stops[it.stops.length - 1]))), sub));
+            h("div.rangeends", h("span.small.muted", "Rares " + fr(it.stops[0])), h("span.small.muted", "Fréquentes " + fr(it.stops[it.stops.length - 1]))), line1, line2, line3));
         } else {
           row.appendChild(h("div.opts.compact", it.options.map((o) =>
             h("button.opt" + (String(cur[it.id]) === o.value ? ".sel" : ""), { type: "button", title: o.desc, disabled: !isHost, on: { click: () => { RD.play("click"); change({ [it.id]: o.value }); } } },

@@ -34,19 +34,16 @@
   const ENGINE = {
     bolide: { w: "sawtooth", f0: 44, cut: 760, g: 0.03, gears: 5, sub: 0.45 },
     rallye: { w: "square", f0: 36, cut: 520, g: 0.022, gears: 5, rough: 0.55, sub: 0.3 },
-    petard: { w: "sawtooth", f0: 58, cut: 1300, g: 0.026, gears: 6, whistle: 0.9 },
     toupie: { w: "triangle", f0: 74, cut: 950, g: 0.045, gears: 4, wobble: 1 },
     bouboule: { w: "sine", f0: 52, cut: 620, g: 0.06, gears: 3, wobble: 0.55, sub: 0.6 },
-    mastodonte: { w: "square", f0: 24, cut: 340, g: 0.03, gears: 7, rough: 1, sub: 0.8 },
     libellule: { w: "triangle", f0: 96, cut: 1500, g: 0.032, gears: 4, wobble: 0.25 },
     volt: { w: "sine", f0: 110, cut: 3200, g: 0.03, gears: 1, whistle: 0.6 },
-    sauterelle: { w: "square", f0: 82, cut: 1050, g: 0.018, gears: 4, rough: 0.3 },
     comete: { w: "sawtooth", f0: 54, cut: 1100, g: 0.026, gears: 5, whistle: 0.7, sub: 0.3 },
   };
   const eng = { ctx: null, car: null };
   // vrais enregistrements de moteur, de dérapage et de choc (Kenney, licence CC0), le moteur synthétisé reste en secours et pour le Volt électrique
   const SMP = { buf: {}, loading: false };
-  const SAMPLE_P = { bolide: { s: "engine", r0: 0.9, cut: 5200 }, petard: { s: "engine-motorcycle", r0: 0.95, cut: 6000 }, rallye: { s: "engine", r0: 0.72, cut: 2600 }, toupie: { s: "engine-motorcycle", r0: 1.15, cut: 4200 }, bouboule: { s: "engine", r0: 1.05, cut: 2200 }, mastodonte: { s: "engine", r0: 0.52, cut: 1500 }, libellule: { s: "engine-motorcycle", r0: 1.3, cut: 7000 }, sauterelle: { s: "engine-motorcycle", r0: 1.05, cut: 3800 }, comete: { s: "engine", r0: 1.1, cut: 6000 } };
+  const SAMPLE_P = { bolide: { s: "engine", r0: 0.9, cut: 5200 }, rallye: { s: "engine", r0: 0.72, cut: 2600 }, toupie: { s: "engine-motorcycle", r0: 1.15, cut: 4200 }, bouboule: { s: "engine", r0: 1.05, cut: 2200 }, libellule: { s: "engine-motorcycle", r0: 1.3, cut: 7000 }, comete: { s: "engine", r0: 1.1, cut: 6000 } };
   function loadSamples() {
     if (SMP.loading || !eng.ctx || !window.fetch) return; SMP.loading = true;
     ["engine", "engine-motorcycle", "skid", "impact"].forEach((k) => { fetch("assets/audio/" + k + ".ogg").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("son absent")))).then((b) => new Promise((res, rej) => eng.ctx.decodeAudioData(b, res, rej))).then((buf) => { SMP.buf[k] = buf; if (k.indexOf("engine") === 0) eng.car = null; }).catch(() => { /* le son synthétisé reste */ }); });

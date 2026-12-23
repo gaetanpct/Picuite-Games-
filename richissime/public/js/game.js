@@ -3,6 +3,17 @@
   const RD = window.RD;
   const { h, clear } = RD;
   const S = () => RD.S;
+
+  // fenêtre du code de reprise
+  RD.showResume = (code) => {
+    const h = RD.h;
+    const copy = () => { try { navigator.clipboard.writeText(code); RD.toast("Code copié.", "info"); } catch (e) { RD.toast("Copie impossible, note le code.", "error"); } };
+    RD.openModal(h("div.card", { style: { textAlign: "center" } },
+      h("h3", "Code de reprise"),
+      h("div", { style: { fontSize: "2.4rem", fontWeight: "800", letterSpacing: ".3em", margin: "10px 0", cursor: "pointer" }, title: "Copier le code", on: { click: copy } }, code),
+      h("p.muted.small", "Donne ce code à un joueur qui a été exclu, qui a quitté la partie ou qui veut rejoindre en route. Il l'entre sur l'écran d'accueil, dans la carte « Partie déjà commencée », puis choisit la vie qu'il reprend. Seules les vies de joueurs partis ou jouées par un robot peuvent être reprises."),
+      h("div.row", { style: { justifyContent: "center", gap: "8px", marginTop: "10px" } }, h("button.btn", { on: copy }, "Copier le code"), h("button.btn.light", { on: { click: () => RD.closeModal() } }, "Fermer"))));
+  };
   const emit = (ev, d) => RD.emit(ev, d);
 
   const PHASE_LABEL = { agenda: "Prépare ton année", respond: "Réponds aux propositions", live: "En direct", group: "Scène collective", mini: "Jeux à deux", event: "Les événements de l'année", recap: "Bilan de l'année", over: "Fin de partie" };
@@ -359,9 +370,11 @@
           ? h("button.btn.small.light.sel", { title: "Arrête l'accélération tout de suite", on: { click: () => emit("host:turbo", { on: false }) } }, "⏹ Arrêter d'accélérer")
           : h("button.btn.small.light", { title: "Fait avancer les étapes automatiquement avec des choix au hasard. Ça s'arrête tout seul au moment du vote, et le bouton d'arrêt coupe tout de suite.", on: { click: () => emit("host:turbo", { on: true }) } }, "⏩ Accélérer")) : null,
         h("button.iconbtn", { title: RD.sound.on ? "Couper le son" : "Activer le son", "aria-label": "son", on: { click: () => { RD.setSound(!RD.sound.on); RD.render(); } } }, RD.sound.on ? "🔊" : "🔇"),
+        S().room && S().room.resume ? h("button.iconbtn", { title: "Code pour rejoindre la partie en cours de route", "aria-label": "code de reprise", on: { click: () => RD.showResume(S().room.resume) } }, "🔑") : null,
         h("button.iconbtn", { title: "Quitter la partie", "aria-label": "quitter", on: { click: () => { if (confirm("Quitter la partie ? Un pilote automatique prendra ta place.")) RD.leaveRoom(); } } }, "🚪"))),
-      h("div.wrap", (st.exceptionnels && st.exceptionnels.length) ? h("div.exbanners", st.exceptionnels.map((e) => h("div.exbanner" + (e.bad ? ".bad" : ""), h("div.exic", e.ic), h("div.exbody", h("div.exkick", e.bad ? "💥 Malheur exceptionnel" : "🌟 Situation exceptionnelle"), h("div.extitle", e.title), h("div.extext", e.text))))) : null, grid),
+      h("div.wrap", (st.exceptionnels && st.exceptionnels.length) ? h("div.exbanners", st.exceptionnels.map((e) => h("div.exbanner" + (e.bad ? ".bad" : ""), h("div.exic", e.ic), h("div.exbody", h("div.exkick", e.bad ? "💥 Malheur exceptionnel" : "🌟 Situation exceptionnelle"), h("div.extitle", e.title), h("div.extext", e.text), (e.fx || []).length ? h("div.exfx", e.fx.map((z) => h("div", h("b", z.name), " " + z.parts.join(", ")))) : null)))) : null, grid),
       RD.drawerView ? RD.drawerView() : null,
+      S().room && S().room.resume ? h("button.resumetag", { type: "button", title: "Code pour rejoindre ou reprendre la partie en cours, touche pour l'agrandir", on: { click: () => RD.showResume(S().room.resume) } }, "🔑 " + S().room.resume) : null,
       h("div.mobilebar", [["jeu", "🎲 Jeu"], ["moi", "🙂 Moi"], ["autres", "👥 Autres"]].map(([k, l]) => h("button" + (ui.mob === k ? ".sel" : ""), { on: { click: () => { ui.mob = k; RD.render(); window.scrollTo(0, 0); } } }, l)))));
   };
 

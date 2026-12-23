@@ -14,17 +14,12 @@
   // wall et hill règlent la casse au choc et la gêne en côte, boostK la puissance des turbos, drift la récompense du dérapage
   const CARS = {
     bolide: { id: "bolide", name: "Bolide", icon: "🏎️", color: "#e8453c", vmax: 52, acc: 21, brake: 38, turn: 2.2, grip: 6.8, dirt: 0.7, ice: 0.18, drift: 0.7, bounce: 0, wall: 1, hill: 1, cv: 0.68, boostK: 1, mass: 1, trait: "La référence, sans point faible ni point fort", desc: "La voiture équilibrée. Rapide, stable, elle pardonne un peu les erreurs de trajectoire." },
-    petard: { id: "petard", name: "Pétard", icon: "🚀", color: "#f08a24", vmax: 70, acc: 31, brake: 28, turn: 1.5, grip: 5.3, dirt: 0.42, ice: 0.07, drift: 0.32, bounce: 0, wall: 1.6, hill: 1.5, cv: 0.47, boostK: 1.15, mass: 0.9, trait: "La plus rapide en ligne droite, la pire en virage", desc: "Une fusée sur roues, la plus rapide en ligne droite. Il freine mal, tourne mal et chaque mur fait très mal." },
     toupie: { id: "toupie", name: "Toupie", icon: "🌀", color: "#8a55c8", vmax: 49, acc: 19.5, brake: 33, turn: 3.1, grip: 3.3, dirt: 0.8, ice: 0.3, drift: 1.15, bounce: 0, wall: 1.1, hill: 1.1, cv: 0.9, boostK: 0.9, mass: 0.8, trait: "Glisse tout le temps, énorme turbo de dérapage", desc: "Elle glisse tout le temps. Très vive dans les virages, et un long dérapage lui donne un énorme turbo à la sortie." },
   };
-  // poids lourd et poids plume
-  CARS.mastodonte = { id: "mastodonte", name: "Mastodonte", icon: "🚜", color: "#7a6a4a", vmax: 50, acc: 17.5, brake: 40, turn: 1.7, grip: 7.9, dirt: 0.9, ice: 0.42, drift: 0.35, bounce: 0, wall: 0.25, hill: 0.3, cv: 0.75, boostK: 0.9, mass: 2.2, trait: "Rien ne l'arrête, il pousse tout le monde", desc: "Un poids lourd. Il démarre lentement mais rien ne l'arrête, les montées ne lui font rien, les murs à peine et il envoie valser les autres voitures. Il tourne large." };
-  CARS.libellule = { id: "libellule", name: "Libellule", icon: "🦋", color: "#d94fb0", vmax: 55, acc: 24, brake: 34, turn: 2.65, grip: 4.5, dirt: 0.6, ice: 0.15, drift: 1.35, bounce: 0, wall: 1.4, hill: 1.2, cv: 0.62, boostK: 1.25, mass: 0.65, trait: "Les plus gros mini turbos, mais très fragile", desc: "Légère comme une plume. Elle accélère fort, tourne vite et son dérapage donne de gros mini turbos. Les chocs et les montées la secouent, un contact avec le Mastodonte la fait voler." };
+  CARS.libellule = { id: "libellule", name: "Libellule", icon: "🦋", color: "#d94fb0", vmax: 55, acc: 24, brake: 34, turn: 2.65, grip: 4.5, dirt: 0.6, ice: 0.15, drift: 1.35, bounce: 0, wall: 1.4, hill: 1.2, cv: 0.62, boostK: 1.25, mass: 0.65, trait: "Les plus gros mini turbos, mais très fragile", desc: "Légère comme une plume. Elle accélère fort, tourne vite et son dérapage donne de gros mini turbos. Les chocs et les montées la secouent, un contact avec une voiture plus lourde la fait voler." };
   // trois voitures à mécanique propre
   // Volt, couple électrique constant et freinage qui recharge une batterie, rendue en poussée à la relance
   CARS.volt = { id: "volt", name: "Volt", icon: "⚡", color: "#2fb0ff", vmax: 48, acc: 19, accPow: 4, regen: 1, brake: 39, turn: 2.3, grip: 6.6, dirt: 0.7, ice: 0.2, drift: 0.55, bounce: 0, wall: 1, hill: 0.9, cv: 0.7, boostK: 1, mass: 1.1, trait: "Chaque freinage recharge sa batterie, la relance suivante est électrique", desc: "Électrique. Il garde toute sa poussée jusqu'à sa vitesse de pointe, et chaque coup de frein remplit sa batterie, rendue en poussée dès qu'on réaccélère. Parfait pour les circuits pleins de virages serrés." };
-  // Sauterelle, se pilote en l'air, plane un peu et se pose sans perdre de vitesse
-  CARS.sauterelle = { id: "sauterelle", name: "Sauterelle", icon: "🦗", color: "#7ac943", vmax: 48, acc: 19, brake: 34, turn: 2.35, grip: 6.2, dirt: 0.75, ice: 0.22, drift: 0.6, bounce: 0, wall: 1.1, hill: 0.95, cv: 0.7, boostK: 1, mass: 0.85, airCtl: 1, airSteer: 0.5, glide: 0.88, soft: 0.2, trait: "Se pilote en l'air, plane et se pose en douceur", desc: "Reine des airs. En plein saut elle tourne comme au sol et corrige sa trajectoire, elle plane un peu plus loin que les autres et ses réceptions ne lui coûtent presque rien. Au sol elle reste moyenne." };
   // Comète, ses turbos s'additionnent au lieu de se remplacer, mais elle tourne mal pendant un turbo
   CARS.comete = { id: "comete", name: "Comète", icon: "☄️", color: "#ff5ab4", vmax: 50, acc: 18.5, brake: 35, turn: 2.2, grip: 6.4, dirt: 0.65, ice: 0.18, drift: 0.8, bounce: 0, wall: 1.1, hill: 1.05, cv: 0.68, boostK: 1.12, mass: 0.95, stack: 1, boostTurn: 0.62, trait: "Ses turbos s'additionnent, mais elle tourne mal pendant un turbo", desc: "Chaque turbo s'ajoute au précédent. Tapis, dérapages et anneaux enchaînés lui donnent des pointes folles, à condition de savoir tenir la route, car elle braque beaucoup moins pendant un turbo." };
   // ---- PILOTAGE TECHNIQUE, les réglages qui font que la vitesse en virage compte ----
@@ -35,7 +30,7 @@
   // wallBase et wallRef. Part de vitesse perdue dans un choc, la pleine part arrive à partir d'un choc de wallRef mètres par seconde, un frôlement coûte presque rien
   // wallScrape. Part de vitesse perdue à chaque pas passé collé au mur, mais jamais en dessous de wallFloor mètres par seconde pour qu'on puisse toujours repartir. wallGuide la part de redressement du cap par le mur
   // glissade, frein touché en braquant. gCap multiplie la limite, gBrake le freinage, gGrip la force qui ramène la voiture dans l'axe
-  const TECH = { lat: 0.68, latCap: 56, bMax: 0.42, bGl: 0.9, bFade: 0.22, slipDrag: 0.25, gSlip: 0.35, wallBase: 0.6, wallRef: 4, wallScrape: 0.1, wallFloor: 6, wallGuide: 0.02, gSteer: 0.25, gMinV: 20, gCap: 1.2, gBrake: 0.3, gGrip: 0.55 };
+  const TECH = { lat: 0.68, latCap: 56, bMax: 0.42, bGl: 0.9, bFade: 0.22, slipDrag: 0.25, gSlip: 0.35, wallBase: 0.06, wallRef: 4, wallScrape: 0.012, wallFloor: 6, wallGuide: 0.05, gSteer: 0.25, gMinV: 20, gCap: 1.2, gBrake: 0.3, gGrip: 0.55 };
   // limite d'adhérence en virage de chaque voiture, en m/s2. Déduite du braquage d'origine pour que chacune garde son caractère
   Object.keys(CARS).forEach((id) => {
     const c = CARS[id]; let best = 0;
@@ -44,7 +39,7 @@
   });
   // le sol agit sur la limite d'adhérence, mais moins brutalement que sur le glissement, pour qu'on puisse encore tourner sur la glace
   const capMul = (g) => (g >= 1 ? g : 0.35 + 0.65 * g);
-  const CAR_ORDER = ["bolide", "petard", "toupie", "mastodonte", "libellule", "volt", "sauterelle", "comete"];
+  const CAR_ORDER = ["bolide", "toupie", "libellule", "volt", "comete"];
   // paliers du turbo de dérapage, en pas de 1/60 s de dérapage tenu, et durée du turbo donné à la sortie
   const DRIFT_TIERS = [{ at: 30, boost: 48 }, { at: 72, boost: 92 }, { at: 125, boost: 140 }];
   const driftTier = (t) => (t >= DRIFT_TIERS[2].at ? 3 : t >= DRIFT_TIERS[1].at ? 2 : t >= DRIFT_TIERS[0].at ? 1 : 0);
@@ -323,7 +318,7 @@
       else { if (r.drTier > 0) giveBoost(r, Math.min(BOOST_MAX, Math.round(DRIFT_TIERS[r.drTier - 1].boost * car.drift))); r.driftT = 0; r.drTier = 0; }
     }
     r.vx = fx * vf + rx * vl; r.vz = fz * vf + rz * vl;
-    // la direction a pu tourner, on recalcule l'avant pour que la vitesse suive le cap. En l'air seule la Sauterelle peut infléchir sa trajectoire
+    // la direction a pu tourner, on recalcule l'avant pour que la vitesse suive le cap.
     const nfx = Math.sin(r.hd), nfz = Math.cos(r.hd);
     { const vf2 = r.vx * nfx + r.vz * nfz, vl2 = r.vx * -Math.cos(r.hd) + r.vz * Math.sin(r.hd); const mix = r.air ? car.airSteer || 0 : 1;
       if (mix >= 1) { r.vx = nfx * vf2 + -Math.cos(r.hd) * vl2; r.vz = nfz * vf2 + Math.sin(r.hd) * vl2; }
@@ -367,10 +362,10 @@
       if (vn * sg > 0) {
         const rest = 0.22 + car.bounce; const hit = Math.abs(vn);
         r.vx -= (1 + rest) * vn * rrx; r.vz -= (1 + rest) * vn * rrz;
-        const ck = r.tr.crashK || 1; const keep = 1 - Math.min(0.75, (TECH.wallBase * Math.min(1, hit / TECH.wallRef) + hit * 0.032) * ck * car.wall); r.vx *= keep; r.vz *= keep; r.hits++; r.wallHit = hit;
+        const ck = r.tr.crashK || 1; const keep = 1 - Math.min(0.6, (TECH.wallBase * Math.min(1, hit / TECH.wallRef) + hit * 0.03) * ck * car.wall); r.vx *= keep; r.vz *= keep; r.hits++; r.wallHit = hit;
       }
-      // le mur ne redresse presque plus la voiture, et frotter le mur freine fort
-      { const ck = r.tr.crashK || 1; const sp0 = Math.hypot(r.vx, r.vz); const want = Math.max(sp0 * (1 - Math.min(0.12, TECH.wallScrape * ck * car.wall)), Math.min(sp0, TECH.wallFloor)); const sc = sp0 > 1e-6 ? want / sp0 : 1; r.hd += wrap(ps.h - r.hd) * TECH.wallGuide; r.vx *= sc; r.vz *= sc; }
+      // le mur redresse un peu la voiture, et frotter le mur freine, sans jamais la bloquer
+      { const ck = r.tr.crashK || 1; const sp0 = Math.hypot(r.vx, r.vz); const want = Math.max(sp0 * (1 - Math.min(0.06, TECH.wallScrape * ck * car.wall)), Math.min(sp0, TECH.wallFloor)); const sc = sp0 > 1e-6 ? want / sp0 : 1; r.hd += wrap(ps.h - r.hd) * TECH.wallGuide; r.vx *= sc; r.vz *= sc; }
       u = tgt;
     }
     if (tr.obs && tr.obs.length) collideObs(r, tr);

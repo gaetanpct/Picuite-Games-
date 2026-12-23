@@ -12,7 +12,8 @@ const JU = require("./justice");
 const clamp = C.clamp, fmt = C.fmt;
 const FX = () => require("./fx");
 const net = (p) => C.netWorth(p);
-const sum = (p, f, lo, hi) => Math.round(clamp(net(p) * f, lo, hi) / 1000) * 1000;
+const REF = require("./exceptionnels_ref");
+const sum = REF.sum, cost = REF.cost, loss = REF.loss, lossScale = REF.lossScale, boost = REF.boost;
 const jt = (p, L) => !!p.job && L.includes(p.job.track);
 const dom = (p, k) => IN.val(p, k) >= 2;
 const st = (p, k) => (k in p.stats ? p.stats[k] : p.traits[k]);
@@ -44,13 +45,13 @@ const LIST = [
     run: (g, p) => { bump(p, "intel", 12); bump(p, "repute", 6); p.school.grade = clamp(p.school.grade + 25, 0, 100); if (p.age >= 14 && !p.school.diplomas.includes("bac")) { try { fx(g, p, { dipl: "bac" }); } catch (e) { /* diplôme absent */ } } flag(p, "prodige");
       return ["Un test de QI laisse les enseignants sans voix. Tu sautes des classes et l'université te fait déjà les yeux doux.", p.name + " est un enfant prodige. L'université l'attend avant ses quinze ans."]; } },
   { id: "talent", grp: "enfance", ic: "🌟", t: "Le talent repéré", w: 1.2, cond: (g, p) => p.age >= 8 && p.age <= 18 && (p.stats.sport >= 72 || (dom(p, "music") && p.traits.creatif >= 65)),
-    run: (g, p) => { const sp = p.stats.sport >= 72; bump(p, sp ? "sport" : "creatif", 10); bump(p, "repute", 5); p.cash += 30000; pro(g, p, { skill: 8, net: 5 }); flag(p, "talent_repere");
+    run: (g, p) => { const sp = p.stats.sport >= 72; bump(p, sp ? "sport" : "creatif", 10); bump(p, "repute", 5); p.cash += sum(p, 0.3, 30000, 30000); pro(g, p, { skill: 8, net: 5 }); flag(p, "talent_repere");
       return [sp ? "Un recruteur d'un grand club te voit jouer un samedi et te propose un contrat de jeune. Ta vie vient de changer." : "Un professeur du conservatoire t'entend et obtient pour toi une place très convoitée.", p.name + " est repéré(e) très jeune par un grand club ou un conservatoire."]; } },
   { id: "mecene_ecole", grp: "enfance", ic: "🎓", t: "Le mécène de l'école", w: 0.8, cond: (g, p) => p.age >= 12 && p.age <= 22 && p.stats.intel >= 58 && net(p) < 60000,
-    run: (g, p) => { p.cash += 80000; bump(p, "intel", 5); bump(p, "repute", 3); flag(p, "mecene_etudes");
+    run: (g, p) => { p.cash += sum(p, 0.5, 80000, 80000); bump(p, "intel", 5); bump(p, "repute", 3); flag(p, "mecene_etudes");
       return ["Un mécène inconnu lit ton dossier et finance tes études de bout en bout. Tu n'auras jamais à choisir entre l'école et les fins de mois.", p.name + ", brillant(e) et sans argent, reçoit le soutien d'un mécène pour ses études."]; } },
   { id: "brevet_jeune", grp: "enfance", ic: "💡", t: "L'invention du lycéen", w: 0.8, cond: (g, p) => p.age >= 14 && p.age <= 24 && p.stats.intel >= 62 && p.traits.creatif >= 55,
-    run: (g, p) => { asset(p, "Brevet déposé au lycée", "💡", 150000, 6000); bump(p, "repute", 4); flag(p, "brevet_jeune");
+    run: (g, p) => { asset(p, "Brevet déposé au lycée", "💡", sum(p, 0.8, 150000, 150000), 6000); bump(p, "repute", 4); flag(p, "brevet_jeune");
       return ["Un objet que tu as bricolé pour ton propre usage intéresse une entreprise. Ton brevet te rapportera des royalties pendant des années.", p.name + " dépose un brevet avant même d'avoir fini ses études."]; } },
   // ---------- amour et famille ----------
   { id: "foudre", grp: "famille", ic: "💞", t: "Le coup de foudre légendaire", w: 3, cond: (g, p) => !!p.partner && p.partner.npc !== undefined && p.age >= 20 && p.age <= 80 && (p.npcs.find((n) => n.id === p.partner.npc) || { close: 0 }).close >= 78 && p.stats.charme >= 52,
@@ -73,7 +74,7 @@ const LIST = [
     run: (g, p) => { const v = sum(p, 0.1, 300000, 3000000); asset(p, "Royalties d'un brevet mondial", "🔬", v, Math.round(v * 0.07)); bump(p, "repute", 6); pro(g, p, { skill: 8, rep: 8 }); flag(p, "brevet_mondial");
       return ["Une idée sur laquelle tu travaillais depuis des années devient un standard de l'industrie. Chaque année, les royalties arrivent.", p.name + " dépose un brevet que tout le secteur va devoir payer."]; } },
   { id: "mise_gagnante", grp: "argent", ic: "🚀", t: "La mise gagnante", w: 3, cond: (g, p) => p.age >= 24 && pools(p, ["actions", "crypto", "startup", "matieres", "levier"]).length > 0,
-    run: (g, p) => { const a = pools(p, ["actions", "crypto", "startup", "matieres", "levier"]).sort((x, y) => y.value - x.value)[0]; const gain = Math.min(5000000, Math.round(a.value * (2.5 + g.rng() * 3))); a.value += gain; a.cost = Math.max(a.cost, 1);
+    run: (g, p) => { const a = pools(p, ["actions", "crypto", "startup", "matieres", "levier"]).sort((x, y) => y.value - x.value)[0]; const gain = boost(Math.round(a.value * (2.5 + g.rng() * 3)), 5000000); a.value += gain; a.cost = Math.max(a.cost, 1);
       return ["Un placement que tout le monde disait fou explose. Ta position vaut maintenant " + fmt(a.value) + ".", p.name + " voit un pari risqué multiplier sa mise."]; } },
   { id: "tableau_grenier", grp: "argent", ic: "🖼️", t: "Le tableau du grenier", w: 1.4, free: true, cond: (g, p) => p.age >= 30 && p.age <= 85,
     run: (g, p) => { const v = sum(p, 0.1, 250000, 4000000); asset(p, "Toile de maître trouvée au grenier", "🖼️", v, 0); bump(p, "repute", 3);
@@ -109,7 +110,7 @@ const LIST = [
       return ["À la dernière minute, un donneur compatible est trouvé. Tu repars avec un nouveau souffle.", "Un donneur compatible sauve " + p.name + " in extremis."]; } },
   // ---------- sport, arts et aventure ----------
   { id: "consecration", grp: "sport", ic: "🏆", t: "La nuit de la consécration", w: 4, cond: (g, p) => jt(p, SPORT.concat(SCREEN, MUSIC)) && p.stats.repute >= 72 && PS(p).skill >= 35 && p.age >= 20 && p.age <= 65,
-    run: (g, p) => { const sp = jt(p, SPORT), sc = jt(p, SCREEN); const c = sum(p, 0.1, 300000, 3000000); p.cash += c; bump(p, "repute", 15); pro(g, p, { skill: 10, rep: 15 }); flag(p, "consecration");
+    run: (g, p) => { const sp = jt(p, SPORT), sc = jt(p, SCREEN); const c = sum(p, 0.1, 500000, 3000000); p.cash += c; bump(p, "repute", 15); pro(g, p, { skill: 10, rep: 15 }); flag(p, "consecration");
       const w = sp ? "le Ballon d'or ou l'or olympique" : sc ? "un Oscar" : "un Grammy";
       return ["Une soirée, une enveloppe, ton nom. Tu reçois " + w + " et les contrats suivent pour " + fmt(c) + ".", p.name + " reçoit la plus haute récompense de sa discipline (" + w + ")."]; } },
   { id: "tube", grp: "sport", ic: "🎵", t: "Le tube planétaire", w: 4, cond: (g, p) => jt(p, MUSIC) && PS(p).skill >= 28 && p.age >= 18 && p.age <= 65,
@@ -154,7 +155,7 @@ const LIST = [
     run: (g, p) => { const c = sum(p, 0.05, 100000, 1500000); fx(g, p, { free: true }); p.cash += c; bump(p, "repute", 12); p.record = Math.max(0, p.record - 1); flag(p, "innocente");
       return ["Un nouvel élément prouve que tu n'aurais jamais dû être là. Tu sors la tête haute et l'État te verse " + fmt(c) + ".", "La justice reconnaît son erreur. " + p.name + ", innocent(e), est libéré(e) et indemnisé(e)."]; } },
   { id: "micronation", grp: "crime", ic: "🏝️", t: "La micronation", w: 4, cond: (g, p) => net(p) >= 15000000 && p.cash >= 3000000 && p.age >= 40 && !p.prison,
-    run: (g, p) => { const c = Math.min(p.cash, Math.round(net(p) * 0.08 / 100000) * 100000); p.cash -= c; asset(p, "Micronation indépendante", "🏝️", Math.round(c * 0.75), Math.round(c * 0.01)); bump(p, "repute", 15); flag(p, "micronation");
+    run: (g, p) => { const c = Math.min(Math.max(0, p.cash), cost(p, 0.1, 100000, 3000000)); p.cash -= c; asset(p, "Micronation indépendante", "🏝️", Math.round(c * 0.75), Math.round(c * 0.01)); bump(p, "repute", 15); flag(p, "micronation");
       return ["Une île, un drapeau, un passeport et une loi à toi. Cela t'a coûté " + fmt(c) + ", et ta signature est désormais celle d'un chef d'État.", p.name + " fonde sa propre micronation sur une île privée."]; } },
   { id: "parrain_parrains", grp: "crime", ic: "👑", t: "Le parrain des parrains", w: 4, cond: (g, p) => !!p.org && p.org.rank >= 4 && !p.prison && p.age >= 35,
     run: (g, p) => { const c = sum(p, 0.2, 400000, 5000000); JU.addDirty(p, c); p.org.rank = 5; flag(p, "parrain"); bump(p, "repute", -4);
@@ -175,7 +176,7 @@ const LIST = [
     run: (g, p) => { bump(p, "repute", 15); bump(p, "sport", 5); bump(p, "bonheur", 12); p.cash += sum(p, 0.04, 60000, 500000); flag(p, "everest");
       return ["Tu foules le toit du monde. Les médias, les sponsors et les conférences suivent.", p.name + " plante son drapeau au sommet de l'Everest."]; } },
   { id: "fondation", grp: "argent", ic: "🏛️", t: "La fondation à ton nom", w: 2, cond: (g, p) => net(p) >= 1500000 && p.age >= 40 && !p.prison,
-    opt: { tab: "argent", l: "Créer une fondation à ton nom", d: "Une partie de ta fortune pour une grande cause. Ton nom sera sur les murs.", cost: (p) => sum(p, 0.05, 100000, 1000000), win: 0.85, ko: "Les statuts sont bloqués par l'administration. Ton don est remboursé, mais l'élan est retombé." },
+    opt: { tab: "argent", l: "Créer une fondation à ton nom", d: "Une partie de ta fortune pour une grande cause. Ton nom sera sur les murs.", cost: (p) => cost(p, 0.05, 100000, 1000000), win: 0.85, ko: "Les statuts sont bloqués par l'administration. Ton don est remboursé, mais l'élan est retombé." },
     run: (g, p) => { bump(p, "repute", 22); bump(p, "bonheur", 10); pro(g, p, { net: 15, rep: 10 }); flag(p, "fondation");
       return ["Ta fondation ouvre ses portes. Écoles, hôpitaux, bourses. Ton nom est partout, pour de bonnes raisons.", p.name + " crée une fondation qui porte son nom."]; } },
   { id: "loterie", grp: "argent", ic: "🎰", t: "Le gros lot", w: 1.4, free: true, cond: (g, p) => p.age >= 20 && p.age <= 85,
@@ -199,7 +200,7 @@ const LIST = [
       return ["Tu es choisi(e) pour la mission que le monde entier va suivre en direct.", p.name + " part pour une mission historique suivie par le monde entier."]; } },
   { id: "casting_mondial", grp: "pro", ic: "🎬", t: "Le casting de la vie", w: 3, cond: (g, p) => jt(p, ["cinema", "acteur", "mannequin", "danse", "humour"]) && PS(p).skill >= 25 && p.age >= 18 && p.age <= 60,
     opt: { tab: "pro", l: "Tenter le casting d'un film mondial", d: "Trois cents candidats pour un seul rôle, et un réalisateur dont tout le monde parle.", cost: 3000, win: 0.3, ko: "Tu es dans les trois derniers, mais c'est un autre qui est choisi." },
-    run: (g, p) => { const c = sum(p, 0.1, 300000, 3000000); p.cash += c; bump(p, "repute", 18); pro(g, p, { skill: 8, rep: 14 }); flag(p, "casting_mondial");
+    run: (g, p) => { const c = sum(p, 0.1, 500000, 3000000); p.cash += c; bump(p, "repute", 18); pro(g, p, { skill: 8, rep: 14 }); flag(p, "casting_mondial");
       return ["Le rôle est pour toi. Le film sort dans cent pays, et " + fmt(c) + " arrivent sur ton compte.", p.name + " décroche le rôle principal d'un film mondial."]; } },
   { id: "selection", grp: "pro", ic: "🇫🇷", t: "La sélection nationale", w: 3, cond: (g, p) => jt(p, SPORT) && PS(p).skill >= 25 && p.age >= 17 && p.age <= 38,
     opt: { tab: "pro", l: "Postuler à la sélection nationale", d: "Un stage de détection, un sélectionneur et un maillot à gagner.", cost: 0, win: 0.3, ko: "Le sélectionneur te remercie poliment. Tu seras réserviste." },
@@ -217,14 +218,14 @@ const LIST = [
     run: (g, p) => { bump(p, "repute", 16); bump(p, "bonheur", 8); p.cash += sum(p, 0.01, 10000, 60000); flag(p, "heros");
       return ["Tu sauves un inconnu sous l'œil d'une caméra. La vidéo fait le tour du monde et la République te décore.", p.name + " sauve un inconnu en direct. Tout le monde en parle."]; } },
   { id: "gisement", grp: "argent", ic: "🛢️", t: "Le gisement sous tes pieds", w: 3, cond: (g, p) => p.assets.some((a) => a.venture && a.venture.cat === "ressource"),
-    run: (g, p) => { const a = p.assets.filter((x) => x.venture && x.venture.cat === "ressource").sort((x, y) => y.value - x.value)[0]; const d = Math.min(3000000, Math.round(a.value * 1.5)); a.value += d; bump(p, "repute", 5);
+    run: (g, p) => { const a = p.assets.filter((x) => x.venture && x.venture.cat === "ressource").sort((x, y) => y.value - x.value)[0]; const d = boost(Math.round(a.value * 1.5), 3000000); a.value += d; bump(p, "repute", 5);
       return ["Les sondages révèlent sous ton site un gisement bien plus riche que prévu. La valeur de " + a.name + " bondit de " + fmt(d) + ".", p.name + " découvre un gisement colossal sur sa concession."]; } },
   { id: "grace_presidentielle", grp: "crime", ic: "🖋️", t: "La grâce présidentielle", w: 3, cond: (g, p) => !!p.prison && p.prison.left >= 3 && p.stats.repute >= 45,
     opt: { tab: "pro", l: "Déposer un recours en grâce présidentielle", d: "Un dossier, des soutiens et un bureau à l'Élysée. Presque personne n'y arrive.", cost: 0, win: (g, p) => clamp(0.15 + (p.pris ? p.pris.dossier : 0) / 300, 0.1, 0.5), ko: "Le recours est rejeté sans un mot. Tu attendras.", kofx: (g, p) => bump(p, "bonheur", -6) },
     run: (g, p) => { fx(g, p, { free: true }); bump(p, "repute", 6); bump(p, "bonheur", 15);
       return ["Une lettre du palais présidentiel t'annonce que tu es libre. Tu sors dès demain.", p.name + " bénéficie d'une grâce présidentielle."]; } },
   { id: "titre_noblesse", grp: "argent", ic: "👑", t: "Le titre de noblesse", w: 2, cond: (g, p) => net(p) >= 1000000 && p.age >= 35 && !p.prison,
-    opt: { tab: "argent", l: "Acquérir un titre de noblesse", d: "Un château en Europe, un titre qui va avec et un salon où l'on te dit Monsieur le Comte.", cost: (p) => sum(p, 0.06, 60000, 800000), win: 0.9, ko: "Le vendeur disparaît avec ton acompte. Tu apprends qu'un titre ne s'achète pas à n'importe qui." },
+    opt: { tab: "argent", l: "Acquérir un titre de noblesse", d: "Un château en Europe, un titre qui va avec et un salon où l'on te dit Monsieur le Comte.", cost: (p) => cost(p, 0.06, 60000, 800000), win: 0.9, ko: "Le vendeur disparaît avec ton acompte. Tu apprends qu'un titre ne s'achète pas à n'importe qui." },
     run: (g, p) => { bump(p, "repute", 15); bump(p, "charme", 4); pro(g, p, { net: 15 }); flag(p, "titre_noblesse");
       return ["Désormais, on t'appelle Monsieur le Comte ou Madame la Comtesse. Les portes des salons s'ouvrent.", p.name + " acquiert un titre de noblesse."]; } },
   { id: "one_man_show", grp: "pro", ic: "🎤", t: "Le spectacle à guichets fermés", w: 3, cond: (g, p) => jt(p, ["humour", "chanteur", "cirque", "cabaret", "danse"]) && PS(p).skill >= 25,
@@ -245,13 +246,13 @@ const LIST = [
       return ["Ta campagne explose tous les records de sa catégorie. Elle récolte " + fmt(c) + " en un mois.", p.name + " bat le record de financement participatif de sa catégorie."]; } },
   // ---------- les malheurs qui frappent d'un coup, tombés du ciel ----------
   { id: "ponzi", grp: "malheur", ic: "🕳️", t: "L'escroquerie de la finance", w: 2.2, bad: true, cond: (g, p) => p.age >= 25 && p.assets.filter((a) => a.pool).reduce((s, a) => s + a.value, 0) >= 100000,
-    run: (g, p) => { let lost = 0; p.assets.filter((a) => a.pool).forEach((a) => { const l = Math.round(a.value * 0.6); a.value -= l; lost += l; }); bump(p, "bonheur", -12); bump(p, "repute", -3);
+    run: (g, p) => { let lost = 0; const pl = p.assets.filter((a) => a.pool); const m = lossScale(pl.reduce((z, a) => z + a.value * 0.6, 0), pl.reduce((z, a) => z + a.value, 0)); pl.forEach((a) => { const l = Math.round(a.value * 0.6 * m); a.value -= l; lost += l; }); bump(p, "bonheur", -12); bump(p, "repute", -3);
       return ["Ton gestionnaire de patrimoine était un escroc. Le fonds s'effondre, et " + fmt(lost) + " de tes placements s'évaporent.", p.name + " fait partie des victimes d'une gigantesque escroquerie financière."]; } },
   { id: "incendie", grp: "malheur", ic: "🔥", t: "L'incendie du domaine", w: 2, bad: true, cond: (g, p) => p.age >= 20 && p.assets.some((a) => !a.pool && !a.partnerCompany && a.value >= 150000),
-    run: (g, p) => { const a = p.assets.filter((x) => !x.pool && !x.partnerCompany).sort((x, y) => y.value - x.value)[0]; const l = Math.round(a.value * 0.85); a.value -= l; bump(p, "bonheur", -10);
+    run: (g, p) => { const a = p.assets.filter((x) => !x.pool && !x.partnerCompany).sort((x, y) => y.value - x.value)[0]; const l = loss(a.value * 0.85, a.value); a.value -= l; bump(p, "bonheur", -10);
       return ["Un court-circuit, une nuit de vent et " + a.name + " part en fumée. L'assurance ne couvre presque rien, tu perds " + fmt(l) + ".", "Un incendie détruit " + a.name + ", propriété de " + p.name + "."]; } },
   { id: "divorce_siecle", grp: "malheur", ic: "💔", t: "Le divorce du siècle", w: 2.2, bad: true, cond: (g, p) => !!p.partner && p.partner.npc !== undefined && net(p) >= 400000 && p.age >= 30 && p.age <= 72,
-    run: (g, p) => { const n = p.npcs.find((q) => q.id === p.partner.npc); const l = Math.max(0, Math.round(p.cash * 0.5)); p.cash -= l; p.assets.forEach((a) => { if (!a.pool && !a.partnerCompany) a.value = Math.round(a.value * 0.8); }); if (n) { n.kind = "ex"; n.close = 8; } p.partner = null; bump(p, "bonheur", -20); bump(p, "repute", -6);
+    run: (g, p) => { const n = p.npcs.find((q) => q.id === p.partner.npc); const l = loss(Math.max(0, p.cash) * 0.5, Math.max(0, p.cash)); p.cash -= l; const bi = p.assets.filter((a) => !a.pool && !a.partnerCompany); const mb = lossScale(bi.reduce((z, a) => z + a.value * 0.2, 0), bi.reduce((z, a) => z + a.value, 0)); bi.forEach((a) => { a.value = Math.round(a.value * (1 - 0.2 * mb)); }); if (n) { n.kind = "ex"; n.close = 8; } p.partner = null; bump(p, "bonheur", -20); bump(p, "repute", -6);
       return ["Les avocats se déchirent pendant deux ans. Tu perds la moitié de ton liquide, un cinquième de tes biens et tout ce qu'il restait de tendresse.", p.name + " vit un divorce spectaculaire, étalé dans la presse."]; } },
   { id: "scandale", grp: "malheur", ic: "📰", t: "Le scandale public", w: 2, bad: true, cond: (g, p) => p.age >= 25 && p.stats.repute >= 55 && !!p.job,
     run: (g, p) => { p.stats.repute = 18; bump(p, "bonheur", -12); try { fx(g, p, { fire: true }); } catch (e) { /* plus d'emploi */ }
@@ -263,38 +264,38 @@ const LIST = [
     run: (g, p) => { p.stats.sante = Math.min(p.stats.sante - 45, 22); p.stats.sante = Math.max(8, p.stats.sante); bump(p, "sport", -15); bump(p, "bonheur", -10);
       return ["Un choc, un hôpital, des mois de rééducation. Tu t'en sors, mais ton corps ne sera plus jamais le même.", p.name + " est victime d'un accident très grave."]; } },
   { id: "maladie_rare", grp: "malheur", ic: "🧬", t: "La maladie rare", w: 1.8, bad: true, cond: (g, p) => p.age >= 30 && p.stats.sante >= 45,
-    run: (g, p) => { p.stats.sante = Math.min(p.stats.sante, 28); bump(p, "bonheur", -15); const c = sum(p, 0.03, 10000, 150000); p.cash -= c; flag(p, "maladie_rare");
+    run: (g, p) => { p.stats.sante = Math.min(p.stats.sante, 28); bump(p, "bonheur", -15); const c = cost(p, 0.03, 10000, 150000); p.cash -= c; flag(p, "maladie_rare");
       return ["Après des mois d'examens, le verdict tombe, une maladie rare. Les traitements coûtent " + fmt(c) + " cette année et le moral suit mal.", p.name + " apprend qu'elle ou il souffre d'une maladie rare."]; } },
   { id: "redressement", grp: "malheur", ic: "🧾", t: "Le redressement fiscal monstre", w: 2.2, bad: true, cond: (g, p) => net(p) >= 500000 && p.age >= 25,
-    run: (g, p) => { const l = Math.max(0, Math.round(p.cash * 0.35)); p.cash -= l; const d = Math.round(JU.dirty(p) * 0.6); JU.addDirty(p, -d); bump(p, "repute", -6); bump(p, "bonheur", -8);
+    run: (g, p) => { const l = loss(Math.max(0, p.cash) * 0.35, Math.max(0, p.cash)); p.cash -= l; const d = Math.round(JU.dirty(p) * 0.6); JU.addDirty(p, -d); bump(p, "repute", -6); bump(p, "bonheur", -8);
       return ["Un contrôle fiscal remonte dix ans en arrière. Tu paies " + fmt(l) + " en liquide et le fisc met la main sur " + fmt(d) + " d'argent caché.", p.name + " subit un redressement fiscal record."]; } },
   { id: "banque_faillite", grp: "malheur", ic: "🏦", t: "La faillite de la banque", w: 2, bad: true, cond: (g, p) => p.cash >= 100000 && p.age >= 22,
-    run: (g, p) => { const l = Math.round(p.cash * 0.6); p.cash -= l; bump(p, "bonheur", -8);
+    run: (g, p) => { const l = loss(p.cash * 0.6, p.cash); p.cash -= l; bump(p, "bonheur", -8);
       return ["Ta banque s'effondre un lundi matin. La garantie des dépôts ne couvre qu'une partie de ton argent. Tu perds " + fmt(l) + ".", "Une banque fait faillite et " + p.name + " y perd une fortune."]; } },
   { id: "associe_disparu", grp: "malheur", ic: "🏃", t: "L'associé qui disparaît avec la caisse", w: 2.4, bad: true, cond: (g, p) => hasCo(p) && p.age >= 22,
-    run: (g, p) => { const co = p.assets.find((a) => a.kind === "entreprise" && !a.partnerCompany && !a.empire && a.value >= 30000); co.value = Math.round(co.value * 0.4); const l = Math.round(Math.max(0, p.cash) * 0.25); p.cash -= l; bump(p, "repute", -4); bump(p, "bonheur", -10);
-      return ["Ton associé disparaît un vendredi avec les comptes. Ton entreprise ne vaut plus que quarante pour cent de ce qu'elle valait, et tu perds " + fmt(l) + " en liquide.", p.name + " se fait trahir par son associé, qui disparaît avec la caisse."]; } },
+    run: (g, p) => { const co = p.assets.find((a) => a.kind === "entreprise" && !a.partnerCompany && !a.empire && a.value >= 30000); const lc = loss(co.value * 0.6, co.value); co.value = Math.round(co.value - lc); const l = loss(Math.max(0, p.cash) * 0.25, Math.max(0, p.cash)); p.cash -= l; bump(p, "repute", -4); bump(p, "bonheur", -10);
+      return ["Ton associé disparaît un vendredi avec les comptes. Ton entreprise perd " + fmt(lc) + " de sa valeur, et tu perds " + fmt(l) + " en liquide.", p.name + " se fait trahir par son associé, qui disparaît avec la caisse."]; } },
   { id: "kidnapping", grp: "malheur", ic: "🚨", t: "Le kidnapping", w: 1.6, bad: true, cond: (g, p) => net(p) >= 1000000 && p.age >= 25 && !p.prison,
-    run: (g, p) => { const l = Math.min(Math.max(0, p.cash), Math.round(net(p) * 0.15)); p.cash -= l; bump(p, "bonheur", -15); bump(p, "sante", -5);
+    run: (g, p) => { const l = loss(Math.min(Math.max(0, p.cash), net(p) * 0.15), Math.max(0, p.cash)); p.cash -= l; bump(p, "bonheur", -15); bump(p, "sante", -5);
       return ["Trois jours dans une cave, puis une rançon de " + fmt(l) + ". Tu en reviens vivant(e), mais plus jamais tranquille.", p.name + " est enlevé(e), puis libéré(e) contre une rançon."]; } },
   { id: "cambriolage", grp: "malheur", ic: "🕶️", t: "Le cambriolage du siècle", w: 2, bad: true, cond: (g, p) => p.age >= 20 && p.assets.some((a) => !a.pool && !a.partnerCompany && a.value >= 100000),
-    run: (g, p) => { const a = p.assets.filter((x) => !x.pool && !x.partnerCompany).sort((x, y) => y.value - x.value)[0]; const l = Math.round(a.value * 0.5); a.value -= l; const c = Math.round(Math.max(0, p.cash) * 0.1); p.cash -= c; bump(p, "bonheur", -8);
+    run: (g, p) => { const a = p.assets.filter((x) => !x.pool && !x.partnerCompany).sort((x, y) => y.value - x.value)[0]; const l = loss(a.value * 0.5, a.value); a.value -= l; const c = loss(Math.max(0, p.cash) * 0.1, Math.max(0, p.cash)); p.cash -= c; bump(p, "bonheur", -8);
       return ["Des cambrioleurs très bien renseignés visitent ta propriété. Ils repartent avec la moitié de " + a.name + " (" + fmt(l) + ") et " + fmt(c) + " en liquide.", "Un cambriolage spectaculaire frappe " + p.name + "."]; } },
   { id: "burnout", grp: "malheur", ic: "🪫", t: "L'effondrement", w: 2, bad: true, cond: (g, p) => !!p.job && p.age >= 25 && p.age <= 62,
     run: (g, p) => { try { fx(g, p, { fire: true }); } catch (e) { /* plus d'emploi */ } bump(p, "sante", -20); p.stats.bonheur = 22; flag(p, "burnout");
       return ["Un matin, ton corps refuse de te lever. Burn-out total, arrêt de longue durée, et ton poste est repris par un autre.", p.name + " s'effondre, victime d'un burn-out total."]; } },
   { id: "proces_monstre", grp: "malheur", ic: "⚖️", t: "Le procès monstre", w: 2, bad: true, cond: (g, p) => net(p) >= 300000 && p.age >= 25 && !p.prison,
-    run: (g, p) => { const l = Math.round(Math.max(0, p.cash) * 0.3); p.cash -= l; bump(p, "repute", -15); let t = "Un concurrent t'attaque en justice. Les frais et les dommages te coûtent " + fmt(l) + " et ta réputation en prend un coup.";
+    run: (g, p) => { const l = loss(Math.max(0, p.cash) * 0.3, Math.max(0, p.cash)); p.cash -= l; bump(p, "repute", -15); let t = "Un concurrent t'attaque en justice. Les frais et les dommages te coûtent " + fmt(l) + " et ta réputation en prend un coup.";
       if (g.rng() < 0.25) { fx(g, p, { prison: 1 + Math.floor(g.rng() * 3) }); t += " Le verdict tombe, avec de la prison ferme."; }
       return [t, p.name + " perd un procès retentissant."]; } },
   { id: "escroc_romantique", grp: "malheur", ic: "🥀", t: "L'amour qui coûte cher", w: 2, bad: true, cond: (g, p) => p.age >= 25 && p.cash >= 30000 && !p.prison,
-    run: (g, p) => { const l = Math.round(p.cash * 0.4); p.cash -= l; const n = p.partner ? p.npcs.find((q) => q.id === p.partner.npc) : null; if (n) { n.kind = "ex"; n.close = 5; p.partner = null; } bump(p, "bonheur", -20); bump(p, "repute", -3);
+    run: (g, p) => { const l = loss(p.cash * 0.4, p.cash); p.cash -= l; const n = p.partner ? p.npcs.find((q) => q.id === p.partner.npc) : null; if (n) { n.kind = "ex"; n.close = 5; p.partner = null; } bump(p, "bonheur", -20); bump(p, "repute", -3);
       return ["Une rencontre magique, des promesses, des virements. Puis plus personne. Tu perds " + fmt(l) + " et une belle illusion.", p.name + " se fait escroquer par un faux amour."]; } },
   { id: "catastrophe", grp: "malheur", ic: "🌊", t: "La catastrophe naturelle", w: 1.8, bad: true, cond: (g, p) => p.age >= 20 && p.assets.some((a) => !a.pool && !a.partnerCompany && a.value >= 80000),
-    run: (g, p) => { let l = 0; p.assets.forEach((a) => { if (!a.pool && !a.partnerCompany) { const d = Math.round(a.value * 0.3); a.value -= d; l += d; } }); p.cash -= Math.round(Math.max(0, p.cash) * 0.1); bump(p, "bonheur", -10);
+    run: (g, p) => { let l = 0; const ba = p.assets.filter((a) => !a.pool && !a.partnerCompany); const mc = lossScale(ba.reduce((z, a) => z + a.value * 0.3, 0), ba.reduce((z, a) => z + a.value, 0)); ba.forEach((a) => { const d = Math.round(a.value * 0.3 * mc); a.value -= d; l += d; }); p.cash -= loss(Math.max(0, p.cash) * 0.1, Math.max(0, p.cash)); bump(p, "bonheur", -10);
       return ["Inondation, tempête et rien n'est épargné. Tes biens perdent " + fmt(l) + " de valeur.", "Une catastrophe naturelle ravage les biens de " + p.name + "."]; } },
   { id: "spirale_jeu", grp: "malheur", ic: "🎲", t: "La spirale du jeu", w: 2, bad: true, cond: (g, p) => p.age >= 22 && p.cash >= 20000 && (dom(p, "jeu") || jt(p, ["casino", "poker_pro"])),
-    run: (g, p) => { const l = Math.round(p.cash * 0.75); p.cash -= l; p.debt += Math.round(l * 0.2); bump(p, "bonheur", -15); bump(p, "repute", -4); flag(p, "spirale_jeu");
+    run: (g, p) => { const l = loss(p.cash * 0.75, p.cash); p.cash -= l; p.debt += Math.round(l * 0.2); bump(p, "bonheur", -15); bump(p, "repute", -4); flag(p, "spirale_jeu");
       return ["Une nuit de trop, puis dix. Quand tu relèves la tête, " + fmt(l) + " ont fondu et tu dois encore de l'argent.", p.name + " s'enfonce dans la spirale du jeu."]; } },
 ];
 

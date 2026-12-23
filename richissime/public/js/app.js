@@ -47,6 +47,8 @@
       if (usable === false && b && code) RD.toast("La partie n'a pas pu être retrouvée.", "error");
       render();
     });
+    // reprise d'une partie en cours, le serveur propose les places libres
+    socket.on("resume:seats", ({ code, seats }) => { RD.seatPicker(code, seats); });
     socket.on("room:kicked", () => { RD.toast("Tu as été retiré du salon.", "error"); resetRoom(); });
     socket.on("room:lobbyAgain", () => { S.game = null; render(); });
     socket.on("room:state", (r) => {
@@ -79,6 +81,27 @@
   }
   RD.leaveRoom = () => { S.socket.emit("room:leave"); try { localStorage.removeItem("rd.backup"); } catch (e) { /* ignore */ } resetRoom(); };
   RD.emit = (ev, data) => S.socket.emit(ev, data);
+
+  // petite fenêtre au centre de l'écran
+  RD.closeModal = () => { const m = document.getElementById("modal"); if (m) { m.innerHTML = ""; m.classList.add("hidden"); } };
+  RD.openModal = (node) => {
+    const m = document.getElementById("modal"); if (!m) return;
+    m.innerHTML = ""; m.classList.remove("hidden");
+    m.onclick = (ev) => { if (ev.target === m) RD.closeModal(); };
+    m.appendChild(node);
+  };
+  // choix de la vie à reprendre
+  RD.seatPicker = (code, seats) => {
+    const h = RD.h;
+    RD.openModal(h("div.card",
+      h("h3", "Quelle vie veux-tu reprendre ?"),
+      h("p.muted.small", "Le personnage garde son histoire, son argent et ses relations. Tu joues à partir de l'année en cours."),
+      h("div.list", seats.map((s) => h("button.btn.light", { style: { display: "flex", alignItems: "center", gap: "10px", width: "100%", textAlign: "left", marginBottom: "8px" }, on: { click: () => { RD.closeModal(); RD.play("select"); S.socket.emit("room:take", { code, id: s.id }); } } },
+        RD.avatar ? RD.avatar(s.avatar, 36) : null,
+        h("span", { style: { flex: "1" } }, h("b", s.name), h("br"), h("span.small.muted", s.age + " ans, patrimoine " + RD.money(s.net) + (s.kind === "bot" ? ", joué par un robot" : ", ancien joueur parti"))))
+      )),
+      h("div", { style: { marginTop: "6px" } }, h("button.btn.small.light", { on: { click: () => RD.closeModal() } }, "Annuler"))));
+  };
 
   // ---------- rendu avec conservation du focus et du défilement ----------
   RD.keep = function (fn) {

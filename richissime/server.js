@@ -45,6 +45,18 @@ function makeCode() {
   }
   return null;
 }
+// Code de reprise, cinq caractères sans lettres ambiguës. Il sert à rejoindre une partie déjà commencée.
+function makeResume() {
+  const al = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+  for (let tries = 0; tries < 500; tries++) {
+    let c = "";
+    for (let i = 0; i < 5; i++) c += al[Math.floor(rng() * al.length)];
+    let taken = false;
+    rooms.forEach((r) => { if (r.resume === c) taken = true; });
+    if (!taken) return c;
+  }
+  return null;
+}
 function makeId() { return Math.random().toString(36).slice(2, 10); }
 function cleanName(s, fallback) {
   const t = String(s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 16);
@@ -69,7 +81,7 @@ function META() {
 function publicRoom(room, forToken) {
   const host = room.players.find((p) => p.token === room.hostToken);
   return {
-    code: room.code, status: room.status, hostId: host ? host.id : null, settings: room.settings,
+    code: room.code, status: room.status, hostId: host ? host.id : null, settings: room.settings, resume: room.status !== "lobby" ? (room.resume || null) : null,
     players: room.players.map((p, seat) => ({
       id: p.id, seat, name: p.name, gender: p.gender, avatar: p.avatar, gift: p.gift, bot: p.isBot, ready: p.ready,
       connected: p.isBot ? true : p.connected, you: p.token === forToken, auto: !!p.auto, left: !!p.left,
@@ -126,6 +138,7 @@ function startGame(room) {
   room.settings = Settings.normalize(room.settings);
   room.engine = new Game({ settings: room.settings, rng: Math.random, timeScale: TS, players });
   room.status = "game";
+  room.resume = makeResume();
   room.turbo = false; room.players.forEach((p) => { p.left = false; p.auto = false; p.lastKey = null; });
   room.engine.start();
   sysChat(room, "🎓 La partie commence ! Bonne vie à tous.");
@@ -204,7 +217,7 @@ function snapshotRoom(room) {
   return {
     v: 1, savedAt: Date.now(),
     room: {
-      code: room.code, status: room.status, hostToken: room.hostToken, settings: room.settings, chat: room.chat.slice(-40), turbo: false, created: room.created,
+      code: room.code, resume: room.resume || null, status: room.status, hostToken: room.hostToken, settings: room.settings, chat: room.chat.slice(-40), turbo: false, created: room.created,
       players: room.players.map((p) => ({ id: p.id, token: p.token, name: p.name, gender: p.gender, avatar: p.avatar, gift: p.gift, isBot: p.isBot, ready: p.ready, left: !!p.left, auto: !!p.auto })),
     },
     engine: engineData,
@@ -231,7 +244,7 @@ function restoreRoom(snap) {
   eng.turbo = false;
   try { eng.migrateState(); } catch (e) { console.error("migration", e.message); }
   const room = {
-    code, status: r.status === "over" ? "over" : r.status === "lobby" ? "game" : r.status, hostToken: r.hostToken, settings: r.settings || eng.settings, chat: Array.isArray(r.chat) ? r.chat : [],
+    code, resume: /^[A-Z0-9]{5}$/.test(String(r.resume || "")) ? r.resume : null, status: r.status === "over" ? "over" : r.status === "lobby" ? "game" : r.status, hostToken: r.hostToken, settings: r.settings || eng.settings, chat: Array.isArray(r.chat) ? r.chat : [],
     engine: eng, loop: null, created: r.created || Date.now(), turbo: false, restoredAt: Date.now(),
     players: r.players.map((p) => ({ id: p.id || makeId(), token: p.token, socketId: null, name: cleanName(p.name, "Joueur"), gender: p.gender === "f" ? "f" : "m", avatar: cleanAvatar(p.avatar), gift: R.GIFTS[p.gift] ? p.gift : require("./lib/gifts").fix(p.gift), isBot: !!p.isBot, ready: true, connected: !!p.isBot, left: !!p.left, auto: !!p.auto, disconnectedAt: p.isBot ? null : Date.now(), lastKey: null })),
   };
@@ -241,7 +254,7 @@ function startLoop(room) {
   clearTimers(room);
   if (room.status === "game") room.loop = setInterval(() => stepRoom(room), 400);
 }
-function adopt(room) { rooms.set(room.code, room); startLoop(room); sendGame(room, true); }
+function adopt(room) { rooms.set(room.code, room); if (!room.resume) room.resume = makeResume(); startLoop(room); sendGame(room, true); }
 
 let lastSaved = "";
 function saveToDisk(async) {
@@ -378,6 +391,60 @@ io.on("connection", (socket) => {
     }
     const room = ctx.room; const p = me();
     if (room && room.engine && p) { p.lastKey = null; sendGame(room, true); }
+  }));
+
+  // ----- reprise d'une partie en cours avec le code de reprise -----
+  const roomByResume = (c) => { c = String(c || "").toUpperCase().trim(); let f = null; rooms.forEach((r) => { if (r.resume === c && r.engine && r.status !== "lobby") f = r; }); return f; };
+  function freeSeats(room) {
+    const eng = room.engine, out = [];
+    if (!eng) return out;
+    room.players.forEach((p, seat) => {
+      if (eng.relay && eng.relay[seat] !== undefined) return;
+      const ep = eng.players[seat];
+      if (!ep || !ep.alive || ep.relayOf !== undefined) return;
+      if (p.isBot ? !ep.bot : !p.left) return;
+      out.push({ id: p.id, name: p.name, gender: p.gender, avatar: p.avatar, age: ep.age, net: Math.round(require("./lib/core").netWorth(ep)), kind: p.isBot ? "bot" : "left" });
+    });
+    return out;
+  }
+  socket.on("room:resume", safe(({ code, token }) => {
+    if (ctx.room) return;
+    const room = roomByResume(code);
+    if (!room) return toast("Aucune partie en cours ne correspond à ce code.");
+    const tok = String(token || "");
+    const mine = tok && room.players.find((x) => x.token === tok && !x.isBot);
+    if (mine) {
+      mine.left = false;
+      attach(room, mine);
+      socket.emit("room:joined", { code: room.code, token: tok });
+      socket.emit("chat:history", room.chat);
+      sysChat(room, mine.name + " revient dans la partie.");
+      broadcastRoom(room);
+      sendGame(room, true);
+      return;
+    }
+    const seats = freeSeats(room);
+    if (!seats.length) return toast("Aucune place libre dans cette partie pour le moment. Un joueur doit d'abord la quitter, ou un robot doit encore être en vie.");
+    socket.emit("resume:seats", { code: room.resume, seats });
+  }));
+  socket.on("room:take", safe(({ code, id }) => {
+    if (ctx.room) return;
+    const room = roomByResume(code);
+    if (!room) return toast("Aucune partie en cours ne correspond à ce code.");
+    const seat = freeSeats(room).find((x) => x.id === id);
+    if (!seat) return toast("Cette place vient d'être prise ou n'est plus libre.");
+    const ix = room.players.findIndex((x) => x.id === id);
+    const p = room.players[ix];
+    const tok = makeId() + makeId();
+    const wasBot = p.isBot;
+    p.token = tok; p.isBot = false; p.left = false; p.ready = true; p.auto = false;
+    try { room.engine.takeOver(ix); } catch (e) { console.error("takeOver", e); }
+    attach(room, p);
+    socket.emit("room:joined", { code: room.code, token: tok });
+    socket.emit("chat:history", room.chat);
+    sysChat(room, "🔑 Un nouveau joueur reprend la vie de " + p.name + (wasBot ? ", jusque là jouée par un robot." : "."));
+    broadcastRoom(room);
+    sendGame(room, true);
   }));
 
   socket.on("room:reconnect", safe(({ code, token }) => {

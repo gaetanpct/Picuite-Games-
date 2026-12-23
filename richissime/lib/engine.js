@@ -233,6 +233,17 @@ class Game {
 
   alivePlayers() { return this.players.filter((p) => p.alive); }
   controlled(p) { return p.bot || p.auto; }
+
+  // Un joueur reprend en cours de route la vie d'un robot ou d'un joueur parti. Le personnage reste le même.
+  takeOver(seat) {
+    const p = this.players[seat];
+    if (!p || !p.alive) return;
+    p.bot = false; p.auto = false; p.missed = 0;
+    if (this.phase === "agenda" && !p.ready) {
+      if (p.age >= 18) PL.ensureOffers(this, p);
+      p.socialOffer = this.alivePlayers().length > 1 && social.offerActions ? social.offerActions(this, p, true) : [];
+    }
+  }
   timerMs(k) { const s = R.TIMERS[this.settings.timer]; return s ? s * 1000 * k * this.timeScale : 0; }
   now() { return this.clock(); }
 

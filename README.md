@@ -2379,6 +2379,11 @@ Un joueur en prison n'est plus spectateur. Il ne peut toujours pas parler aux au
 - Les effets sont réels, de l'argent, des biens qui rapportent, des diplômes, de la santé, de la réputation, des liens, une libération ou une évasion, ou au contraire des pertes lourdes. Les montants suivent la fortune du joueur, avec un plancher et un plafond.
 - Les fichiers sont lib/exceptionnels.js (déclenchement, offres, bannière, situations entre joueurs), lib/exceptionnels_liste.js (les 74 autres, avec le menu de chaque occasion dans le tableau OPT) et lib/exceptionnels_suites.js (les suites). Les chances de base sont cfg.Q (tombées du ciel) et cfg.O (offres) en haut de lib/exceptionnels.js, les poids sont dans chaque situation.
 
+- Ce que la situation change est dit à toute la table. Dans la bannière et dans la gazette, une ligne « Bilan de » donne pour chaque joueur touché le gain ou la perte de fortune, les variations de santé, de moral et de réputation de trois points ou plus, et les grandes conséquences (perd son emploi, décroche un emploi, part en prison, sort de prison, perd son conjoint, trouve l'amour, meurt). Pour les situations entre joueurs, les deux joueurs (ou toute l'équipe) apparaissent. Le joueur concerné retrouve aussi son bilan dans son propre récit. Le coût payé pour une occasion n'est pas compté dans le bilan, seulement ce que la situation a changé.
+
+### Les voies de vie
+- Le tirage de fin de collège donne maintenant deux voies au lieu de trois. Les textes de la scène ont été mis à jour (lib/voies.js, lib/content/20_jeunesse_ecole.js).
+
 ### Les suites
 - Une situation exceptionnelle ne s'arrête plus à l'année où elle tombe. 73 des 80 laissent des suites sur 2 à 6 années, visibles dans le bilan de l'année (ligne qui commence par une flèche) et dans le journal. Seules les six situations entre joueurs n'en ont pas, ni l'invention du lycéen qui rapporte déjà des royalties.
 - Malheurs. Le Ponzi ouvre une action collective qui peut rendre une partie de l'argent. L'incendie traîne avec l'assurance. Le divorce coûte une pension et un moral plafonné pendant deux ans. Le scandale plafonne la réputation puis peut offrir un retour en grâce. Le deepfake peut finir par une condamnation de son auteur. L'accident grave demande de la rééducation payante, la santé remonte par paliers. La maladie rare coûte des soins pendant six ans, avec une chance chaque année d'un essai clinique qui guérit. Le redressement grignote l'argent caché, avec un risque de prison. La banque rembourse en partie avec retard. L'associé peut être retrouvé, l'entreprise se reconstruit. Le kidnapping coûte de la sécurité, les ravisseurs peuvent être arrêtés. Le burn out plafonne le moral et la santé puis la reprise est lente. Le procès se joue en appel. L'escroc peut être arrêté. La catastrophe est en partie remboursée et les biens se reconstruisent. La spirale du jeu provoque des rechutes, avec une chance de s'en sortir.
@@ -2399,76 +2404,10 @@ Un joueur en prison n'est plus spectateur. Il ne peut toujours pas parler aux au
 - Non ajoutés. Adolf Hitler et Charlie Kirk, je ne veux pas de ces deux noms comme personnages de la partie. Le reste de ta liste est en place.
 
 ### Mesuré
-- Courses de robots sur le vrai code, 8 voitures, 12 biomes, 5 difficultés, circuits courts, une combinaison sur deux. Débutant 220 sur 220, Moyen 220 sur 220, Champion 220 sur 220, Prodige 220 sur 220. Même chose sur circuits longs, 30 courses par niveau, toutes finies.
-- Rejeu des touches par le code partagé avec le serveur, même temps au dix-millième de seconde près, sur toutes les courses finies.
-- Pour un Prodige avec la Bolide en difficulté moyenne, moins d'un choc par course en moyenne, contre 17 à 38 pour un pilote qui ne freine jamais et dont la trajectoire est optimisée comme celle du Prodige. Ce pilote qui fonce est plus lent de 4 pour cent en moyenne pour la Bolide, 4 pour cent pour la Libellule et la Toupie, 5 pour cent pour la Volt, et ne perd presque rien avec la Mastodonte, qui encaisse les murs, ni avec le Pétard.
-- Deux parties jouées dans le navigateur avec un pilote automatique simple, flèches, vibreurs et traces de dérapage vus à l'écran, sans erreur dans la console.
-
-### Non vérifié
-- Le ressenti au clavier et à la manette. Je ne peux pas le tester, et tout se règle en haut de zoomalou/public/game/car.js dans la constante TECH. Adhérence avec lat, perte de vitesse en sous-virage avec scrub, coût des murs avec wallBase, wallRef, wallScrape et wallFloor, glissade avec gCap, gBrake et gGrip. Les largeurs de route sont dans les tableaux hw et maxR de zoomalou/public/game/track.js.
-- L'objectif d'un pilote qui fonce au moins 10 pour cent plus lent que le Prodige n'est pas atteint. Un robot qui ne freine jamais mais qui trouve la trajectoire parfaite ne perd que 4 pour cent. Un humain qui fonce sans réfléchir devrait perdre bien plus, mais je ne l'ai pas mesuré. Les circuits ont aussi seulement 3 à 5 virages vraiment lents par course.
-- Les robots de niveau Champion sont en moyenne plus lents qu'un pilote qui fonce, ils freinent trop prudemment.
-- Les panneaux de freinage, posés comme les flèches, n'ont pas été repérés à l'écran de près.
-
-### Ce qu'il faut déposer sur GitHub
-- Les fichiers du ZIP picuite-games-v84, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
-- Fichiers modifiés, README.md, zoomalou/zoom-bot.js, zoomalou/public/game/car.js, zoomalou/public/game/track.js, zoomalou/public/game/rules.js, zoomalou/public/js/render.js, zoomalou/public/js/game.js.
-
-## Quatre-vingt-cinquième mise à jour, Zoomalou glisse pour de vrai
-
-Retour sur la v84, c'était presque le même jeu. Les voitures restaient collées à la route, leur trajectoire suivait le cap en une fraction de seconde. Je n'avais fait que limiter combien elles tournaient, donc elles tournaient moins sans jamais glisser, et la Toupie ne dérapait plus.
-
-### Ce qui change
-- Vraie glisse. Les pneus ont une force latérale limitée. Si on braque plus fort que ce qu'ils tiennent, la voiture continue sa route pendant que son nez tourne, on la voit de travers, on contre-braque pour la tenir, et elle perd de la vitesse. Le nez ne peut pas dépasser environ 24 degrés d'écart avec la route en conduite normale, environ 52 degrés pendant une glissade.
-- Glissade. Toucher le frein en braquant à grande vitesse garde la vitesse presque entière, accepte un très grand angle et charge le turbo de dérapage. Les trois paliers de turbo sont conservés.
-- Les voitures tournent mieux, environ 23 pour cent de force latérale en plus par rapport à la v84. La Toupie glisse le plus, la Libellule ensuite, la Mastodonte et la Bolide restent les plus tenues.
-- Circuits. Une famille de grandes courbes de glisse, 110 à 190 degrés, rayon 46 à 72 m, souvent relevées, que la voiture peut prendre presque à fond en glissade. Elles sont plus fréquentes qu'avant.
-- Texte d'aide de la vitesse en virage réécrit pour ce moteur.
-
-### Mesuré
-- Robots, 8 voitures, 12 biomes, 5 difficultés, circuits courts, une combinaison sur deux. Débutant 220 sur 220, Moyen 220 sur 220, Champion 220 sur 220, Prodige 220 sur 220. Circuits longs, 30 courses par niveau, toutes finies.
-- Rejeu des touches par le code partagé avec le serveur, même temps au dix-millième de seconde sur toutes les courses finies.
-- Prodige passe 25 pour cent de son temps avec plus de 10 degrés de glisse avec la Bolide, 36 pour cent avec la Libellule et 46 pour cent avec la Toupie. Avant, c'était presque rien.
-- Un pilote qui ne freine jamais et suit une trajectoire simple met 35 s au lieu de 28 s pour Prodige sur les mêmes circuits avec la Bolide, soit 26 pour cent de plus, et tape 24 fois les murs contre 3.
-- Conduite au clavier simulée, braquage tout ou rien, Prodige et Moyen finissent toutes leurs courses avec la Bolide et la Toupie.
-- Une partie jouée dans le navigateur avec un pilote automatique simple. On voit la voiture de travers dans les virages, les panneaux rouges de freinage, les flèches et les vibreurs. Aucune erreur dans la console.
-
-### Non vérifié
-- Le ressenti réel, au clavier et à la manette, pour savoir si la glisse est agréable, trop forte ou pas assez. Tout se règle dans la constante TECH en haut de zoomalou/public/game/car.js. lat pour l'adhérence de toutes les voitures, bMax et bGl pour l'angle de glisse, slipDrag et gSlip pour la vitesse perdue en glissant, gCap, gBrake et gGrip pour la glissade.
-- Un pilote qui ne freine jamais mais qui trouve la trajectoire parfaite ne perd presque rien sur ces circuits. Les temps de robots ne mesurent pas le plaisir de jeu.
-- Les robots ne se servent pas de la glissade au frein. Ils glissent comme tout le monde mais ne cherchent pas le turbo de dérapage de façon volontaire.
-
-### Ce qu'il faut déposer sur GitHub
-- Les fichiers du ZIP picuite-games-v85, en gardant leurs dossiers. Rien à supprimer, aucun nouveau fichier.
-- Fichiers modifiés, README.md, zoomalou/public/game/car.js, zoomalou/public/game/track.js, zoomalou/public/js/game.js.
-
-## Quatre-vingt-sixième mise à jour, Richissime Destiny, la vie en prison
-
-Un joueur en prison n'est plus spectateur. Il ne peut toujours pas parler aux autres joueurs, mais sa partie continue avec des actions propres à la détention. Elle apporte aussi 80 situations exceptionnelles, rares et visibles par toute la table, avec des occasions à saisir dans les menus.
-
-### Ce qui change
-- Un panneau « Depuis ma cellule » apparaît dans l'onglet Argent dès que le joueur est en prison. On y choisit une action par rubrique et par année, en plus du projet de vie, de l'option de métier et de l'action avec un proche.
-- Le parloir d'affaires. Un gérant de confiance, pris parmi les proches adultes les plus attachés au joueur, exécute un ordre par an. Faire gérer l'empire (un peu de liquide et de la valeur en plus sur deux biens), placer un quart du liquide dans un fonds indiciel, faire acheter une affaire dehors, rembourser des dettes. Si le lien est tiède, le gérant peut se servir dans la caisse.
-- Le portable caché. L'option « Faire entrer un téléphone caché » ouvre les placements concrets et la gestion des biens comme dehors, et le gérant devient sûr. Chaque année, une fouille peut le confisquer, avec un dossier abîmé et parfois une année de plus. Les sociétés à deux restent fermées, elles engagent un autre joueur.
-- Les affaires de la prison. L'option « Prendre la main sur les petits commerces de l'aile » (ou le fait d'appartenir à un clan) ouvre cinq affaires à trois niveaux, la cantine, les téléphones, les paris, les prêts aux détenus et la buanderie, qui lave l'argent sale. Elles rapportent du liquide chaque année, le statut monte de nouveau venu à roi de l'établissement, un clan rival peut prendre une affaire, des gardes du corps protègent pour l'année. À la sortie, un homme de confiance verse un solde.
-- L'atelier pénitentiaire. L'option « Proposer un atelier à l'administration » ouvre trois ateliers (sous-traitance, imprimerie, centre d'appels), à agrandir et à faire profiter de formations. Il rapporte de l'argent propre, améliore le dossier et la réputation, et devient une vraie entreprise à la sortie.
-- Diriger son organisation. Un membre de rang 2 ou plus peut étendre le territoire, faire remonter les cotisations ou faire passer un message. Sans ordre, le lieutenant s'éloigne et peut finir par trahir, ce qui coûte de l'argent caché ou un grade.
-- La vie de l'établissement. Six prisons réelles aux traits différents (Fleury-Mérogis, La Santé, Les Baumettes, Fresnes, Rikers Island, Sing Sing). Chaque année, une émeute, une fouille générale, un transfert, un isolement ou une rencontre de cellule peut tomber. Sept profils de codétenus (escroc financier, hacker, braqueur à la retraite, ancien ministre, médecin radié, évadé repris, vieux caïd) donnent chacun un avantage durable. Les noms sont inventés. L'option « Faire connaissance avec un codétenu hors du commun » en provoque un. Un quartier aménagé, très cher (40 000 € puis 25 000 € par an), réduit la violence et les fouilles pour les grosses fortunes.
-- Les robots utilisent le panneau de cellule, selon leur goût du risque.
-- Onze nouvelles options de détention dans « Mon métier » (portable, commerces de l'aile, atelier, quartier aménagé, codétenu hors du commun, formation de gestion, médiation, bibliothèque, radio, dette d'un caïd, cuisine clandestine).
-
-### Les situations exceptionnelles
-- 53 situations, 47 pour un seul joueur et 6 entre joueurs (sauvetage historique, pacte du siècle, rivalité légendaire, parrain d'un jeune, réconciliation historique, casse à plusieurs). Elles couvrent l'enfance et l'école, l'amour et la famille, la carrière et l'argent, la santé, le sport et les arts, le pouvoir, le banditisme et la prison.
-- Au réglage de départ, chaque joueur en vit au plus une par partie (voir la jauge de fréquence plus bas pour les autres crans), et chaque situation n'arrive qu'une fois par partie. Chaque situation demande un profil (âge, métier, fortune, relations, prison, caractère), quelques unes n'ont presque aucune condition (héritage d'un inconnu, jumeau retrouvé, tableau du grenier, retrouvailles, guérison miraculeuse, centenaire). Chaque situation a sa propre chance par an, la première qui réussit se produit.
-- Les vrais joueurs ont 1,6 fois plus de chances que les robots.
-- Quand une situation tombe, une bannière dorée apparaît en haut de l'écran de tous les joueurs pendant un an, en plus de la gazette. Le joueur concerné la voit aussi dans son bilan de l'année et dans son journal.
-- Les effets sont réels, de l'argent, des biens qui rapportent (royalties, droits, domaine), des diplômes, de la santé, de la réputation, des liens, une libération ou une évasion. Les montants suivent la fortune du joueur, avec un plancher et un plafond.
-- Les deux fichiers sont lib/exceptionnels.js (déclenchement, bannière, situations entre joueurs) et lib/exceptionnels_liste.js (les 47 autres). La chance de base est la constante cfg.Q en haut de lib/exceptionnels.js, les poids sont dans chaque situation.
-
-### Mesuré
 - Fréquence mesurée sur des parties de robots, 2 à 6 joueurs, par joueur et par partie, 40 à 60 parties par cran. 0,2 donne 0,19 à 0,22. 0,25 donne 0,24 à 0,25. 0,35 donne 0,35. 0,5 donne 0,47 à 0,59 (le bruit est fort à cet endroit). 0,75 donne 0,71. 1 donne 1,00. 1,5 donne 1,56. 2 donne 1,97. 3 donne 2,86 (le plafond de cinq par joueur et les profils demandés freinent un peu). Le rythme deux ans par deux ans donne 0,31 au réglage de départ, un peu plus qu'en rythme annuel (0,25). Les chances n'ont pas été mesurées avec de vrais joueurs, elles sont seulement multipliées par 1,6.
 - Suites. Les 73 suites ont été jouées 15 fois chacune dans un test direct avec plusieurs milliers d'années simulées, sans erreur ni texte cassé, et vues dans une partie complète au réglage 3 (18 lignes de suite pour 14 situations). Les montants des suites n'ont pas été réglés sur de vraies parties.
 - Les 80 situations ont chacune été exécutées une à une sur un joueur de test, 76 sans erreur, 4 impossibles à exécuter par mon test faute de conditions réunies dans l'état de la partie de test (cela change d'un tirage à l'autre), et leurs conditions évaluées sur tous les joueurs sans erreur.
+- Bilan visible de tous. Parties de robots au réglage 3, bilans relus dans la bannière et la gazette (aucun deux-points, montants cohérents avec les situations), bannière dorée et rouge avec les lignes de bilan affichées dans un vrai navigateur sans erreur. Tirage de voie, 30 parties, 90 joueurs, 89 tirages de deux voies, le dernier joueur étant mort avant 15 ans.
 - Chemin d'un joueur humain, 40 occasions offertes de force à un joueur test dans des parties complètes. À chaque fois la carte est bien dans la vue de l'état, le choix est accepté et gardé dans le brouillon, un identifiant inconnu est refusé, l'occasion s'exécute en fin d'année, 23 réussites et 17 échecs, aucune erreur.
 - Bannière dorée, bannière rouge des malheurs et carte d'occasion (choix de la cible, bouton Renoncer, résumé en bas de l'écran) affichées dans un vrai navigateur, aucune erreur dans la console. Curseur de fréquence créé dans un vrai salon, déplacé au clavier, la valeur et la phrase pour la table se mettent à jour.
 - Simulations complètes avec des robots, 8 parties au rythme annuel et 4 au rythme de cinq ans après les dernières modifications, aucune erreur (14 et 8 avant). Simulations dédiées avec des joueurs jetés en prison pour 8 ans, 14 à 16 parties par cas, aucune erreur. Variation de fortune pendant la peine, environ 58 000 € sans rien débloquer, 54 000 € avec l'atelier seul au tout début des réglages (les montants de l'atelier ont ensuite été relevés, non remesuré), environ 223 000 € avec tout débloqué et une organisation de rang 3.
@@ -2491,4 +2430,71 @@ Un joueur en prison n'est plus spectateur. Il ne peut toujours pas parler aux au
 - Les fichiers du ZIP picuite-games-v86, en gardant leurs dossiers. Rien à supprimer.
 - Nouveaux fichiers, richissime/lib/prison.js, richissime/lib/exceptionnels.js, richissime/lib/exceptionnels_liste.js et richissime/lib/exceptionnels_suites.js. Le dossier richissime passe à 94 fichiers sur 100.
 - Si tu as déjà déposé la première version de la v86, remplace simplement les fichiers par ceux de ce ZIP.
-- Fichiers modifiés, README.md, richissime/lib/engine.js, richissime/lib/fx.js, richissime/lib/gestion.js, richissime/lib/justice.js, richissime/lib/placements.js, richissime/lib/social.js, richissime/lib/stars.js, richissime/lib/settings.js, richissime/lib/view.js, richissime/lib/choices/40_options_professionnelles.js, richissime/public/js/agenda.js, richissime/public/js/game.js, richissime/public/js/lobby.js, richissime/public/style.css.
+- Fichiers modifiés, README.md, richissime/lib/engine.js, richissime/lib/fx.js, richissime/lib/gestion.js, richissime/lib/justice.js, richissime/lib/placements.js, richissime/lib/social.js, richissime/lib/stars.js, richissime/lib/settings.js, richissime/lib/voies.js, richissime/lib/content/20_jeunesse_ecole.js, richissime/lib/view.js, richissime/lib/choices/40_options_professionnelles.js, richissime/public/js/agenda.js, richissime/public/js/game.js, richissime/public/js/lobby.js, richissime/public/style.css.
+
+## Quatre-vingt-septième mise à jour, Richissime Destiny, code de reprise et jauge plus claire
+
+Cette mise à jour contient tout ce qu'il y avait dans la v86, tu peux donc déposer uniquement le ZIP v87 même si la v86 n'a pas été déposée. Le README a aussi été remis en ordre, la v86 s'y trouvait en double.
+
+### Ce qui change
+- Code de reprise. Chaque partie commencée reçoit un code de cinq caractères (lettres et chiffres sans ambiguïté, par exemple K7M2Q). Il s'affiche dans le bouton 🔑 de la barre du haut, avec un bouton pour le copier. Sur l'écran d'accueil, une nouvelle carte « Partie déjà commencée » demande ce code.
+- Si la personne était déjà dans la partie (elle a quitté, elle a été exclue du salon mais garde son navigateur), elle retrouve sa propre vie tout de suite.
+- Sinon, une liste de vies à reprendre s'affiche, avec l'âge et le patrimoine. Seules les vies encore vivantes et libres sont proposées, celles d'un joueur parti (qui tournaient au pilote automatique) ou celles jouées par un robot. Le personnage garde son histoire, son argent et ses relations, et la partie continue pour lui à l'année en cours. Un robot repris devient un vrai joueur, donc il a aussi les chances d'un vrai joueur pour les situations exceptionnelles. Un message dans le chat prévient les autres.
+- S'il n'y a aucune place libre, un message l'explique. Un mauvais code dit qu'aucune partie ne correspond. Le code est sauvegardé avec la partie, donc il survit à un redémarrage du serveur.
+- Jauge des exceptionnels, maintenant exprimée pour les vrais joueurs. Neuf crans, 0,2 · 0,3 · 0,4 (réglage de départ) · 0,6 · 0,8 · 1,2 · 1,6 · 2,4 · 3. Chaque cran porte un mot (Très rares, Rares, Un peu plus souvent, Assez fréquentes, Fréquentes, Très fréquentes, Presque à chaque vie, Plusieurs par partie). Trois phrases claires sous le curseur, le nombre moyen pour un vrai joueur, le nombre pour un robot (toujours 1,6 fois moins) et le total pour le salon. L'aide du réglage dit que celui qui ne saisit pas les occasions des menus en vit moins.
+- Le réglage de départ ne change pas pour le jeu, il s'écrit 0,4 pour un vrai joueur au lieu de 0,25 pour un robot. L'écart de 1,6 entre vrais joueurs et robots est toujours le même quel que soit le cran. Le plafond par joueur est de un jusqu'à 0,6, deux de 0,8 à 1,2, trois à 1,6, quatre à 2,4, cinq à 3. Une partie enregistrée avec l'ancien réglage garde un résultat proche, le curseur se recale sur le cran le plus proche.
+- Pourquoi un joueur peut n'en avoir aucun alors que l'autre en a cinq. Au maximum de l'ancien curseur, un vrai joueur visait environ 4,8 situations, avec un plafond de cinq. Les 35 situations qui tombent du ciel ne demandent rien, les 45 occasions demandent de les saisir dans les menus. Un joueur qui ne choisit jamais les occasions en vit nettement moins. Mesuré sur des parties de robots, un joueur qui ne prend jamais les occasions avait 10 pour cent de chances d'en vivre zéro à l'ancien maximum, et 6 pour cent s'il les prend. C'est donc surtout le hasard et le fait de saisir ou non les occasions, pas un bug.
+
+### Mesuré
+- Code de reprise testé avec de vrais clients sur le serveur lancé. Un mauvais code est refusé. Un nouveau joueur reçoit les deux robots libres, en prend un, voit sa partie et peut jouer son année. La même place n'est plus proposée à un troisième joueur. Le joueur qui a quitté revient avec son jeton et retrouve sa vie. Une fois reparti, un nouveau joueur reprend sa place.
+- Reprise d'une vie en milieu de partie, 12 parties de robots reprises à des âges de 18 à 58 ans, puis jouées jusqu'à la fin, aucune erreur.
+- Écrans vus dans un vrai navigateur, la carte de l'accueil, le bouton 🔑 avec son code, la liste des vies à reprendre, la partie qui s'ouvre pour le nouveau joueur, le curseur avec ses trois phrases, aucune erreur dans la console.
+- Fréquence par vrai joueur, simulée en donnant à des robots les chances d'un vrai joueur qui prend toutes les occasions, 50 parties. Au cran 0,4, environ 0,4 à 0,5 (mesures de 0,32 à 0,47 selon le tirage, le bruit est fort), environ la moitié des joueurs en vivent au moins un. Au cran 3, 2,85 en moyenne, 12 pour cent des joueurs n'en vivent aucun. Pour les robots, les crans 0,2 à 2,4 donnent entre 0,12 et 1,46 par partie, proches de la valeur affichée divisée par 1,6.
+- Simulations complètes de robots, 8 parties au rythme annuel et 4 au rythme de cinq ans, aucune erreur.
+
+### Non vérifié
+- Le code de reprise n'a pas été essayé avec de vrais joueurs sur plusieurs appareils. Je l'ai testé avec plusieurs clients automatiques et un navigateur.
+- Un joueur qui reprend une vie pendant une scène, un vote ou une mini-partie en cours peut devoir attendre l'étape suivante pour voir ses choix. Je ne l'ai pas vu tomber en panne en simulation.
+- Les chiffres de fréquence par vrai joueur sont des moyennes de simulation. Le plafond par joueur et les profils demandés freinent les crans très hauts.
+- Le texte « Pour ce salon » compte les vrais joueurs actuellement dans le salon, il change quand quelqu'un arrive ou part.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v87, en gardant leurs dossiers. Rien à supprimer. Il contient aussi tout ce qui était dans la v86.
+- Nouveaux fichiers depuis la v85, richissime/lib/prison.js, richissime/lib/exceptionnels.js, richissime/lib/exceptionnels_liste.js et richissime/lib/exceptionnels_suites.js. Le dossier richissime passe à 94 fichiers sur 100.
+- Fichiers modifiés depuis la v85, voir la liste du ZIP. Nouveau dans la v87, richissime/server.js, richissime/lib/engine.js, richissime/lib/exceptionnels.js, richissime/lib/settings.js, richissime/public/js/app.js, richissime/public/js/game.js, richissime/public/js/lobby.js, richissime/public/style.css.
+
+
+## Quatre-vingt-huitième mise à jour, Richissime Destiny calé sur la table, Zoomalou plus doux
+
+Cette mise à jour contient tout ce qu'il y avait dans la v86 et la v87, tu peux donc déposer uniquement le ZIP v88 même si les deux précédentes n'ont pas été déposées.
+
+### Richissime Destiny
+- Le code de reprise reste visible en permanence. Une petite étiquette 🔑 avec le code est collée en bas à gauche de l'écran de jeu, discrète mais toujours là. Un appui l'agrandit pour le lire ou le copier. Sur téléphone elle se place au dessus de la barre du bas. Le bouton 🔑 de la barre du haut existe toujours.
+- Les situations exceptionnelles sont calées sur la partie en cours. Les gains et les pertes sont proportionnels au patrimoine moyen des joueurs encore en vie autour de la table, recalculé à chaque situation, et non à la fortune du joueur concerné. Une consécration rapporte quelques millions autour d'une table riche.
+- Plancher absolu pour les gains. Il ne dépend pas de la table, il ne bouge jamais, pour que la situation reste exceptionnelle à tout moment de la partie. La consécration (le ballon d'or) rapporte au moins 500 000 même quand la table vaut 100 000 en moyenne. Le plancher de chaque situation est la borne basse écrite dans sa fiche, relevée à 150 000 au moins pour les grosses situations (celles dont le plafond atteint un million). Le plafond des gains grandit avec la table.
+- Minimum absolu pour les pertes. Un malheur retire au moins 200 000, quel que soit le moment de la partie, sauf si le joueur possède moins que cela sur le poste touché, il perd alors la plus grande part possible de ce poste, jamais plus que ce qu'il a. Un joueur pauvre ne peut donc pas perdre plus que ce qu'il possède. À l'autre bout, le plafond d'une perte est le plus grand des deux montants, 120 pour cent du patrimoine moyen de la table ou 800 000. Si une situation prévoyait pire, l'excédent est rendu au joueur.
+- Ce qui passe par ce calage. Les 74 situations d'un seul joueur, leurs suites sur plusieurs années, les 6 situations entre joueurs (duel, pacte, sauvetage, parrainage, casse), les coûts demandés dans les menus (fondation, micronation, maladie rare).
+- Les bornes hautes écrites dans les situations (par exemple 3 000 000 pour une consécration) sont celles d'une partie moyenne, fixée à 5 millions de patrimoine moyen. Elles sont mises à l'échelle de la table quand elle est plus riche.
+- Nouveau fichier, richissime/lib/exceptionnels_ref.js. Le dossier richissime passe à 95 fichiers.
+
+### Zoomalou
+- Les murs se rapprochent de l'ancien comportement. Dans la v84 un choc coûtait jusqu'aux trois quarts de la vitesse et un frottement 10 pour cent par pas, d'où des chocs violents même en doux. Un choc coûte maintenant à peu près ce qu'il coûtait avant la v84 (jusqu'à 60 pour cent pour un très gros choc, un petit frôlement presque rien) et le frottement redevient léger (1,2 pour cent par pas). Le mur redresse un peu la voiture comme avant. Le plancher de 6 mètres par seconde qui évite de rester collé est gardé. Les trois réglages de dégâts agissent toujours, et le doux est vraiment doux. Pour un choc à 10 mètres par seconde, la vitesse perdue passe de 46 à 18 pour cent en doux, et de 75 à 36 pour cent en normal.
+- Les robots Prodige n'ont pas été modifiés. Comme les murs coûtent moins cher, ils en touchent un peu plus qu'avant, mais ils finissent toujours toutes leurs courses.
+- Les voitures Pétard, Mastodonte et Sauterelle sont supprimées, avec leur modèle, leur moteur et leur son. Il reste cinq voitures, Bolide, Toupie, Libellule, Volt et Comète. Les robots ne choisissent plus que parmi ces cinq. Le texte de la Libellule ne parle plus du Mastodonte.
+
+### Mesuré
+- Montants des situations, chaque situation d'un seul joueur lancée pour un joueur pauvre, moyen et riche autour de tables à 100 000, 500 000, 2,4 millions, 11 millions et 49 millions de patrimoine moyen. La consécration rapporte 500 000 aux deux tables les plus pauvres, 1,4 million à 11 millions et 6,4 millions à 49 millions. Les malheurs d'un joueur riche vont de quelques centaines de milliers autour d'une table pauvre à une dizaine de millions autour de la table la plus riche, et un joueur pauvre ne perd que ce qu'il a.
+- Parties de robots à la fréquence maximale, 10 parties annuelles et 6 de cinq ans, aucune erreur. Les 73 suites tournent sans erreur ni texte cassé.
+- Le code de reprise a été vérifié dans un navigateur, sur écran de téléphone et d'ordinateur. L'étiquette s'affiche, ne cache pas la barre du bas et ouvre le code agrandi.
+- Zoomalou, courses de robots sur tous les circuits et toutes les voitures avec les nouveaux murs. Toutes les courses sont finies et le serveur rejoue les temps à l'identique. Débutant 55 sur 55, Habitué 55 sur 55, Champion 55 sur 55. Prodige est resté inchangé.
+- Zoomalou, un salon avec deux robots lance une course sans erreur dans le navigateur, et aucune voiture supprimée n'apparaît.
+
+### Non vérifié
+- Le ressenti réel des murs au clavier ou à la manette. Je l'ai réglé par les chiffres de l'ancienne version, pas à la main. Tout se règle dans la constante TECH en haut de zoomalou/public/game/car.js, avec wallBase, wallScrape et wallGuide.
+- Les robots Champion et en dessous, je n'ai pas trouvé de défaut grave en simulation. Un Champion avec la Comète ou la Libellule sur un grand circuit difficile tape environ quatre murs par course, comme avant. Si tu en vois d'autres en jeu, donne moi le circuit et la voiture.
+- Les montants des malheurs n'ont pas été vus sur de vraies parties longues avec plusieurs joueurs. Ils ont été mesurés avec des situations lancées de force et des parties de robots.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v88, en gardant leurs dossiers. Il contient aussi tout ce qui était dans la v86 et la v87.
+- Nouveau fichier depuis la v85, richissime/lib/exceptionnels_ref.js, avec prison.js, exceptionnels.js, exceptionnels_liste.js et exceptionnels_suites.js déjà ajoutés par la v86.
+- À supprimer dans GitHub, zoomalou/public/assets/cars/race-future.glb, zoomalou/public/assets/cars/truck.glb et zoomalou/public/assets/trucks/vehicle-truck-yellow.glb. Ces trois modèles ne servent plus. Les laisser ne casse rien.

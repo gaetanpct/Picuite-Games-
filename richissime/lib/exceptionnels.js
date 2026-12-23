@@ -14,20 +14,21 @@ const C = require("./core");
 const SK = require("./socialkit");
 const JU = require("./justice");
 const { LIST: SOLO } = require("./exceptionnels_liste");
+const REF = require("./exceptionnels_ref");
 
 const clamp = C.clamp, fmt = C.fmt;
 // chance de base par joueur éligible et par tour, réglée par simulation
 const cfg = { Q: 0.00012, O: 0.0004 };
 // l'écart entre vrais joueurs et robots ne change jamais, quel que soit le réglage de la partie
 const HUMAN = 1.6;
-// réglage de la partie, nombre visé d'exceptionnels par joueur robot et par partie. 0,25 est la valeur de départ.
-// MULT donne le coefficient appliqué aux chances de base pour chaque cran de la jauge, mesuré par simulation.
-const BASE = 0.25;
-const MULT = { "0.2": 0.74, "0.25": 1, "0.35": 1.4, "0.5": 1.65, "0.75": 3, "1": 4, "1.5": 6, "2": 8, "3": 12 };
+// Réglage de la partie. La valeur est le nombre moyen d'exceptionnels vécus par un vrai joueur et par partie. Un robot en vit
+// toujours 1,6 fois moins. MULT donne le coefficient appliqué aux chances de base (celles d'un robot à 0,25) pour chaque cran, mesuré par simulation.
+const BASE = 0.4;
+const MULT = { "0.2": 0.45, "0.3": 0.78, "0.4": 1.15, "0.6": 1.65, "0.8": 1.8, "1.2": 3.1, "1.6": 3.4, "2.4": 6.2, "3": 6.8 };
 const level = (g) => { const v = Number(g && g.settings && g.settings.exc); return Number.isFinite(v) && v > 0 ? v : BASE; };
 const mult = (g) => { const k = String(level(g)); return MULT[k] !== undefined ? MULT[k] : level(g) / BASE; };
 // nombre maximal d'exceptionnels vécus par un même joueur dans une partie
-const capOf = (g) => { const v = level(g); return v <= 0.35 ? 1 : Math.max(2, Math.ceil(v * 1.6)); };
+const capOf = (g) => { const v = level(g); return v <= 0.6 ? 1 : Math.max(2, Math.ceil(v * 1.6)); };
 const canExc = (g, p) => (p.excN || 0) < capOf(g);
 const net = (p) => C.netWorth(p);
 const bump = (p, k, d) => { if (k in p.stats) p.stats[k] = clamp(p.stats[k] + d, 0, 100); };
@@ -44,7 +45,7 @@ const MULTI = [
     opt: { tab: "rel", l: (q) => "Voler au secours de " + q.name, d: "Il ou elle est au plus bas. Tu peux lui verser une part de ta fortune et lui payer un bon avocat.", cost: 0, win: 0.95, ko: "Il ou elle refuse ton aide par fierté." },
     find: (g, p) => net(p) >= 300000 && p.age >= 25 ? others(g, p).filter((q) => bd(g, p, q).aff >= 45 && (!!q.prison || q.debt > Math.max(0, q.cash) + 20000 || net(q) < 0)) : [],
     run: (g, p, q) => {
-      const c = Math.min(Math.round(Math.max(0, p.cash) * 0.15), 500000);
+      const c = Math.min(Math.round(Math.max(0, p.cash) * 0.15), REF.sum(p, 0.08, 50000, 500000));
       p.cash -= c; bump(p, "repute", 8);
       let t = p.name + " tend la main à " + q.name + ", au plus bas, et lui verse " + fmt(c) + ".";
       if (q.prison) { try { fxApply(g, q, { shorten: Math.max(1, Math.floor(q.prison.left / 3)) }); t += " Un avocat de premier ordre réduit sa peine."; } catch (e) { /* déjà libre */ } }
@@ -57,7 +58,7 @@ const MULTI = [
     opt: { tab: "rel", l: (q) => "Proposer un pacte à " + q.name, d: "Mettre vos moyens en commun pour bâtir un empire à deux. Tout dépend de la confiance qu'il ou elle te porte.", cost: 0, win: (g, p, q) => clamp(bd(g, p, q).aff / 100 + 0.1, 0.3, 0.9), ko: "Il ou elle préfère rester seul(e) aux commandes." },
     find: (g, p) => net(p) >= 100000 && p.age >= 22 ? others(g, p).filter((q) => net(q) >= 100000 && bd(g, p, q).aff >= 55 && bd(g, p, q).riv < 25) : [],
     run: (g, p, q) => {
-      const v = clamp(Math.round(0.12 * (net(p) + net(q)) / 2 / 10000) * 10000, 200000, 3000000);
+      const v = REF.sum(p, 0.3, 200000, 3000000);
       asset(p, "Empire commun avec " + q.name, "🏛️", v, Math.round(v * 0.08)); asset(q, "Empire commun avec " + p.name, "🏛️", v, Math.round(v * 0.08));
       bump(p, "repute", 6); bump(q, "repute", 6); pro(g, p, { net: 10 }); pro(g, q, { net: 10 });
       const b = bd(g, p, q); b.aff = clamp(b.aff + 20, 0, 100);
@@ -69,7 +70,7 @@ const MULTI = [
     run: (g, p, q) => {
       const score = (x) => x.stats.repute + x.stats.intel * 0.4 + x.stats.charme * 0.3 + Math.log10(Math.max(1000, net(x))) * 8 + g.rng() * 25;
       const sp = score(p), sq = score(q), w = sp >= sq ? p : q, l = w === p ? q : p;
-      const prize = clamp(Math.round(net(l) * 0.04 / 10000) * 10000, 20000, 500000);
+      const prize = REF.sum(p, 0.04, 20000, 500000);
       const take = Math.min(prize, Math.max(0, l.cash));
       l.cash -= take; w.cash += take; bump(w, "repute", 10); bump(l, "repute", -2); bump(l, "bonheur", -4); bump(w, "bonheur", 6);
       const b = bd(g, p, q); b.riv = clamp(b.riv + 10, 0, 100);
@@ -79,7 +80,7 @@ const MULTI = [
     opt: { tab: "rel", l: (q) => "Prendre " + q.name + " sous ton aile", d: "Un chèque, un carnet d'adresses et tes conseils pour lancer un jeune joueur.", cost: 0, win: 0.9, ko: "Il ou elle veut s'en sortir seul(e)." },
     find: (g, p) => net(p) >= 1000000 && p.age >= 40 ? others(g, p).filter((q) => q.age <= 30 && net(q) < 200000 && bd(g, p, q).aff >= 20 && bd(g, p, q).riv < 30) : [],
     run: (g, p, q) => {
-      const c = Math.min(Math.round(Math.max(0, p.cash) * 0.06), 250000);
+      const c = Math.min(Math.round(Math.max(0, p.cash) * 0.06), REF.sum(p, 0.05, 25000, 250000));
       p.cash -= c; q.cash += c; bump(p, "repute", 8); bump(q, "repute", 4); bump(q, "intel", 3); pro(g, q, { skill: 8, net: 12 });
       const b = bd(g, p, q); b.aff = clamp(b.aff + 30, 0, 100);
       return { me: "Tu prends " + q.name + " sous ton aile. Il t'en sera reconnaissant longtemps.", you: p.name + " te prend sous son aile. Ses conseils, son carnet d'adresses et un chèque de " + fmt(c) + " changent tes perspectives.", banner: p.name + " devient le parrain de " + q.name + " et l'aide à lancer sa vie.", mate: q };
@@ -100,7 +101,7 @@ const MULTI = [
     run: (g, p, q, team) => {
       const all = [p].concat(team);
       if (g.rng() < 0.55) {
-        const c = clamp(Math.round(all.reduce((s, x) => s + net(x), 0) * 0.15 / 10000) * 10000, 200000, 3000000);
+        const c = REF.sum(p, 0.4 * all.length, 200000, 3000000 * all.length);
         const each = Math.round(c / all.length);
         all.forEach((x) => { JU.addDirty(x, each); bump(x, "repute", -2); });
         return { me: "Ton équipe réussit le coup. Chacun repart avec " + fmt(each) + " en liquide.", you: "Le casse de " + p.name + " réussit. Tu repars avec " + fmt(each) + " en liquide.", banner: all.map((x) => x.name).join(", ") + " réussissent un casse spectaculaire ensemble.", team };
@@ -121,6 +122,7 @@ function check(g, p, x) {
   return okc ? [] : null;
 }
 function eligible(g, p, withOpt) {
+  REF.use(g);
   const out = [];
   ALL.forEach((x) => {
     if (!!x.opt !== !!withOpt) return;
@@ -131,8 +133,34 @@ function eligible(g, p, withOpt) {
 }
 const humanMul = (p) => (p.bot ? 1 : HUMAN);
 
+// photo avant et après, pour dire à toute la table ce que la situation a changé
+const snapAll = (g) => g.players.map((q) => ({ q, net: net(q), cash: q.cash, sante: q.stats.sante, bonheur: q.stats.bonheur, repute: q.stats.repute, job: q.job ? q.job.title : null, prison: !!q.prison, partner: !!q.partner, alive: q.alive }));
+function effectsText(before) {
+  const out = [];
+  before.forEach((b) => {
+    const q = b.q, parts = [];
+    const dn = Math.round(net(q) - b.net);
+    if (Math.abs(dn) >= 1000) parts.push("fortune " + (dn > 0 ? "+" : "-") + fmt(Math.abs(dn)));
+    const st = (label, k, a) => { const d = Math.round(q.stats[k] - a); if (Math.abs(d) >= 3) parts.push(label + " " + (d > 0 ? "+" : "") + d); };
+    st("santé", "sante", b.sante); st("moral", "bonheur", b.bonheur); st("réputation", "repute", b.repute);
+    if (b.job && !q.job) parts.push("perd son emploi");
+    else if (!b.job && q.job) parts.push("décroche un emploi");
+    else if (b.job && q.job && b.job !== q.job.title) parts.push("change de poste");
+    if (!b.prison && q.prison) parts.push("part en prison");
+    if (b.prison && !q.prison) parts.push("sort de prison");
+    if (b.partner && !q.partner) parts.push("perd son conjoint");
+    else if (!b.partner && q.partner) parts.push("trouve l'amour");
+    if (b.alive && !q.alive) parts.push("meurt");
+    if (parts.length) out.push({ name: q.name, seat: q.seat, parts });
+  });
+  return out;
+}
+const effectsLine = (list) => list.map((e) => "Bilan de " + e.name + ", " + e.parts.join(", ") + ".").join(" ");
+
 function trigger(g, p, rep, e, forced) {
+  REF.use(g);
   const x = e.x;
+  const before = snapAll(g);
   let res;
   if (x.find) {
     const cand = e.fit;
@@ -146,6 +174,7 @@ function trigger(g, p, rep, e, forced) {
     const n0 = net(p);
     const r = x.run(g, p);
     res = { me: r[0], banner: r[1] };
+    if (x.bad) { const over = (n0 - net(p)) - REF.negCap() * 1.25; if (over > 1000) p.cash += Math.round(over); }
     const dn = net(p) - n0;
     if (x.after) { p.exAfter = p.exAfter || []; p.exAfter.push({ id: x.id, k: 0, born: g.round, d: { lost: Math.max(0, -dn), gain: Math.max(0, dn) } }); }
   }
@@ -153,16 +182,21 @@ function trigger(g, p, rep, e, forced) {
   p.excOffer = [];
   g.excTaken = g.excTaken || {}; g.excTaken[x.id] = p.seat;
   const bad = !!x.bad;
+  const eff = effectsText(before);
+  const effTxt = effectsLine(eff);
+  const mine = eff.find((z) => z.seat === p.seat);
+  if (mine) res.me += " Bilan, " + mine.parts.join(", ") + ".";
   const line = (bad ? "💥 " : "🌟 ") + x.t + ". " + res.me;
   p.yearLog.push(line); if (rep && rep.lines) rep.lines.push(line);
   p.journal.push({ age: p.age, text: x.t + ". " + res.me, ic: x.ic, tag: "monde" });
   g.exc = g.exc || [];
-  g.exc.push({ round: g.round, seat: p.seat, name: p.name, ic: x.ic, title: x.t, text: res.banner, bad });
-  g.news(p, x.ic + (bad ? " MALHEUR EXCEPTIONNEL, " : " SITUATION EXCEPTIONNELLE, ") + x.t + ". " + res.banner, "exception");
+  g.exc.push({ round: g.round, seat: p.seat, name: p.name, ic: x.ic, title: x.t, text: res.banner, bad, fx: eff });
+  g.news(p, x.ic + (bad ? " MALHEUR EXCEPTIONNEL, " : " SITUATION EXCEPTIONNELLE, ") + x.t + ". " + (res.banner + " " + effTxt).trim(), "exception");
 }
 
 // les suites des situations déjà vécues, un pas par année vécue
 function suites(g, p, rep) {
+  REF.use(g);
   if (!p.exAfter || !p.exAfter.length) return;
   const keep = [];
   p.exAfter.forEach((en) => {
@@ -185,6 +219,7 @@ function suites(g, p, rep) {
 
 // les situations tombées du ciel, appelé une fois par joueur et par année vécue
 function yearly(g, p, rep) {
+  REF.use(g);
   if (p.alive) suites(g, p, rep);
   if (!p.alive || p.dying || !canExc(g, p) || p.excYear === g.round || p.age < 6) return;
   const el = eligible(g, p, false);
@@ -196,6 +231,7 @@ function yearly(g, p, rep) {
 
 // au début de chaque année, quelques occasions rares sont offertes dans les menus
 function rollOffers(g, p) {
+  REF.use(g);
   p.excOffer = [];
   if (!p.alive || !canExc(g, p) || p.age < 6) return;
   const k = cfg.O * mult(g) * humanMul(p);
@@ -209,6 +245,7 @@ const labelOf = (x, q) => (typeof x.opt.l === "function" ? x.opt.l(q) : x.opt.l)
 const oddsWord = (w) => (w >= 0.75 ? "plutôt sûre" : w >= 0.4 ? "incertaine" : "très risquée");
 
 function offerView(g, p) {
+  REF.use(g);
   if (!p.excOffer || !p.excOffer.length || !canExc(g, p)) return [];
   const out = [];
   p.excOffer.forEach((o) => {
@@ -223,6 +260,7 @@ function offerView(g, p) {
   return out;
 }
 function validate(g, p, sel) {
+  REF.use(g);
   if (!sel || !sel.id || !canExc(g, p) || !p.alive) return null;
   const o = (p.excOffer || []).find((z) => z.id === sel.id); const x = BYID[sel.id];
   if (!o || !x) return null;
@@ -233,6 +271,7 @@ function validate(g, p, sel) {
 }
 // exécution de l'occasion choisie, en fin d'agenda
 function execPlan(g, p) {
+  REF.use(g);
   const sel = p.plan && p.plan.exc; if (!sel || !p.alive || !canExc(g, p)) return;
   const v = validate(g, p, sel); if (!v) return;
   const x = BYID[v.id];
@@ -250,6 +289,7 @@ function execPlan(g, p) {
 }
 // les robots saisissent parfois l'occasion
 function botPick(g, p) {
+  REF.use(g);
   if (!p.excOffer || !p.excOffer.length || !canExc(g, p) || g.rng() > 0.6) return null;
   const list = p.excOffer.filter((o) => BYID[o.id]);
   if (!list.length) return null;
@@ -262,7 +302,7 @@ function botPick(g, p) {
 
 // la bannière que tout le monde voit pendant un an
 function banner(g) {
-  return (g.exc || []).filter((e) => g.round - e.round <= 1).map((e) => ({ ic: e.ic, title: e.title, name: e.name, text: e.text, seat: e.seat, bad: !!e.bad }));
+  return (g.exc || []).filter((e) => g.round - e.round <= 1).map((e) => ({ ic: e.ic, title: e.title, name: e.name, text: e.text, seat: e.seat, bad: !!e.bad, fx: e.fx || [] }));
 }
 
 module.exports = { MULT, suites, level, mult, capOf, yearly, rollOffers, offerView, validate, execPlan, botPick, banner, ALL, cfg, eligible };

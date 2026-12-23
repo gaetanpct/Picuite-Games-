@@ -10,7 +10,8 @@ const JU = require("./justice");
 
 const clamp = C.clamp, fmt = C.fmt;
 const net = (p) => C.netWorth(p);
-const sum = (p, f, lo, hi) => Math.round(clamp(net(p) * f, lo, hi) / 1000) * 1000;
+const REF = require("./exceptionnels_ref");
+const sum = REF.sum, cost = REF.cost;
 const bump = (p, k, d) => { if (k in p.stats) p.stats[k] = clamp(p.stats[k] + d, 0, 100); };
 const FX = () => require("./fx");
 const fx = (g, p, o) => FX().applyFx(g, p, o, { slots: {}, vals: {}, hard: true });
@@ -22,7 +23,7 @@ function amount(p, d, ev) {
   let m = 0;
   if (ev.lost) m += Math.round((d.lost || 0) * ev.lost);
   if (ev.gain) m += Math.round((d.gain || 0) * ev.gain);
-  if (ev.cash) m += Math.sign(ev.cash[0]) * sum(p, Math.abs(ev.cash[0]), ev.cash[1], ev.cash[2]);
+  if (ev.cash) m += ev.cash[0] < 0 ? -cost(p, Math.abs(ev.cash[0]), ev.cash[1], ev.cash[2]) : sum(p, ev.cash[0], ev.cash[1], ev.cash[2]);
   return m;
 }
 const say = (t, m) => (typeof t === "string" ? t.replace("{m}", fmt(Math.abs(m))) : t);
@@ -32,7 +33,7 @@ function tickSpec(spec, g, p, d, e) {
   const k = e.k, last = k >= spec.y;
   let out = [];
   // effets de chaque année
-  if (spec.cash) { const m = Math.sign(spec.cash[0]) * sum(p, Math.abs(spec.cash[0]), spec.cash[1], spec.cash[2]) * (spec.decay ? Math.pow(spec.decay, k - 1) : 1); p.cash += Math.round(m); d.run = (d.run || 0) + m; }
+  if (spec.cash) { const m = (spec.cash[0] < 0 ? -cost(p, Math.abs(spec.cash[0]), spec.cash[1], spec.cash[2]) : sum(p, spec.cash[0], spec.cash[1], spec.cash[2])) * (spec.decay ? Math.pow(spec.decay, k - 1) : 1); p.cash += Math.round(m); d.run = (d.run || 0) + m; }
   if (spec.stat) Object.keys(spec.stat).forEach((s) => bump(p, s, spec.stat[s]));
   if (spec.floors) Object.keys(spec.floors).forEach((s) => { if (s in p.stats && p.stats[s] < spec.floors[s]) p.stats[s] = spec.floors[s]; });
   if (spec.caps && k <= (spec.capYears || spec.y)) Object.keys(spec.caps).forEach((s) => { if (s in p.stats && p.stats[s] > spec.caps[s]) p.stats[s] = spec.caps[s]; });

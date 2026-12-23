@@ -679,12 +679,12 @@ ev("brevet", {
   ],
 });
 
-// Le tirage de voie. Trois voies tirées au sort, une seule choisie. Tout le reste de la vie professionnelle tourne autour de elle.
+// Le tirage de voie. Deux voies tirées au sort, une seule choisie. Tout le reste de la vie professionnelle tourne autour de elle.
 ev("choix_voie", {
   must: 70, ages: [15, 17], tags: ["ecole"], ic: "🎲🧭", once: true, need: { fn: (p) => !p.voie && p.age >= 15 },
   t: (p, x, g) => {
     require("../voies").ensureDraw(g, p);
-    return "Le collège touche à sa fin et il faut penser à la suite. Le destin vient de tirer au sort trois grandes voies pour toi. Ce n'est pas un choix parmi tous les métiers du monde, c'est un tirage au hasard, et à la prochaine partie tu en recevras trois complètement différentes. Tu en gardes une seule. Ensuite, tes métiers, tes projets, tes rencontres professionnelles et tes grandes chances tourneront autour d'elle. Tu pourras toujours faire un petit boulot pour vivre, mais ta vraie carrière se jouera là.";
+    return "Le collège touche à sa fin et il faut penser à la suite. Le destin vient de tirer au sort trois grandes voies pour toi. Ce n'est pas un choix parmi tous les métiers du monde, c'est un tirage au hasard, et à la prochaine partie tu en recevras deux complètement différentes. Tu en gardes une seule. Ensuite, tes métiers, tes projets, tes rencontres professionnelles et tes grandes chances tourneront autour d'elle. Tu pourras toujours faire un petit boulot pour vivre, mais ta vraie carrière se jouera là.";
   },
   c: (p, x, g) => {
     const VO = require("../voies");

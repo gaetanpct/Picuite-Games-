@@ -1,7 +1,7 @@
 "use strict";
 // ============================================================
 // RICHISSIME DESTINY — Les voies de vie
-// À la fin du collège, le destin tire au sort trois voies parmi une quinzaine. Le joueur en choisit une seule.
+// À la fin du collège, le destin tire au sort deux voies parmi une quinzaine. Le joueur en choisit une seule.
 // Ensuite, les offres d'emploi, les occasions de carrière, les filières et les grands parcours tournent autour de cette voie.
 // Quelques petits boulots restent toujours possibles pour manger, mais la vraie carrière se joue dans la voie choisie.
 // À la partie suivante, le tirage est différent.
@@ -106,7 +106,7 @@ function ensureDraw(g, p) {
   const mature = !!(g.settings && g.settings.mature);
   const pool = VOIES.filter((v) => !v.mature || mature).map((v) => ({ v, w: v.id === "foi" ? 0.7 : v.id === "ombre" ? 0.6 : 1 }));
   const picked = [];
-  while (picked.length < 3 && pool.length) {
+  while (picked.length < 2 && pool.length) {
     const total = pool.reduce((a, b) => a + b.w, 0);
     let r = rng() * total, i = 0;
     for (; i < pool.length - 1; i++) { r -= pool[i].w; if (r <= 0) break; }

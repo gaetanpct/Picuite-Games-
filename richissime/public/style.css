@@ -658,3 +658,10 @@ html { background: #f3e9cf; }
 .rangebox .rangeval{font-size:1.1rem}
 .rangebox input[type=range]{width:100%;accent-color:#d9a21b;height:28px}
 .rangebox .rangeends{display:flex;justify-content:space-between}
+.exbanner .exfx{margin-top:6px;font-size:.82rem;line-height:1.35;opacity:.95}
+.exbanner .exfx b{margin-right:2px}
+
+/* petit code de reprise, toujours visible */
+.resumetag{position:fixed;left:6px;bottom:6px;z-index:30;font:700 .66rem/1 var(--font-body,inherit);letter-spacing:.14em;padding:4px 7px;border-radius:8px;border:1px solid rgba(20,33,61,.35);background:rgba(255,250,235,.86);color:#14213d;opacity:.72;cursor:pointer}
+.resumetag:hover{opacity:1}
+@media (max-width:1080px){.resumetag{bottom:62px}}
