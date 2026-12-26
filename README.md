@@ -2540,3 +2540,31 @@ Le plateau de Goliathicus n'est plus une grille plate avec des pastilles émoji.
 ### Ce qu'il faut déposer sur GitHub
 - Les fichiers du ZIP picuite-games-v89, en gardant leurs dossiers. Il ne contient que Goliathicus, la v88 est déjà déposée.
 - Rien à supprimer.
+
+## Quatre-vingt-dixième mise à jour, Goliathicus avec les nouvelles figurines
+
+### Ce qui change
+- Les 26 figurines de Goliathicus sont remplacées par des modèles dessinés avec ChatGPT, plus ronds, plus colorés et plus faciles à reconnaître.
+- Le fichier js/figs-gpt.js contient ces modèles. Il se charge juste après js/figs.js et prend sa place pour les dessins des pièces.
+- Une petite couche de correction à la fin de ce fichier range des erreurs d'usage du constructeur. Les anneaux sont couchés à plat, et les lames, drapeaux et ailes sont recollés à leur pièce.
+- La plaque rouge plate sur la poitrine est retirée sur presque toutes les pièces. La couleur de la maison se voit sur le socle, et sur un foulard ou une écharpe pour le Cavalier, la Messagère, le Gladiateur et le Nain.
+- js/figs.js reçoit quatre nouvelles formes de base, capsule, révolution, extrusion plate et tube, et laisse les modèles accessibles aux autres fichiers.
+
+### Pour revenir aux anciennes figurines
+- Retirer la ligne js/figs-gpt.js dans index.html. Les anciennes figurines sont toujours dans figs.js.
+
+### Ce que j'ai testé
+- Les 26 pièces affichées une par une, puis une partie contre un robot avec placement et combats, sans erreur dans la console.
+- Les vignettes de l'échelle des forces et de la composition de l'armée avec les nouveaux modèles.
+
+### Non vérifié
+- La fluidité sur ton PC, mes tests tournent sans carte graphique.
+- Le rendu de toutes les pièces dans toutes les maisons. J'ai regardé surtout la maison rouge.
+- Certaines pièces restent un peu raides, le Garde et le Chevalier. La pioche du Nain traverse sa barbe.
+
+### Ce qu'il faut déposer sur GitHub
+- goliathicus/public/js/figs-gpt.js, nouveau.
+- goliathicus/public/js/figs.js, modifié.
+- goliathicus/public/index.html, modifié.
+- README.md, modifié.
+- Rien à supprimer.

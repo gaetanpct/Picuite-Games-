@@ -25,6 +25,23 @@
   Builder.prototype.cone = function (r, h, x, y, z, col, o, seg) { return this.put(new T.ConeGeometry(r, h, seg || 10), x, y, z, col, o); };
   Builder.prototype.sph = function (r, x, y, z, col, o, seg) { return this.put(new T.SphereGeometry(r, seg || 12, Math.max(6, (seg || 12) - 3)), x, y, z, col, o); };
   Builder.prototype.tor = function (R, r, x, y, z, col, o, arc, seg) { return this.put(new T.TorusGeometry(R, r, 6, seg || 14, arc || Math.PI * 2), x, y, z, col, o); };
+  Builder.prototype.cap = function (r, len, x, y, z, col, o, seg) { return this.put(new T.CapsuleGeometry(r, len, Math.max(4, Math.round((seg || 12) / 2)), seg || 12), x, y, z, col, o); };
+  // lathe, révolution d'un profil [[rayon, hauteur], ...] autour de l'axe Y (chapeaux, corps, cloches, vases)
+  Builder.prototype.lathe = function (prof, x, y, z, col, o, seg) { return this.put(new T.LatheGeometry(prof.map((p) => new T.Vector2(Math.max(0.0001, p[0]), p[1])), seg || 14), x, y, z, col, o); };
+  // ext, forme plate [[x, y], ...] dans le plan XY, épaissie sur z (ailes, oreilles, flammes, lames, bannières)
+  Builder.prototype.ext = function (pts, depth, x, y, z, col, o) {
+    const sh = new T.Shape(); pts.forEach((p, i) => (i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1])));
+    const bv = Math.min(0.02, depth * 0.3);
+    const g = new T.ExtrudeGeometry(sh, { depth: Math.max(0.001, depth - bv * 2), bevelEnabled: true, bevelThickness: bv, bevelSize: bv * 0.8, bevelSegments: 1, curveSegments: 6 });
+    g.translate(0, 0, -(depth - bv * 2) / 2); return this.put(g, x, y, z, col, o);
+  };
+  // tube lisse le long d'une courbe [[x, y, z], ...], rayon r au début et rEnd à la fin (queues, cornes, bras, arcs)
+  Builder.prototype.tube = function (pts, r, col, seg, rEnd) {
+    const curve = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(p[0], p[1], p[2]))); const ts = Math.max(6, pts.length * 5), rs = seg || 8;
+    const g = new T.TubeGeometry(curve, ts, 1, rs, false); const pa = g.attributes.position; const e = rEnd == null ? r : rEnd; const c = new T.Vector3(), v = new T.Vector3();
+    for (let i = 0; i < pa.count; i++) { const ring = Math.floor(i / (rs + 1)); const t = ring / ts; curve.getPointAt(t, c); v.fromBufferAttribute(pa, i).sub(c).multiplyScalar(r + (e - r) * t).add(c); pa.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals(); return this.put(g, 0, 0, 0, col, null);
+  };
   Builder.prototype.glow = function () { this.cur = this.glowParts; return this; };
   Builder.prototype.solid = function () { this.cur = this.parts; return this; };
 
@@ -348,5 +365,5 @@
 
   const FLOATERS = { lutin: 0.1, chauvesouris: 0.12, fantome: 0.06, phenix: 0.08, messagere: 0 };
 
-  window.GoliathFigs = { make, geosFor, FLOATERS, Builder, mergeParts, bodyMat, glowMat };
+  window.GoliathFigs = { make, geosFor, FLOATERS, Builder, mergeParts, bodyMat, glowMat, M };
 })();
