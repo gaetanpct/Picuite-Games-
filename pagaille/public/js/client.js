@@ -135,7 +135,7 @@
     const sig = JSON.stringify(Object.assign({}, st, { left: 0 })); if (sig === G.sig) return; G.sig = sig;
     renderTop(); renderOverlay();
   }
-  function onScene(m) { G.scene = m; G.sceneApplied = -1; if (m && m.scene && m.scene.pred && window.PgPred) PD.setScene(m.scene, { jumpAssist: false }); else PD.reset(); applyView(true); if (!G.use3d) { /* la vue à plat lit G.scene à chaque image */ } }
+  function onScene(m) { G.scene = m; G.sceneApplied = -1; if (m && m.scene && m.scene.pred && window.PgPred && !(G.st && G.st.demo)) PD.setScene(m.scene, { jumpAssist: false }); else PD.reset(); applyView(true); if (!G.use3d) { /* la vue à plat lit G.scene à chaque image */ } }
   function onFrame(m) {
     G.fr = m.f; G.priv = m.p; G.lastFrameAt = performance.now();
     if (PD.on) { PD.frame(m.f, m.p, myId(), performance.now()); PD.patch(m.f.items, myId()); }
@@ -143,7 +143,7 @@
     renderHud(); renderPriv();
   }
   let flatSeen = 0;
-  function playFlat(list) { list.forEach((f) => { if (f.id > flatSeen) { flatSeen = f.id; if (f.k === "snd" && f.n) play(f.n); } }); }
+  function playFlat(list) { list.forEach((f) => { if (f.id > flatSeen) { flatSeen = f.id; if (f.k === "snd" && f.n) play(f.n); else { try { RD.fx(f); } catch (e) { /* un effet raté ne casse rien */ } } } }); }
 
   // ---------- haut de l'écran ----------
   function renderTop() {
@@ -188,7 +188,7 @@
       if (p.log && p.log.length) p.log.forEach((l) => role.appendChild(el("em", { text: l }))); if (p.why) role.appendChild(el("em", { text: p.why }));
     } else role.classList.add("hidden");
     renderBars(p && p.bars);
-    dead.classList.toggle("hidden", !(p && p.dead && G.st && G.st.phase === "play")); dead.textContent = (p && p.deadText) || "Tu es éliminé, regarde la suite";
+    dead.classList.toggle("hidden", !(p && p.dead && G.st && G.st.phase === "play")); dead.textContent = ((p && p.deadText) || "Tu es éliminé, regarde la suite") + (G.specName ? ". Tu suis " + G.specName + ", Espace pour changer" : "");
     if (p && p.err) toastOnce(p.err);
     const key = p && p.ui ? JSON.stringify(p.ui) : "";
     if (key !== G.uiKey) {
@@ -228,15 +228,15 @@
       G.scale = s; G.ox = sw / 2 - cx * s; G.oy = sh / 2 - cy * s;
     }
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * G.ox, dpr * G.oy);
-    ctx.fillStyle = f.bg || sc.bg || (sc.env && sc.env.ground && sc.env.ground.c) || "#223"; if (sc.cam) ctx.fillRect(-G.ox / G.scale, -G.oy / G.scale, sw / G.scale, sh / G.scale); else ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = f.bg || sc.bg || (sc.env && sc.env.ground && sc.env.ground.c) || "#223"; if (f.bg && f.bg2 && !sc.cam) { const gr = ctx.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, f.bg); gr.addColorStop(1, f.bg2); ctx.fillStyle = gr; } if (sc.cam) ctx.fillRect(-G.ox / G.scale, -G.oy / G.scale, sw / G.scale, sh / G.scale); else ctx.fillRect(0, 0, w, h);
     ctx.save(); if (!sc.cam) { ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip(); }
-    const kill = new Set(f.kill || []); RD.draw(ctx, { w, h, items: f.items, sceneItems: (sc.items || []).filter((x) => x.id == null || !kill.has(x.id)), privItems: G.priv && G.priv.items || [] }, dt, now / 1000, myId());
+    const kill = new Set(f.kill || []); RD.draw(ctx, { w, h, back: f.back, items: f.items, sceneItems: (sc.items || []).filter((x) => x.id == null || !kill.has(x.id)), privItems: G.priv && G.priv.items || [] }, dt, now / 1000, myId());
     ctx.restore();
   }
 
   // ---------- course des fous, notre coureur avance tout de suite ----------
   const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
-  const RSND = { jump: "jump", dbl: "jump", dive: "whoosh", land: "land", stun: "squeak", flop: "squeak", void: "scream", bump: "bump" };
+  const RSND = { jump: "jump", spring: "spring", dbl: "jump", dive: "whoosh", land: "land", stun: "squeak", flop: "squeak", void: "scream", bump: "bump" };
   function raceStep(dt) {
     const h = (G.fr && G.fr.hud) || {}; const pc = G.priv && G.priv.cam; const now = performance.now();
     // caméra de Vertigogo, gauche et droite ou F et H tournent la caméra, T et G changent sa hauteur. Après une chute elle se remet dans le sens du parcours
@@ -261,10 +261,32 @@
     G.tp.hg = Math.max(-110, Math.min(240, G.tp.hg + ((G.cam.t ? 1 : 0) - (G.cam.g ? 1 : 0)) * dt * 220));
     return { turn, side: touch ? 0 : (k.r ? 1 : 0) - (k.l ? 1 : 0) };
   }
+  // joueur à suivre quand on est éliminé. Le plus avancé au Pont de verre, le plus haut au Sol en miettes, puis on garde le même jusqu'à ce qu'il tombe
+  function spectateTarget(gid) {
+    const live = (G.fr.items || []).filter((it) => it.t === "pawn" && it.id !== myId() && !it.dead); if (!live.length) { G.specId = null; return null; }
+    const aNow = !!G.keys.a; const edge = aNow && !G.specPrevA; G.specPrevA = aNow;
+    let cur = live.find((it) => it.id === G.specId);
+    if (cur && edge) { const i = live.indexOf(cur); cur = live[(i + 1) % live.length]; G.specId = cur.id; }
+    if (!cur) { cur = live.reduce((best, it) => (gid === "bridge" ? (it.y < best.y ? it : best) : gid === "tiles" ? ((it.z || 0) > (best.z || 0) ? it : best) : best), live[0]); G.specId = cur.id; }
+    return cur;
+  }
   // Pont de verre et Sol en miettes, la caméra suit son personnage de dos
   function tpStep(dt) {
     const gid = G.st.game.id; const me = (G.fr.items || []).find((it) => it.t === "pawn" && it.id === myId()); const dead = G.priv && G.priv.dead;
-    if (!me || dead) { if (P3.ready) { P3.camLive = null; P3.cullZ = null; } return; }
+    if (!me || dead) {
+      // éliminé, la caméra suit un joueur encore en jeu au lieu de rester figée. Espace passe au joueur suivant
+      if (P3.ready) {
+        const tgt = dead ? spectateTarget(gid) : null; G.specName = tgt ? tgt.n : "";
+        if (tgt) {
+          if (G.tp.yaw == null || G.tp.key !== G.phaseKey) { G.tp.key = G.phaseKey; G.tp.hg = 0; const W = P3.world || { w: 900, h: 600 }; G.tp.yaw = gid === "tiles" ? Math.atan2(W.h / 2 - tgt.y, W.w / 2 - tgt.x) : -Math.PI / 2; }
+          const tv = tpTurn(dt); G.tp.yaw += tv.turn; const tall = window.innerWidth < window.innerHeight; const close = gid === "tiles";
+          P3.camLive = { m: "follow", t: [tgt.x, tgt.y, Math.max(tgt.z || 0, -400)], yaw: G.tp.yaw, d: tall ? 560 : close ? 430 : 380, hg: (tall ? 380 : close ? 310 : 250) + G.tp.hg, la: tall ? 150 : 120 };
+          P3.cullZ = gid === "tiles" && (tgt.z || 0) < -100 ? (tgt.z || 0) + 110 : null;
+        } else { P3.camLive = null; P3.cullZ = null; }
+      }
+      return;
+    }
+    G.specName = "";
     if (G.tp.yaw == null || G.tp.key !== G.phaseKey) { G.tp.key = G.phaseKey; G.tp.hg = 0; const W = P3.world || { w: 900, h: 600 }; G.tp.yaw = gid === "tiles" ? Math.atan2(W.h / 2 - me.y, W.w / 2 - me.x) : -Math.PI / 2; }
     const tv = tpTurn(dt); G.tp.yaw += tv.turn; const yaw = G.tp.yaw; const k = G.keys;
     const f = [Math.cos(yaw), Math.sin(yaw)], r = [-Math.sin(yaw), Math.cos(yaw)];

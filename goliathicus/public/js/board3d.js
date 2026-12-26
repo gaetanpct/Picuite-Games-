@@ -27,6 +27,11 @@
   let qualityPref = "auto"; try { qualityPref = localStorage.getItem("goliath.quality") || "auto"; } catch (e) { /* stockage refusé */ }
   let qualityNow = qualityPref === "auto" ? "mid" : qualityPref;
   let autoStep = 0;
+  // cadrage du plateau au départ. Serré est l'ancien cadrage, Normal est un peu plus large, Large laisse de la marge tout autour
+  const FRAMES = { serre: 1, normal: 1.12, large: 1.3 };
+  const FNAMES = { serre: "Serré", normal: "Normal", large: "Large" };
+  let framingPref = "normal"; try { const f = localStorage.getItem("goliath.framing"); if (f && FRAMES[f]) framingPref = f; } catch (e) { /* stockage refusé */ }
+  const frameK = () => FRAMES[framingPref] || 1;
 
   // ---------- état ----------
   let zone, wrapEl, canvas, renderer, scene, camera, lights, sky, board = null, fx, anims, ctrlEl;
@@ -99,8 +104,8 @@
     const tilt = Math.cos(cam.topView ? 0.1 : 1.05);
     const dv = ((board.rows * (0.35 + 0.65 * (1 - tilt * 0.4)) + 2.2) / 2) / Math.tan(fov / 2);
     cam.fit = Math.max(dh * 0.93, dv * 0.9, half * 1.1);
-    if (!cam.user) cam.g.dist = cam.fit;
-    cam.minD = Math.max(3.5, half * 0.55); cam.maxD = cam.fit * 1.9;
+    if (!cam.user) cam.g.dist = cam.fit * frameK();
+    cam.minD = Math.max(3.5, half * 0.55); cam.maxD = cam.fit * 3.2;
   }
 
   // ---------- plateau ----------
@@ -116,7 +121,7 @@
     inv = {};
     for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) { if (b.terrain[r][c] === "void") continue; const v = vt.map(r, c); inv[K(v.r, v.c)] = { r, c }; }
     if (P.shadow > 0) lights.fit(Math.max(5, Math.max(vt.rows, vt.cols) * 0.62), P.shadow);
-    cam.user = false; cam.g.theta = 0; cam.g.phi = cam.topView ? 0.12 : 1.05; computeFit(); cam.g.dist = cam.fit; cam.g.tx = cam.g.tz = 0; cam.g.ty = 0;
+    cam.user = false; cam.g.theta = 0; cam.g.phi = cam.topView ? 0.12 : 1.05; computeFit(); cam.g.dist = cam.fit * frameK(); cam.g.tx = cam.g.tz = 0; cam.g.ty = 0;
     if (!cam.inited) { cam.inited = true; cam.theta = cam.g.theta; cam.phi = cam.g.phi; cam.dist = cam.g.dist * 1.25; cam.theta = 0.5; }
     pieces.forEach((r) => { scene.remove(r.anchor); }); pieces.clear();
   }
@@ -327,7 +332,7 @@
     canvas.style.cursor = "pointer";
   }
 
-  function resetView() { cam.user = false; cam.g.theta = 0; cam.g.phi = cam.topView ? 0.12 : 1.05; cam.g.tx = cam.g.tz = cam.g.ty = 0; computeFit(); cam.g.dist = cam.fit; }
+  function resetView() { cam.user = false; cam.g.theta = 0; cam.g.phi = cam.topView ? 0.12 : 1.05; cam.g.tx = cam.g.tz = cam.g.ty = 0; computeFit(); cam.g.dist = cam.fit * frameK(); }
   function setTopView(on) { cam.topView = on; resetView(); const b = ctrlEl && ctrlEl.querySelector("[data-act=top]"); if (b) b.classList.toggle("is-on", on); }
 
   function buildControls() {
@@ -335,16 +340,19 @@
       el("button", { class: "b3d-btn", "data-act": "reset", title: "Recentrer la vue (double clic sur le plateau)", text: "🎯" }),
       el("button", { class: "b3d-btn", "data-act": "top", title: "Vue de dessus ou vue inclinée", text: "🗺️" }),
       el("button", { class: "b3d-btn", "data-act": "turn", title: "Faire tourner la vue d'un quart de tour", text: "🔄" }),
+      el("button", { class: "b3d-btn", "data-act": "frame", title: "Cadrage du plateau", text: "🔭" }),
       el("button", { class: "b3d-btn b3d-btn--q", "data-act": "q", title: "Qualité des graphismes", text: "✨" }),
     ]);
     ctrlEl.addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return; const a = b.dataset.act;
       if (a === "reset") resetView(); else if (a === "top") setTopView(!cam.topView);
       else if (a === "turn") { cam.user = true; cam.g.theta += Math.PI / 2; }
+      else if (a === "frame") { const order = ["serre", "normal", "large"]; framingPref = order[(order.indexOf(framingPref) + 1) % order.length]; try { localStorage.setItem("goliath.framing", framingPref); } catch (e2) { /* ok */ } cam.user = false; computeFit(); cam.g.dist = cam.fit * frameK(); updateFLabel(); if (UI && UI.toast) UI.toast("🔭 Cadrage " + FNAMES[framingPref].toLowerCase()); }
       else if (a === "q") { const order = ["auto", "high", "mid", "low"]; qualityPref = order[(order.indexOf(qualityPref) + 1) % order.length]; try { localStorage.setItem("goliath.quality", qualityPref); } catch (e2) { /* ok */ } setQuality(qualityPref, true); }
     });
-    zone.appendChild(ctrlEl); updateQLabel();
+    zone.appendChild(ctrlEl); updateQLabel(); updateFLabel();
   }
+  function updateFLabel() { const b = ctrlEl && ctrlEl.querySelector("[data-act=frame]"); if (b) b.title = "Cadrage du plateau, " + FNAMES[framingPref] + " (clique pour changer, la molette dézoome encore plus)"; }
   const QNAMES = { auto: "Automatique", high: "Élevée", mid: "Moyenne", low: "Simple" };
   function updateQLabel() { const b = ctrlEl && ctrlEl.querySelector("[data-act=q]"); if (b) b.title = "Qualité des graphismes, " + QNAMES[qualityPref] + " (clique pour changer)"; }
   function setQuality(pref, announce) {
@@ -374,6 +382,8 @@
     camera.position.set(cam.tx + Math.sin(cam.theta) * sp * cam.dist, cam.ty + cp * cam.dist + 0.2, cam.tz + Math.cos(cam.theta) * sp * cam.dist);
     if (shake > 0.001) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.pow(0.02, dt); }
     camera.lookAt(cam.tx, cam.ty + 0.1, cam.tz);
+    // le brouillard s'éclaircit quand on dézoome, pour que le plateau reste net
+    if (scene.fog && scene.fog.density != null) scene.fog.density = 0.0105 * Math.min(1, (cam.fit * 1.3) / Math.max(1, cam.dist));
     // monde
     U_time(clock);
     if (board) { board.update(clock, dt, fx); board.pulse(clock); }

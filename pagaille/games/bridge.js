@@ -53,11 +53,11 @@ exports.create = function (ctx) {
       // dalles qui se fissurent sous les pieds
       S.alive().forEach((p) => {
         const b = p.bd; const g = b.grounded && b.ground ? panels.find((q) => q.b === b.ground) : null;
-        if (g) { if (g.bad && !g.crack) { g.crack = 0.001; g.fall = 0.001; g.b.solid = false; ctx.snd("glass"); ctx.shake(1.5); ctx.fx("splash", g.b.x, g.b.y, -30, "#e8f7ff"); } if (!g.bad && !g.safe) { g.safe = true; p.ex.pio = (p.ex.pio || 0) + 1; ctx.fx("puff", g.b.x, g.b.y, g.b.z + 14, ""); } }
+        if (g) { if (g.bad && !g.crack) { g.crack = 0.001; g.fall = 0.001; g.b.solid = false; ctx.snd("glass"); ctx.shake(1.5); ctx.fx("shards", g.b.x, g.b.y, g.b.z + 10, "#bfe9ff"); ctx.fx("splash", g.b.x, g.b.y, -30, "#e8f7ff"); } if (!g.bad && !g.safe) { g.safe = true; p.ex.pio = (p.ex.pio || 0) + 1; ctx.fx("puff", g.b.x, g.b.y, g.b.z + 14, ""); } }
         p.ex.best = Math.max(p.ex.best, prog(p));
         if (!p.ex.fin && b.grounded && b.ground === fin) { p.ex.fin = true; p.ex.finT = t; finishers.push(p); ctx.snd("win"); ctx.fx("confetti", b.x, b.y, 50, ""); ctx.announce(p.name + " a traversé le pont", 2200); }
       });
-      panels.forEach((q) => { if (q.crack) { q.crack += dt; if (q.crack > 0.3 && !q.fall) { q.fall = 0.001; q.b.solid = false; ctx.shake(1.5); ctx.fx("splash", q.b.x, q.b.y, -30, "#e8f7ff"); } } if (q.fall) { q.fall += dt; q.b.z -= 650 * q.fall * dt; if (q.b.z < -500) q.gone = true; } });
+      panels.forEach((q) => { if (q.crack) { q.crack += dt; if (q.crack > 0.3 && !q.fall) { q.fall = 0.001; q.b.solid = false; ctx.shake(1.5); ctx.fx("shards", q.b.x, q.b.y, q.b.z + 10, "#bfe9ff"); ctx.fx("splash", q.b.x, q.b.y, -30, "#e8f7ff"); } } if (q.fall) { q.fall += dt; q.b.z -= 650 * q.fall * dt; if (q.b.z < -500) q.gone = true; } });
       if (phase === "pre") { left -= dt; if (left <= 0) { phase = "run"; ctx.announce("Avancez ou le mur vous écrasera", 2200); } return; }
       wallOn -= dt; if (wallOn <= 0) { const was = wallY; wallY -= wallSpeed * dt; S.alive().forEach((p) => { if (p.bd.y > wallY && !p.ex.fin) { p.ex.wallDead = true; S.kill(p, "boom"); ctx.fx("boom", p.bd.x, wallY, 30, "#ff6b6b"); } }); }
       const live = S.P.filter((p) => !p.ex.fin && !p.ex.wallDead);
@@ -67,14 +67,16 @@ exports.create = function (ctx) {
     scene() {
       const items = [{ t: "box", x: 0, y: START - 20, z: -40, w: 620, d: 220, h: 40, c: "#cfd8e6" }, { t: "box", x: 0, y: END, z: -40, w: 620, d: 200, h: 40, c: "#ffe58a" }, { t: "text", x: 0, y: END - 20, z: 30, v: "ARRIVÉE", c: "#ffd23b", s: 34 }, { t: "flag", x: -270, y: END - 30, z: 0, c: "#ff4d6d" }, { t: "flag", x: 270, y: END - 30, z: 0, c: "#ff4d6d" }];
       for (let r = 0; r < R; r += 2) [-1, 1].forEach((s) => items.push({ t: "box", x: s * 360, y: rowY(r), z: -200, w: 14, d: 14, h: 190, c: "#3a4a68" }));
+      for (let r = 0; r < R + 2; r++) { const sd = r % 2 ? 1 : -1; items.push({ t: "deco", kind: "buoy", x: sd * (470 + (r % 3) * 70), y: rowY(r) - 40, z: -300, s: 2.4 }); }
+      for (let i = 0; i < 4; i++) items.push({ t: "deco", kind: "iceberg", x: (i % 2 ? 1 : -1) * (760 + i * 60), y: rowY(i * 2) - 120, z: -300, s: 3.2 + (i % 3) * 0.8, rot: i });
       for (let i = 0; i < 7; i++) items.push({ t: "deco", kind: "cloud", x: (i % 2 ? 1 : -1) * (520 + i * 20), y: -i * 160 + 100, z: 90 + i * 14, s: 3 });
-      return { w: 1100, h: (R + 6) * RH, cam: { tilt: 56, fov: 40, pad: 1.0, c: [0, (START + END) / 2], ht: 40 }, env: { sky: ["#0c2a45", "#6fd0ff"], fog: "#1e5a88", fogN: 90, fogF: 320, ground: { c: "#0e4a73", m: "water", z: -300 }, lt: { h: ["#eaf8ff", "#4a7a9a"], hi: 1, d: "#fff", di: 0.9, dir: [-0.3, 1, 0.5] } }, items };
+      return { w: 1100, h: (R + 6) * RH, cam: { tilt: 56, fov: 40, pad: 1.0, c: [0, (START + END) / 2], ht: 40 }, env: { sky: ["#0c2a45", "#6fd0ff"], fog: "#1e5a88", fogN: 90, fogF: 320, amb: { k: "sparkles", n: 90, c: ["#ffffff", "#bfe9ff"], s: 0.22 }, ground: { c: "#0e4a73", m: "water", z: -300 }, lt: { h: ["#eaf8ff", "#4a7a9a"], hi: 1, d: "#fff", di: 0.9, dir: [-0.3, 1, 0.5] } }, items };
     },
     frame() {
       const items = [];
-      panels.forEach((q) => { if (q.gone) return; const cr = q.crack ? Math.sin(q.crack * 60) * 1.5 : 0; items.push({ t: "box", id: q.id, x: q.b.x + cr, y: q.b.y, z: q.b.z, w: PW, d: PD, h: 14, c: q.safe ? "#9be8c0" : "#b9e6ff", m: "glass", a: 0.82, sm: 30 }); });
-      items.push({ t: "beam", id: "wall", x: -350, y: wallY, z: 30, x2: 350, y2: wallY, z2: 30, w: 26, c: "#ff3b5c", a: 0.9 }, { t: "beam", id: "wall2", x: -350, y: wallY, z: 70, x2: 350, y2: wallY, z2: 70, w: 10, c: "#ffd0d8", a: 0.7 });
-      S.pawns((p) => ({ badge: p.ex.fin ? "🏁" : "" })).forEach((p) => items.push(p));
+      panels.forEach((q) => { if (q.gone) return; const cr = q.crack ? Math.sin(q.crack * 60) * 1.5 : 0; items.push({ t: "box", id: q.id, x: q.b.x + cr, y: q.b.y, z: q.b.z, w: PW, d: PD, h: 14, c: q.safe ? "#9be8c0" : "#b9e6ff", m: "glass", a: 0.82, sm: 30, cr: q.crack ? (q.crack > 0.2 ? 3 : q.crack > 0.1 ? 2 : 1) : 0, em: q.safe ? "#7dffb0" : "#9fdcff", ea: q.safe ? 0.22 : 0.1, tx: q.fall ? Math.min(1.3, q.fall * 2.2) * (q.s % 2 ? 1 : -1) : 0, tz: q.fall ? Math.min(1.0, q.fall * 1.8) * (q.r % 2 ? -1 : 1) : 0 }); });
+      items.push({ t: "beam", id: "wall", x: -350, y: wallY, z: 30, x2: 350, y2: wallY, z2: 30, w: 26, c: "#ff3b5c", a: 0.9 }, { t: "beam", id: "wall2", x: -350, y: wallY, z: 70, x2: 350, y2: wallY, z2: 70, w: 10, c: "#ffd0d8", a: 0.7 }, { t: "beam", id: "wall3", x: -350, y: wallY, z: 112, x2: 350, y2: wallY, z2: 112, w: 18, c: "#ff3b5c", a: 0.55 }, { t: "beam", id: "wallg", x: -350, y: wallY, z: 4, x2: 350, y2: wallY, z2: 4, w: 60, c: "#ff3b5c", a: 0.28 }, { t: "cyl", id: "wp1", x: -360, y: wallY, z: 0, r: 12, h: 130, c: "#ff6a86", m: "neon" }, { t: "cyl", id: "wp2", x: 360, y: wallY, z: 0, r: 12, h: 130, c: "#ff6a86", m: "neon" });
+      S.pawns((p) => ({ badge: p.ex.fin ? "🏁" : "", mood: p.ex.fin ? "happy" : wallOn <= 0 && p.bd.y > wallY - 190 ? "wow" : "" })).forEach((p) => items.push(p));
       const distWall = Math.max(0, Math.round((S.alive().reduce((m, p) => Math.min(m, p.bd.y), 1e9) - 0) * 0));
       return { w: 1100, h: (R + 6) * RH, items, hud: { title: phase === "pre" ? "Le pont est piégé, une dalle sur deux se brise" : wallOn > 0 ? "Le mur démarre dans " + Math.ceil(wallOn) + " s" : "Le mur avance, fonce", timer: null, chips: [{ text: S.P.filter((p) => !p.ex.fin && !p.ex.wallDead).length + " en jeu" }, { text: "Rangées " + R }], prog: S.P.map((p) => ({ id: p.id, k: p.k, n: p.name, p: p.ex.fin ? 1 : prog(p), out: p.dead })) } };
     },

@@ -31,7 +31,7 @@ exports.create = function (ctx) {
   }
   function drop() {
     phase = "drop"; left = 1.5; ctx.snd("crack"); ctx.shake(1.5);
-    tiles.forEach((t) => { if (t.col !== target && !t.gone && !t.dropping) { t.dropping = true; t.b.solid = false; t.fall = 0.001; } });
+    tiles.forEach((t, i) => { if (t.col !== target && !t.gone && !t.dropping) { t.dropping = true; t.b.solid = false; t.fall = 0.001; if (i % 3 === 0) ctx.fx("crumble", t.x, t.y, -20, COLS[t.col].c); } });
   }
   // intelligence des bots
   function bot(p, dt) {
@@ -46,6 +46,13 @@ exports.create = function (ctx) {
     // sur la bonne dalle, on s'arrête au milieu et on ne bouge plus
     return { x: w.x, y: w.y };
   }
+  // décor, des poteaux néon autour de la scène et deux nuages
+  function scenery() {
+    const it = [{ t: "deco", kind: "cloud", x: -420, y: CY - 200, z: -60, s: 3 }, { t: "deco", kind: "cloud", x: WORLD + 420, y: CY - 100, z: -80, s: 3 }];
+    const m = 90, cs = ["#ff4da6", "#7ee7ff", "#ffd23b", "#b388ff"]; let i = 0;
+    [[-m, -m], [WORLD + m, -m], [-m, WORLD + m], [WORLD + m, WORLD + m], [WORLD / 2, -m], [WORLD / 2, WORLD + m], [-m, WORLD / 2], [WORLD + m, WORLD / 2]].forEach((q) => { it.push({ t: "deco", kind: "neonpole", x: q[0], y: q[1], z: -40, s: 1.5, c: cs[i++ % cs.length] }); });
+    return it;
+  }
   const inst = {
     done: false,
     update(dt) {
@@ -58,11 +65,12 @@ exports.create = function (ctx) {
       else if (phase === "gap") { if (left <= 0) startRound(); }
       if (S.alive().length <= 1 && ctx.n > 1 && phase !== "drop") inst.done = true;
     },
-    scene() { return { w: WORLD, h: WORLD, cam: { tilt: 60, fov: 40, pad: 1.1, c: [CX, CY + 30], ht: 40 }, env: { sky: ["#2a2f6b", "#8f7ae0"], fog: "#3a3580", fogN: 70, fogF: 230, ground: { c: "#2b2a63", z: -330 }, lt: { h: ["#ffffff", "#8e8ac8"], hi: 1, d: "#fff4dd", di: 0.9, dir: [-0.35, 1, 0.45] } }, items: [{ t: "deco", kind: "cloud", x: -420, y: CY - 200, z: -60, s: 3 }, { t: "deco", kind: "cloud", x: WORLD + 420, y: CY - 100, z: -80, s: 3 }] }; },
+    scene() { return { w: WORLD, h: WORLD, cam: { tilt: 60, fov: 40, pad: 1.1, c: [CX, CY + 30], ht: 40 }, env: { sky: ["#2a2f6b", "#8f7ae0"], fog: "#3a3580", fogN: 70, fogF: 230, amb: { k: "void", n: 110, c: ["#ffffff", "#bfb2ff", "#7ee7ff", "#ff9ad5"] }, ground: { c: "#2b2a63", z: -330 }, lt: { h: ["#ffffff", "#8e8ac8"], hi: 1, d: "#fff4dd", di: 0.9, dir: [-0.35, 1, 0.45] } }, items: scenery() }; },
     frame() {
       const blank = hide && phase === "show" && left < total - hideFrom;
       const items = [];
-      tiles.forEach((t) => { if (t.gone) return; const co = COLS[t.col]; const off = t.dropping ? "#555a73" : ""; items.push({ t: "box", id: t.id, x: t.x, y: t.y, z: t.b.z, w: TILE - 4, d: TILE - 4, h: 40, c: blank ? "#6b6f93" : co.c, lab: blank ? "" : co.s, lc: "rgba(0,0,0,.35)", sm: 30 }); });
+      tiles.forEach((t, ti) => { if (t.gone) return; const co = COLS[t.col]; const dr = t.dropping ? Math.min(1, t.fall * 2.2) : 0; const sg = ti % 2 ? 1 : -1;
+        items.push({ t: "box", id: t.id, x: t.x, y: t.y, z: t.b.z, w: TILE - 4, d: TILE - 4, h: 40, c: blank ? "#6b6f93" : co.c, lab: blank ? "" : co.s, lc: "rgba(0,0,0,.35)", sm: 30, em: t.dropping ? "#ff4d4d" : blank ? "" : co.c, ea: t.dropping ? 0.55 : 0.16, ep: t.dropping ? 0 : 0, cr: t.dropping ? 3 : 0, tx: dr * 0.9 * sg, tz: dr * -0.7 * sg }); });
       S.pawns().forEach((p) => items.push(p));
       return { w: WORLD, h: WORLD, items, hud: { title: phase === "drop" ? "Les autres dalles tombent" : blank ? "Les couleurs sont éteintes, souviens toi" : "Cours sur le " + COLS[target].n.toLowerCase(), timer: phase === "show" ? left : null, target: phase === "pre" ? null : { c: COLS[target].c, s: COLS[target].s + " " + COLS[target].n }, chips: [{ text: "Tour " + round + " sur " + maxRounds }, { text: S.alive().length + " debout" }] } };
     },

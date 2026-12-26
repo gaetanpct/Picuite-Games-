@@ -28,6 +28,12 @@ exports.create = function (ctx) {
     return { x: 0, y: 0, face: ex.aim };
   }
   startPlace();
+  // décor, des poteaux néon qui entourent la plateforme et deux nuages. Aucun hasard
+  function scenery() {
+    const it = [{ t: "deco", kind: "cloud", x: -R0 * 1.3, y: -R0, z: 70, s: 3 }, { t: "deco", kind: "cloud", x: R0 * 1.4, y: R0 * 0.4, z: 80, s: 3 }]; const cs = ["#ff4da6", "#7ee7ff", "#ffd23b", "#b388ff"];
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; it.push({ t: "deco", kind: "neonpole", x: Math.cos(a) * (R0 + 120), y: Math.sin(a) * (R0 + 120), z: -150, s: 1.6, c: cs[i % 4] }); }
+    return it;
+  }
   const inst = {
     done: false,
     live: false,
@@ -54,9 +60,12 @@ exports.create = function (ctx) {
         if (left <= 0) { R = shrinkTo; startPlace(); }
       }
     },
-    scene() { return { w: R0 * 2.4, h: R0 * 2.4, cam: { tilt: 62, fov: 40, pad: 1.05, c: [0, 10], ht: 30 }, env: { sky: ["#1a0f3a", "#7a3bd6"], fog: "#2a1a5a", fogN: 80, fogF: 300, ground: { c: "#120a2e", m: "water", z: -240 }, lt: { h: ["#f1e8ff", "#6a52a8"], hi: 1, d: "#ffe8ff", di: 0.9, dir: [-0.3, 1, 0.5] } }, items: [{ t: "deco", kind: "cloud", x: -R0 * 1.3, y: -R0, z: 70, s: 3 }, { t: "deco", kind: "cloud", x: R0 * 1.4, y: R0 * 0.4, z: 80, s: 3 }] }; },
+    scene() { return { w: R0 * 2.4, h: R0 * 2.4, cam: { tilt: 62, fov: 40, pad: 1.05, c: [0, 10], ht: 30 }, env: { sky: ["#1a0f3a", "#7a3bd6"], fog: "#2a1a5a", fogN: 80, fogF: 300, amb: { k: "sparkles", n: 100, c: ["#ff8ad8", "#7ee7ff", "#ffffff"], s: 0.24 }, ground: { c: "#120a2e", m: "water", z: -240 }, lt: { h: ["#f1e8ff", "#6a52a8"], hi: 1, d: "#ffe8ff", di: 0.9, dir: [-0.3, 1, 0.5] } }, items: scenery() }; },
     beams(all, only) {
-      const out = []; P.forEach((p) => { if (!p.alive && !(phase === "reveal" && p.fade > 0)) return; if (only && p.id !== only) return; const d = dirOf(p); out.push({ t: "beam", id: "lz" + p.id, x: p.x, y: p.y, z: 26, x2: p.x + d[0] * (R0 * 2.2), y2: p.y + d[1] * (R0 * 2.2), z2: 26, w: all ? 14 : 7, c: all ? "#ff3b5c" : "#ffd23b", a: all ? 0.9 : 0.45 }); });
+      const out = []; P.forEach((p) => { if (!p.alive && !(phase === "reveal" && p.fade > 0)) return; if (only && p.id !== only) return; const d = dirOf(p); const ex = p.x + d[0] * (R0 * 2.2), ey = p.y + d[1] * (R0 * 2.2);
+        // à la révélation chaque laser devient un vrai faisceau de lumière, un cœur blanc, une gaine rouge et un halo large
+        if (all) { out.push({ t: "beam", id: "lh" + p.id, x: p.x, y: p.y, z: 26, x2: ex, y2: ey, z2: 26, w: 40, c: "#ff3b5c", a: 0.16 }); out.push({ t: "beam", id: "lz" + p.id, x: p.x, y: p.y, z: 26, x2: ex, y2: ey, z2: 26, w: 16, c: "#ff3b5c", a: 0.62 }); out.push({ t: "beam", id: "lc" + p.id, x: p.x, y: p.y, z: 26, x2: ex, y2: ey, z2: 26, w: 6, c: "#ffe6ea", a: 0.95 }); out.push({ t: "sph", id: "le" + p.id, x: p.x, y: p.y, z: 26, r: 15, c: "#ff9aa8", m: "neon" }); }
+        else out.push({ t: "beam", id: "lz" + p.id, x: p.x, y: p.y, z: 26, x2: ex, y2: ey, z2: 26, w: 7, c: "#ffd23b", a: 0.45 }); });
       return out;
     },
     frame() {

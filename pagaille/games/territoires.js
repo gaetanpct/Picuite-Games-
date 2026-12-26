@@ -18,7 +18,7 @@ exports.create = function (ctx) {
   const tiles = Array.from({ length: G * G }, () => ({ own: -1 })); const nTeams = teamed ? 2 : n; const sizeOf = (t) => Math.max(1, S.P.filter((p) => p.team === t).length);
   const tcx = (i) => (i % G - (G - 1) / 2) * TS, tcy = (i) => (Math.floor(i / G) - (G - 1) / 2) * TS; const tileAt = (x, y) => { const gx = Math.floor((x + HALF) / TS), gy = Math.floor((y + HALF) / TS); return gx < 0 || gy < 0 || gx >= G || gy >= G ? -1 : gy * G + gx; };
   let t = 0, bucket = null, bucketIn = 9; const flashes = [];
-  const paint = (idx, p) => { if (idx < 0) return; const tl = tiles[idx]; if (tl.own !== p.team) { tl.own = p.team; p.painted++; } };
+  const paint = (idx, p) => { if (idx < 0) return false; const tl = tiles[idx]; if (tl.own !== p.team) { tl.own = p.team; p.painted++; return true; } return false; };
   function splash(p, rad, big) { const b = p.bd; for (let i = 0; i < tiles.length; i++) { if (Math.hypot(tcx(i) - b.x, tcy(i) - b.y) <= rad) paint(i, p); } ctx.fx("ring", b.x, b.y, 4, p.col); ctx.fx("boom", b.x, b.y, 10, p.col); ctx.snd(big ? "boom" : "whoosh"); flashes.push({ x: b.x, y: b.y, r: rad, c: p.col, at: t }); }
   function bot(p, dt) {
     const b = p.bd, sk = ctx.skill(p.id), ex = p.ex; ex.think = (ex.think || 0) - dt; const inp = { x: 0, y: 0 }; p.sReq = false;
@@ -38,7 +38,7 @@ exports.create = function (ctx) {
     done: false,
     update(dt) {
       t += dt; S.P.forEach((p) => { p.sCd = Math.max(0, p.sCd - dt); });
-      S.update(dt, bot, (p) => { const b = p.bd; if (b.grounded) paint(tileAt(b.x, b.y), p); if (p.sReq && p.sCd <= 0) { p.sCd = 6.5; splash(p, 135, false); } p.sReq = false; if (bucket && Math.hypot(bucket.x - b.x, bucket.y - b.y) < 44) { bucket = null; bucketIn = 11 + rnd() * 5; splash(p, 230, true); ctx.announce(p.name + " ramasse le seau doré", 1500); } });
+      S.update(dt, bot, (p) => { const b = p.bd; if (b.grounded) { const ti = tileAt(b.x, b.y); if (paint(ti, p)) { ctx.fx("splash", tcx(ti), tcy(ti), 4, p.col); } } if (p.sReq && p.sCd <= 0) { p.sCd = 6.5; splash(p, 135, false); } p.sReq = false; if (bucket && Math.hypot(bucket.x - b.x, bucket.y - b.y) < 44) { bucket = null; bucketIn = 11 + rnd() * 5; splash(p, 230, true); ctx.announce(p.name + " ramasse le seau doré", 1500); } });
       if (!bucket) { bucketIn -= dt; if (bucketIn <= 0 && t < TIME - 6) { const i = Math.floor(rnd() * tiles.length); bucket = { x: tcx(i), y: tcy(i) }; ctx.announce("Un seau doré est apparu", 1400); ctx.snd("reveal"); } }
       while (flashes.length && t - flashes[0].at > 0.6) flashes.shift();
       if (t >= TIME) inst.done = true;
@@ -46,10 +46,13 @@ exports.create = function (ctx) {
     scene() {
       const items = [{ t: "box", x: 0, y: 0, z: -40, w: G * TS + 60, d: G * TS + 60, h: 40, c: "#3a4258" }];
       [[0, -HALF - 20, G * TS + 80, 40], [0, HALF + 20, G * TS + 80, 40], [-HALF - 20, 0, 40, G * TS + 80], [HALF + 20, 0, 40, G * TS + 80]].forEach((w) => items.push({ t: "box", x: w[0], y: w[1], z: 0, w: w[2], d: w[3], h: 70, c: "#6b7692", sm: 20 }));
-      return { w: 1000, h: 1000, cam: { tilt: 62, fov: 40, pad: 1.1, c: [0, 0], ht: 30 }, env: { sky: ["#1b2b4a", "#8fb4e8"], fog: "#35507a", fogN: 80, fogF: 280, ground: { c: "#202a40", z: -300 }, lt: { h: ["#eaf1ff", "#5a6a8a"], hi: 1, d: "#fff", di: 0.95, dir: [-0.3, 1, 0.5] } }, items };
+      // décor, des piliers aux coins, des bannières aux couleurs des équipes. Aucun hasard
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach((q) => items.push({ t: "deco", kind: "pillar", x: q[0] * (HALF + 90), y: q[1] * (HALF + 90), z: -40, s: 2.2 }));
+      items.push({ t: "deco", kind: "banner", x: 0, y: -HALF - 110, z: 0, s: 3.2, c: teamed ? TEAMS[0].c : "#ff4d6d" }, { t: "deco", kind: "banner", x: 0, y: HALF + 110, z: 0, s: 3.2, c: teamed ? TEAMS[1].c : "#3b9bff" });
+      return { w: 1000, h: 1000, cam: { tilt: 62, fov: 40, pad: 1.1, c: [0, 0], ht: 30 }, env: { sky: ["#1b2b4a", "#8fb4e8"], fog: "#35507a", fogN: 80, fogF: 280, amb: { k: "fireflies", n: 70, c: ["#ffe27a", "#9ff0c0", "#ffffff"], s: 0.22 }, ground: { c: "#202a40", z: -300 }, lt: { h: ["#eaf1ff", "#5a6a8a"], hi: 1, d: "#fff", di: 0.95, dir: [-0.3, 1, 0.5] } }, items };
     },
     frame() {
-      const items = []; tiles.forEach((tl, i) => { const col = tl.own < 0 ? "#cfd6e4" : teamed ? TEAMS[tl.own].c : FFA[(S.P[tl.own].k) % FFA.length]; items.push({ t: "box", id: "tl" + i, x: tcx(i), y: tcy(i), z: 0, w: TS - 6, d: TS - 6, h: 3, c: col, sm: 12 }); });
+      const items = []; tiles.forEach((tl, i) => { const col = tl.own < 0 ? "#cfd6e4" : teamed ? TEAMS[tl.own].c : FFA[(S.P[tl.own].k) % FFA.length]; items.push({ t: "box", id: "tl" + i, x: tcx(i), y: tcy(i), z: 0, w: TS - 6, d: TS - 6, h: 3, c: col, sm: 12, em: tl.own < 0 ? "" : col, ea: 0.2 }); });
       flashes.forEach((f, i) => items.push({ t: "ring", id: "fl" + i + "_" + Math.round(f.at * 10), x: f.x, y: f.y, z: 6, r: f.r * (0.4 + (t - f.at) * 1.5), c: f.c, w: 6, a: 0.8 }));
       if (bucket) items.push({ t: "cyl", id: "bucket", x: bucket.x, y: bucket.y, z: 3, r: 22, h: 34, c: "#ffd23b", m: "neon" }, { t: "text", id: "bucketx", x: bucket.x, y: bucket.y, z: 52, v: "🪣", s: 40 });
       S.pawns((p) => { const q = S.byId(p.id); return { badge: teamed ? TEAMS[q.team].n.charAt(0) : "", st: "" }; }).forEach((it) => items.push(it));

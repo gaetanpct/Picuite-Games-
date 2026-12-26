@@ -12,25 +12,40 @@ exports.create = function (ctx) {
     P.forEach((p) => { p.stop = null; const sk = ctx.skill(p.id); p.ex.aim = target + (rnd() + rnd() + rnd() - 1.5) * (0.9 - 0.55 * sk) * (0.5 + target / 8) * 1.1 + (rnd() < 0.5 ? 1 : -1) * 0.05; p.ex.aim = Math.max(0.5, p.ex.aim); });
     ctx.announce(round === ROUNDS ? "Dernière manche, chrono invisible dès le départ" : "Arrête le chrono à " + target.toFixed(1).replace(".", ",") + " s", 2200); ctx.snd("count");
   }
-  function stop(p) { if (phase !== "run" || p.stop != null) return; p.stop = clock; ctx.snd("coin"); }
-  function settle() { P.forEach((p) => { const e = p.stop == null ? 9.99 : Math.abs(p.stop - target); p.err = e; p.errs.push(e); p.total += e; }); phase = "show"; left = 4.6; ctx.snd("reveal"); const best = P.slice().sort((a, b) => a.err - b.err)[0]; if (best && best.stop != null) { ctx.announce(best.name + " est le plus proche, " + fmt(best.err) + " s d'écart", 2400); if (best.err < 0.1) ctx.fx("confetti", 450, 250, 40, ""); } }
+  function stop(p) { if (phase !== "run" || p.stop != null) return; p.stop = clock; ctx.snd("pop"); }
+  function settle() { P.forEach((p) => { const e = p.stop == null ? 9.99 : Math.abs(p.stop - target); p.err = e; p.errs.push(e); p.total += e; }); phase = "show"; left = 4.8; ctx.snd("drum"); const best = P.slice().sort((a, b) => a.err - b.err)[0]; if (best && best.stop != null) { ctx.announce(best.name + " est le plus proche, " + fmt(best.err) + " s d'écart", 2400); ctx.snd("ding"); if (best.err < 0.1) { ctx.fx("confetti", 360, 229, 0, ""); ctx.snd("cheer"); } else ctx.fx("star", 360, 229, 0, "#ffd23b"); } }
   const inst = {
     done: false,
     update(dt) {
       if (phase === "pre") { left -= dt; if (left <= 0) newRound(); return; }
       if (phase === "run") {
-        clock += dt; P.forEach((p) => { if (p.stop == null) { if (ctx.isBot(p.id)) { if (clock >= p.ex.aim) stop(p); } else if (ctx.edge(p.id).a) stop(p); else if (!ctx.present(p.id) && clock > 2) stop(p); } });
+        const c0 = clock; clock += dt; if (clock < hideAt && Math.floor(clock) !== Math.floor(c0)) ctx.snd("tick"); P.forEach((p) => { if (p.stop == null) { if (ctx.isBot(p.id)) { if (clock >= p.ex.aim) stop(p); } else if (ctx.edge(p.id).a) stop(p); else if (!ctx.present(p.id) && clock > 2) stop(p); } });
         if (P.every((p) => p.stop != null) || clock > target + 6) settle();
       } else if (phase === "show") { left -= dt; if (left <= 0) { if (round >= ROUNDS) inst.done = true; else newRound(); } }
     },
     frame() {
-      const items = []; const vis = phase === "run" && clock < hideAt;
-      items.push({ t: "text", x: 360, y: 90, v: phase === "pre" ? "Prêts ?" : "Cible " + target.toFixed(1).replace(".", ",") + " s", c: "#ffd23b", s: 54 });
-      items.push({ t: "text", x: 360, y: 190, v: phase === "run" ? (vis ? clock.toFixed(1).replace(".", ",") : "?") : phase === "show" ? "Résultat" : "", c: vis ? "#ffffff" : "#8a7ab8", s: 84 });
-      if (phase === "run") items.push({ t: "text", x: 360, y: 235, v: vis ? "Le chrono va s'éteindre à " + hideAt.toFixed(1).replace(".", ",") + " s" : hideAt > 0 ? "Chrono éteint, compte dans ta tête" : "Chrono invisible", c: "#c8b8e8", s: 20 });
-      const rows = P.slice(); rows.sort((a, b) => (phase === "show" ? a.err - b.err : a.total - b.total));
-      rows.forEach((p, i) => { const y = 290 + i * 34; const st = phase === "show" ? (p.stop == null ? "trop tard" : fmt(p.stop) + " s, écart " + fmt(p.err)) : p.stop != null ? "a arrêté" : "..."; items.push({ t: "box", x: 360, y: y - 6, z: 0, w: 640, d: 30, h: 0, c: p.stop != null ? "#3a2a5a" : "#2a1f42", a: 0.9 }); items.push({ t: "pawn", id: p.id, x: 80, y: y + 2, z: 0, k: p.k, n: "", s: 0.5 }); items.push({ t: "text", x: 200, y: y + 2, v: p.name, c: "#fff", s: 18 }); items.push({ t: "text", x: 430, y: y + 2, v: st, c: phase === "show" && i === 0 && p.stop != null ? "#9be37a" : "#e8def8", s: 17 }); items.push({ t: "text", x: 620, y: y + 2, v: "total " + fmt(Math.min(99, p.total)), c: "#ffd23b", s: 16 }); });
-      return { w: 720, h: Math.max(560, 310 + P.length * 34), bg: "#1d1233", items, hud: { title: "Manche " + Math.max(1, round) + " sur " + ROUNDS + ", le plus petit écart total gagne", chips: [{ text: P.filter((p) => p.stop != null).length + " sur " + P.length + " ont arrêté" }] } };
+      const items = []; const vis = phase === "run" && clock < hideAt; const n = P.length; const f1 = (v) => v.toFixed(1).replace(".", ","); const show = phase === "show";
+      const best = show ? P.filter((p) => p.stop != null).sort((a, b) => a.err - b.err)[0] : null;
+      items.push({ t: "panel", x: 360, y: 40, w: 280, h: 52, c: "#5a3a96", c2: "#33205f", r: 26, bd: "#ffd23b", bw: 3 });
+      items.push({ t: "text", x: 360, y: 54, v: phase === "pre" ? "Prêts ?" : "Cible " + f1(target) + " s", c: "#ffd23b", s: 36, sh: 3 });
+      items.push({ t: "dial", x: 360, y: 205, r: 100, v: phase === "run" ? clock / 12 : 0, vis, show, tg: phase === "pre" ? null : target / 12, c: clock > target ? "#ff8a6a" : "#ffd23b", pins: show ? P.filter((p) => p.stop != null).map((p) => ({ v: p.stop / 12, k: p.k, best: best === p })) : [] });
+      items.push({ t: "text", x: 360, y: 218, v: phase === "pre" ? "" : phase === "run" ? (vis ? clock.toFixed(1).replace(".", ",") : "?") : f1(target), c: vis ? "#ffffff" : show ? "#ffd23b" : "#8a7ab8", s: vis ? 50 : show ? 40 : 62, sh: 2, pulse: !vis && phase === "run" ? 0.05 : 0, pf: 4 });
+      const sub = phase === "run" ? (vis ? "Le chrono va s'éteindre à " + f1(hideAt) + " s" : hideAt > 0 ? "Chrono éteint, compte dans ta tête" : "Chrono invisible, fie toi à ton instinct") : show ? "Plus ton repère est près de la cible, mieux c'est" : "";
+      items.push({ t: "text", x: 360, y: 338, v: sub, c: "#c8b8e8", s: 18 });
+      const rows = P.slice(); rows.sort((a, b) => (show ? a.err - b.err : a.total - b.total)); const Y0 = 372;
+      rows.forEach((p, i) => {
+        const y = Y0 + i * 36; const isBest = show && best === p; const stopped = p.stop != null;
+        items.push({ t: "panel", x: 360, y, w: 660, h: 31, c: isBest ? "#6a4a1a" : stopped ? "#43307a" : "#2a1f48", c2: isBest ? "#4a3010" : stopped ? "#2f2058" : "#1d1535", r: 12, hl: 0, gl: isBest ? "#ffd23b" : "" });
+        items.push({ t: "pawn", id: p.id, x: 52, y: y + 4, z: 0, k: p.k, n: "", r: 12, hat: 0, mood: show && stopped ? (p.err < 0.3 ? "happy" : p.err > 1 ? "sad" : "") : "" });
+        items.push({ t: "text", x: 78, y: y + 6, v: p.name, c: "#fff", s: 17, al: "l", mw: 110 });
+        if (show) {
+          items.push({ t: "text", id: "r" + p.id + round, pop: 0.35, dl: 0.2 + i * 0.12, x: 280, y: y + 6, v: stopped ? fmt(p.stop) + " s" : "trop tard", c: "#e8def8", s: 17 });
+          if (stopped) { items.push({ t: "bar", id: "e" + p.id, x: 430, y: y, w: 150, h: 12, v: 1 - Math.min(1, p.err / 1.5), c: "#ff6a6a", c2: "#4cd964", gl: isBest ? "#ffd23b" : "" }); items.push({ t: "text", x: 528, y: y + 6, v: "écart " + fmt(p.err), c: isBest ? "#ffd23b" : "#e8def8", s: 15, al: "l" }); }
+        } else items.push({ t: "text", id: "s" + p.id + round + (stopped ? "y" : "n"), pop: stopped ? 0.3 : 0, x: 300, y: y + 6, v: stopped ? "a arrêté ✔" : phase === "run" ? "..." : "", c: stopped ? "#9be37a" : "#a99bcc", s: 16 });
+        items.push({ t: "text", x: 676, y: y + 6, v: fmt(Math.min(99, p.total)), c: "#c8b8e8", s: 15, al: "r" });
+      });
+      items.forEach((it) => { if (it.y != null) it.y += 24; });
+      return { w: 720, h: Y0 + n * 36 + 14 + 24, bg: "#1d1233", bg2: "#2c1a52", back: { k: "stars", c: "#ffffff", n: 26, a: 0.5 }, items, hud: { title: "Manche " + Math.max(1, round) + " sur " + ROUNDS + ", le plus petit écart total gagne", chips: [{ text: P.filter((p) => p.stop != null).length + " sur " + P.length + " ont arrêté" }] } };
     },
     priv(pid) { const p = P.find((x) => x.id === pid); if (!p) return null; return { ui: phase === "run" && p.stop == null ? { groups: [], lock: { id: "stop", t: "Stop", dis: false } } : null, why: phase === "show" && p.stop != null ? "Tu as arrêté à " + fmt(p.stop) + " s pour une cible de " + target.toFixed(1).replace(".", ",") + " s" : "" }; },
     onAct(pid, m) { const p = P.find((x) => x.id === pid); if (p && (m.type === "click" || (m.type === "btn" && m.id === "stop"))) stop(p); },

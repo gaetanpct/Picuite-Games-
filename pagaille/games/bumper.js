@@ -43,6 +43,12 @@ exports.create = function (ctx) {
     ex.cw = (ex.cw || 0) - dt; const ux = (tx - b.x) / (d || 1), uy = (ty - b.y) / (d || 1); const land = Math.max(Math.abs(b.x + ux * 175), Math.abs(b.y + uy * 175)); if (d < 92 && b.diveCd <= 0 && b.grounded && ex.cw <= 0 && land < sz / 2 - 28 && rnd() < 0.15 + sk * 0.25) { inp.dive = true; ex.cw = 0.4 + rnd() * 1.4 * (1.3 - sk); }
     return inp;
   }
+  // décor, des poteaux néon autour de l'arène et deux nuages roses. Aucun hasard
+  function scenery() {
+    const it = [{ t: "deco", kind: "cloud", x: -600, y: -400, z: -80, s: 3 }, { t: "deco", kind: "cloud", x: 600, y: 450, z: -60, s: 3 }]; const cs = ["#ff4da6", "#7ee7ff", "#ffd23b", "#b388ff"];
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283 + 0.2; it.push({ t: "deco", kind: "neonpole", x: Math.cos(a) * 760, y: Math.sin(a) * 760, z: -90, s: 1.6, c: cs[i % 4] }); }
+    return it;
+  }
   const inst = {
     done: false,
     update(dt) {
@@ -59,18 +65,20 @@ exports.create = function (ctx) {
       const goal = SZ0 * (shrinkN ? shrinkTo[shrinkN - 1] : 1); if (sz > goal) { sz = Math.max(goal, sz - dt * 26); arena.w = arena.d = sz; }
       if (t > 85 && sz > SZ0 * 0.4) { sz = Math.max(SZ0 * 0.4, sz - dt * 14); arena.w = arena.d = sz; }
       meteorIn -= dt; if (meteorIn <= 0) { meteorIn = (16 + rnd() * 6) * evScale; const k = mode === "chaos" ? 3 : 2; for (let i = 0; i < k; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * sz * 0.4; meteors.push({ id: "m" + (mid++), x: Math.cos(a) * d, y: Math.sin(a) * d, r: 70, at: t + 2.1 }); } ctx.announce("Météores, regarde les cercles rouges", 1800); }
-      for (let i = meteors.length - 1; i >= 0; i--) { const m = meteors[i]; if (t >= m.at) { meteors.splice(i, 1); ctx.fx("boom", m.x, m.y, 0, "#ff9a3a"); ctx.snd("boom"); ctx.shake(2.5); craters.push({ id: m.id, x: m.x, y: m.y, r: m.r * 0.55, at: t }); S.alive().forEach((q) => { const d = Math.hypot(q.bd.x - m.x, q.bd.y - m.y); if (d < m.r * 1.9) { q.guard = 0; hit({ x: m.x, y: m.y }, q, (1 - d / (m.r * 1.9)) * 1.5 + 0.3, 7); } }); } }
+      for (let i = meteors.length - 1; i >= 0; i--) { const m = meteors[i]; if (t >= m.at) { meteors.splice(i, 1); ctx.fx("boom", m.x, m.y, 0, "#ff9a3a"); ctx.fx("shards", m.x, m.y, 0, "#ffc79a"); ctx.fx("focus", m.x, m.y, 0, ""); ctx.snd("boom"); ctx.shake(2.5); craters.push({ id: m.id, x: m.x, y: m.y, r: m.r * 0.55, at: t }); S.alive().forEach((q) => { const d = Math.hypot(q.bd.x - m.x, q.bd.y - m.y); if (d < m.r * 1.9) { q.guard = 0; hit({ x: m.x, y: m.y }, q, (1 - d / (m.r * 1.9)) * 1.5 + 0.3, 7); } }); } }
       while (craters.length && t - craters[0].at > 6) craters.shift();
       S.P.forEach((p) => { if (p.dead && !p.credited) { p.credited = true; if (p.lastBy && t - p.lastAt < 4) { const o = S.byId(p.lastBy); if (o && o !== p) { o.ejects++; ctx.announce(o.name + " éjecte " + p.name, 1500); } } } });
       if (S.alive().length <= 1 && ctx.n > 1) inst.done = true;
     },
-    scene() { return { w: 1100, h: 1100, cam: { tilt: 60, fov: 40, pad: 1.12, c: [0, 0], ht: 40 }, env: { sky: ["#3b1c5e", "#ff7aa8"], fog: "#6a2a6e", fogN: 70, fogF: 250, ground: { c: "#2a1148", z: -500 }, lt: { h: ["#ffe0ee", "#6a4a8a"], hi: 1, d: "#fff1d8", di: 0.95, dir: [-0.3, 1, 0.5] } }, items: [{ t: "deco", kind: "cloud", x: -600, y: -400, z: -80, s: 3 }, { t: "deco", kind: "cloud", x: 600, y: 450, z: -60, s: 3 }] }; },
+    scene() { return { w: 1100, h: 1100, cam: { tilt: 60, fov: 40, pad: 1.12, c: [0, 0], ht: 40 }, env: { sky: ["#3b1c5e", "#ff7aa8"], fog: "#6a2a6e", fogN: 70, fogF: 250, amb: { k: "void", n: 120, c: ["#ffffff", "#ff9ad5", "#ffd9a0", "#b388ff"] }, ground: { c: "#2a1148", z: -500 }, lt: { h: ["#ffe0ee", "#6a4a8a"], hi: 1, d: "#fff1d8", di: 0.95, dir: [-0.3, 1, 0.5] } }, items: scenery() }; },
     frame() {
       const items = [{ t: "box", id: "arena", x: 0, y: 0, z: -60, w: sz, d: sz, h: 60, c: "#ffb347", sm: 20 }, { t: "box", id: "rim", x: 0, y: 0, z: -66, w: sz + 14, d: sz + 14, h: 8, c: warn ? "#ff3b3b" : "#ff4da6", m: "neon", ns: 1, sm: 20 }, { t: "disc", id: "summit", x: 0, y: 0, z: 1, r: SUMMIT, c: "#ffe27a", a: 0.7 }, { t: "ring", id: "summitr", x: 0, y: 0, z: 2, r: SUMMIT, c: "#fff6c8", w: 4 }];
       posts.forEach((q) => items.push({ t: "cyl", id: q.id, x: q.b.x, y: q.b.y, z: 0, r: 28, h: 60, c: "#ff4da6", m: "neon" }));
       craters.forEach((c) => items.push({ t: "disc", id: "c" + c.id, x: c.x, y: c.y, z: 1, r: c.r, c: "#5a3a2a", a: 0.5 }));
-      meteors.forEach((m) => { const k = 1 - (m.at - t) / 2.1; items.push({ t: "ring", id: "r" + m.id, x: m.x, y: m.y, z: 1, r: m.r, c: "#ff4d4d", a: 0.8 }); items.push({ t: "disc", id: "q" + m.id, x: m.x, y: m.y, z: 1, r: m.r * Math.max(0.1, k), c: "#ff6b3d", a: 0.3 }); });
-      S.pawns((p) => { const q = S.byId(p.id); return { badge: Math.round(q.dmg) + " %", st: q.dmg >= 100 ? "hot" : q.stunned ? "dizzy" : "" }; }).forEach((it) => items.push(it));
+      meteors.forEach((m) => { const k = 1 - (m.at - t) / 2.1; items.push({ t: "ring", id: "r" + m.id, x: m.x, y: m.y, z: 1, r: m.r, c: "#ff4d4d", a: 0.8 }); items.push({ t: "disc", id: "q" + m.id, x: m.x, y: m.y, z: 1, r: m.r * Math.max(0.1, k), c: "#ff6b3d", a: 0.3 });
+        // le météore tombe du ciel avec sa traînée de feu dans les dernières instants
+        if (k > 0.5) { const u = Math.min(1, (k - 0.5) / 0.5); const h = 1000 * (1 - u) * (1 - u) + 24; const ox = (1 - u) * 260, oy = (1 - u) * -180; items.push({ t: "sph", id: "mt" + m.id, x: m.x + ox, y: m.y + oy, z: h, r: 30, c: "#ff8a3a", m: "neon", sm: 8 }); items.push({ t: "beam", id: "mb" + m.id, x: m.x + ox * 1.9, y: m.y + oy * 1.9, z: h + 140 * (1 - u) + 40, x2: m.x + ox, y2: m.y + oy, z2: h, w: 26, c: "#ffb347", a: 0.7 }); } });
+      S.pawns((p) => { const q = S.byId(p.id); return { badge: Math.round(q.dmg) + " %", st: q.dmg >= 100 ? "hot" : q.stunned ? "dizzy" : "", mood: q.guard > 0 ? "angry" : "" }; }).forEach((it) => items.push(it));
       S.alive().forEach((q) => { if (q.guard > 0) items.push({ t: "sph", id: "sh" + q.id, x: q.bd.x, y: q.bd.y, z: q.bd.z + 22, r: 34, c: "#6cc7ff", a: 0.38 }); });
       return { w: 1100, h: 1100, items, hud: { title: "Espace pour frapper, Maj pour parer, le sommet soigne", chips: [{ text: S.alive().length + " debout" }, { text: "Arène " + Math.round(sz / 10) + " m" }], prog: null } };
     },

@@ -14,6 +14,9 @@ exports.create = function (ctx) {
   const blocks = [];
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; const x = CX + Math.cos(a) * SIZE * 0.28, y = CY + Math.sin(a) * SIZE * 0.28; blocks.push({ x, y, w: 120, d: 120, h: 48 }); }
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; const x = CX + Math.cos(a) * SIZE * 0.36, y = CY + Math.sin(a) * SIZE * 0.36; blocks.push({ x, y, w: 46, d: 46, h: 120 }); }
+  // décor, un tapis doré au centre, des anneaux au sol, des torches aux coins et sur les côtés. Rien de tout cela ne gêne les joueurs
+  statics.push({ t: "disc", x: CX, y: CY, z: 1, r: 86, c: "#ffd23b", a: 0.5 }, { t: "ring", x: CX, y: CY, z: 2, r: 86, c: "#fff3a8", a: 0.9 }, { t: "ring", x: CX, y: CY, z: 1, r: SIZE * 0.3, c: "#ffffff", a: 0.14 }, { t: "ring", x: CX, y: CY, z: 1, r: SIZE * 0.44, c: "#ffffff", a: 0.1 });
+  [[-40, -40], [SIZE + 40, -40], [-40, SIZE + 40], [SIZE + 40, SIZE + 40], [CX, -40], [CX, SIZE + 40], [-40, CY], [SIZE + 40, CY]].forEach((q) => statics.push({ t: "deco", kind: "torch", x: q[0], y: q[1], z: -40, s: 2.2 }));
   blocks.forEach((k, i) => { world.add({ x: k.x, y: k.y, z: 0, w: k.w, d: k.d, h: k.h, e: 0.3 }); statics.push({ t: "box", id: "blk" + i, x: k.x, y: k.y, z: 0, w: k.w, d: k.d, h: k.h, c: k.h > 60 ? "#ff8a3d" : "#7fd0ff" }); });
   const cfg = { maxV: 300 * ctx.speed, accG: ctx.heavy ? 1100 : 2600, accA: 1500, jumpV: 560, maxJumps: 2, g: 1900, kill: -320, diveV: 520, diveCd: 1.2 };
   const S = Surv.setup(ctx, world, cfg, { spawn: (i, nn) => { const a = (i / nn) * 6.283 + 0.2; return { x: CX + Math.cos(a) * SIZE * 0.4, y: CY + Math.sin(a) * SIZE * 0.4, z: 2, face: a + 3.14 }; }, killZ: -320, shove: 1.1, push: false });
@@ -35,7 +38,7 @@ exports.create = function (ctx) {
     const jump = b.grounded && holder && holder.bd.z > b.z + 20 && d < 160;
     return { x: w.x, y: w.y, jump, jh: jump || !b.grounded, dive };
   }
-  function give(p, from) { holder = p; immune = 1.1; if (from) { from.ex.lost = t; p.steals++; ctx.snd("grab"); ctx.fx("puff", p.bd.x, p.bd.y, 30, "#ffd23b"); ctx.announce(p.name + " vole la couronne", 1100); } else { ctx.snd("coin"); ctx.announce(p.name + " prend la couronne", 1100); } }
+  function give(p, from) { holder = p; immune = 1.1; ctx.fx("spark", p.bd.x, p.bd.y, 60, "#ffe27a"); if (from) { from.ex.lost = t; p.steals++; ctx.snd("grab"); ctx.fx("puff", p.bd.x, p.bd.y, 30, "#ffd23b"); ctx.fx("hit", p.bd.x, p.bd.y, 40, "#ffd23b"); ctx.announce(p.name + " vole la couronne", 1100); } else { ctx.snd("coin"); ctx.announce(p.name + " prend la couronne", 1100); } }
   const inst = {
     done: false,
     update(dt) {
@@ -53,12 +56,13 @@ exports.create = function (ctx) {
       }
       if (t >= DUR) inst.done = true;
     },
-    scene() { return { w: SIZE, h: SIZE, cam: { tilt: 60, fov: 40, pad: 1.08, c: [CX, CY + 20], ht: 60 }, env: { sky: ["#2a1a4a", "#c58bff"], fog: "#3a2a6a", fogN: 80, fogF: 280, ground: { c: "#1a1030", z: -300 }, lt: { h: ["#ffffff", "#8a6ab0"], hi: 1, d: "#fff4dd", di: 1, dir: [-0.3, 1, 0.45] } }, items: statics }; },
+    scene() { return { w: SIZE, h: SIZE, cam: { tilt: 60, fov: 40, pad: 1.08, c: [CX, CY + 20], ht: 60 }, env: { sky: ["#2a1a4a", "#c58bff"], fog: "#3a2a6a", fogN: 80, fogF: 280, amb: { k: "void", n: 110, c: ["#ffffff", "#ffd23b", "#c79bff", "#ff9ad5"] }, ground: { c: "#1a1030", z: -300 }, lt: { h: ["#ffffff", "#8a6ab0"], hi: 1, d: "#fff4dd", di: 1, dir: [-0.3, 1, 0.45] } }, items: statics }; },
     frame() {
       const items = [];
-      const hz = holder ? holder.bd.z + 62 : 6; items.push({ t: "coin", id: "crown", x: crown.x, y: crown.y, z: hz, big: 1 });
-      if (!holder) items.push({ t: "ring", id: "crownring", x: crown.x, y: crown.y, z: 1, r: 46, c: "#ffd23b", a: 0.7 });
-      S.pawns((p) => ({ n: (p === holder ? "👑 " : "") + p.name + " " + Math.floor(p.pts), st: p === holder && immune > 0 ? "win" : undefined })).forEach((p) => items.push(p));
+      const hz = holder ? holder.bd.z + 80 : 8; items.push({ t: "crown", id: "crown", x: crown.x, y: crown.y, z: hz, sm: 14 });
+      if (!holder) { items.push({ t: "ring", id: "crownring", x: crown.x, y: crown.y, z: 1, r: 46 + 6 * Math.sin(t * 5), c: "#ffd23b", a: 0.7 }); items.push({ t: "beam", id: "cbeam", x: crown.x, y: crown.y, z: 0, x2: crown.x, y2: crown.y, z2: 420, w: 40, c: "#ffe27a", a: 0.22 }); }
+      else { const hb = holder.bd; items.push({ t: "ring", id: "hring", x: hb.x, y: hb.y, z: hb.z + 2, r: 54 + 7 * Math.sin(t * 6), c: "#ffd23b", a: 0.85 }, { t: "ring", id: "hring2", x: hb.x, y: hb.y, z: hb.z + 2, r: 36 + 5 * Math.sin(t * 6 + 2), c: "#fff3a8", a: 0.6 }); items.push({ t: "text", id: "hpts", x: hb.x, y: hb.y, z: hb.z + 150, v: "👑 " + Math.floor(holder.pts) + " pts", c: "#ffe27a", s: 30 }); }
+      S.pawns((p) => { const chasing = holder && p !== holder && Math.hypot(p.bd.x - holder.bd.x, p.bd.y - holder.bd.y) < 260; return { n: p.name + (p === holder ? "" : " " + Math.floor(p.pts)), st: p === holder && immune > 0 ? "win" : undefined, mood: p === holder ? "happy" : chasing ? "angry" : "" }; }).forEach((p) => items.push(p));
       const best = S.P.slice().sort((a, b) => b.pts - a.pts)[0];
       return { w: SIZE, h: SIZE, items, hud: { title: phase === "pre" ? "Prépare-toi" : holder ? (holder.name + " porte la couronne") : "La couronne attend au milieu", timer: phase === "play" ? Math.max(0, DUR - t) : null, chips: [{ text: best && best.pts >= 1 ? "En tête " + best.name + " " + Math.floor(best.pts) : "Personne n'a encore marqué" }] } };
     },

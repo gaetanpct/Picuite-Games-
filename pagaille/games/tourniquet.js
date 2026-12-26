@@ -48,13 +48,13 @@ exports.create = function (ctx) {
       S.alive().forEach((p) => {
         const b = p.bd; p.inv = Math.max(0, p.inv - dt);
         // pièces
-        for (let i = coins.length - 1; i >= 0; i--) { const c = coins[i]; if (t - c.born < 0.5) continue; if (Math.hypot(c.x - b.x, c.y - b.y) < 34 && b.z < 60) { p.coins += c.v; coins.splice(i, 1); ctx.snd("coin"); ctx.fx("puff", c.x, c.y, 10, "#ffd23b"); } }
+        for (let i = coins.length - 1; i >= 0; i--) { const c = coins[i]; if (t - c.born < 0.5) continue; if (Math.hypot(c.x - b.x, c.y - b.y) < 34 && b.z < 60) { p.coins += c.v; coins.splice(i, 1); ctx.snd("coin"); ctx.fx("puff", c.x, c.y, 10, "#ffd23b"); ctx.fx("coin", c.x, c.y, 24, ""); } }
         // barres, un joueur au ras du sol est fauché
         if (p.inv > 0 || b.z > BAR_H + 4) return;
         bars.forEach((bar) => { if (!bar.on || p.inv > 0) return; const h = barHit(bar, b); if (!h) return;
           const sg = Math.sign(bar.w); const tx = -Math.sin(bar.a) * sg, ty = Math.cos(bar.a) * sg; const f = 300 + 90 * speedUp();
           b.vx = tx * f + (b.x - CX) / h.r * 110; b.vy = ty * f + (b.y - CY) / h.r * 110; b.vz = 380; b.stun = 0.5; p.inv = 0.8; p.hits++;
-          ctx.snd("bump"); ctx.shake(1); ctx.fx("puff", b.x, b.y, 10, "");
+          ctx.snd("bump"); ctx.shake(1); ctx.fx("puff", b.x, b.y, 10, ""); ctx.fx("hit", b.x, b.y, 24, "#ffd0a0");
           const lost = Math.min(p.coins, 2); p.coins -= lost; for (let k = 0; k < lost; k++) spawnCoin(b.x + (rnd() - 0.5) * 120, b.y + (rnd() - 0.5) * 120);
         });
       });
@@ -64,12 +64,25 @@ exports.create = function (ctx) {
     },
     scene() {
       const items = tiles.map((q) => ({ t: "box", id: q.id, x: q.b.x, y: q.b.y, z: -40, w: TS - 3, d: TS - 3, h: 40, c: (Math.round((q.b.x - CX) / TS) + Math.round((q.b.y - CY) / TS)) % 2 ? "#3fb8a8" : "#36a598" }));
-      items.push({ t: "cyl", id: "hub", x: CX, y: CY, z: 0, r: 40, h: 60, c: "#ffd23b" });
-      return { w: WORLD, h: WORLD, cam: { tilt: 62, fov: 40, pad: 1.05, c: [CX, CY + 20], ht: 40 }, env: { sky: ["#1b3a5a", "#7fd0ff"], fog: "#2a5a88", fogN: 80, fogF: 280, ground: { c: "#123a5a", m: "water", z: -300 }, lt: { h: ["#ffffff", "#6a8ab0"], hi: 1, d: "#fff4dd", di: 1, dir: [-0.3, 1, 0.45] } }, items };
+      items.push({ t: "cyl", id: "hub", x: CX, y: CY, z: 0, r: 40, h: 60, c: "#ffd23b" }, { t: "cyl", id: "rim", x: CX, y: CY, z: -52, r: R0 + 26, h: 14, c: "#f2c14e", m: "neon", ns: 1 });
+      // décor, des bouées et des icebergs sur la mer tout autour. Aucun hasard
+      for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.2; items.push({ t: "deco", kind: "buoy", x: CX + Math.cos(a) * (R0 + 230), y: CY + Math.sin(a) * (R0 + 230), z: -300, s: 2.4 }); }
+      for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.9; items.push({ t: "deco", kind: "iceberg", x: CX + Math.cos(a) * (R0 + 520), y: CY + Math.sin(a) * (R0 + 520), z: -300, s: 3.6, rot: i }); }
+      return { w: WORLD, h: WORLD, cam: { tilt: 62, fov: 40, pad: 1.05, c: [CX, CY + 20], ht: 40 }, env: { sky: ["#1b3a5a", "#7fd0ff"], fog: "#2a5a88", fogN: 80, fogF: 280, amb: { k: "sparkles", n: 90, c: ["#ffffff", "#bfe9ff"], s: 0.22 }, ground: { c: "#123a5a", m: "water", z: -300 }, lt: { h: ["#ffffff", "#6a8ab0"], hi: 1, d: "#fff4dd", di: 1, dir: [-0.3, 1, 0.45] } }, items };
     },
     frame() {
       const items = [];
-      bars.forEach((bar, i) => { if (!bar.on) return; const mx = CX + Math.cos(bar.a) * bar.len / 2, my = CY + Math.sin(bar.a) * bar.len / 2; items.push({ t: "box", id: "bar" + i, x: mx, y: my, z: 0, w: bar.len, d: BAR_W, h: BAR_H, rot: bar.a, c: i ? "#ff5d8f" : "#ff8a1f", sm: 0 }); });
+      bars.forEach((bar, i) => {
+        const cc = i ? "#ff5d8f" : "#ff8a1f"; const tx = CX + Math.cos(bar.a) * bar.len, ty = CY + Math.sin(bar.a) * bar.len;
+        if (!bar.on) {
+          // la deuxième barre est annoncée par un halo qui pulse pendant les trois secondes avant son départ
+          if (i === 1 && phase === "play" && t > 9) { const k = Math.min(1, (t - 9) / 3); items.push({ t: "beam", id: "ann", x: CX, y: CY, z: 6, x2: tx, y2: ty, z2: 6, w: 54, c: cc, a: (0.12 + 0.3 * k) * (0.6 + 0.4 * Math.sin(t * (6 + 10 * k))) }); items.push({ t: "ring", id: "annr", x: tx, y: ty, z: 4, r: 40 + 14 * Math.sin(t * 9), c: cc, a: 0.7 * k }); }
+          return;
+        }
+        const mx = CX + Math.cos(bar.a) * bar.len / 2, my = CY + Math.sin(bar.a) * bar.len / 2;
+        items.push({ t: "box", id: "bar" + i, x: mx, y: my, z: 0, w: bar.len, d: BAR_W, h: BAR_H, rot: bar.a, c: cc, sm: 0, em: "#ffffff", ea: 0.28, ep: 6 });
+        items.push({ t: "beam", id: "halo" + i, x: CX, y: CY, z: 5, x2: tx, y2: ty, z2: 5, w: 70, c: cc, a: 0.2 });
+      });
       coins.forEach((c) => items.push({ t: "coin", id: c.id, x: c.x, y: c.y, z: 0 }));
       S.pawns((p) => ({ n: p.name + (p.coins ? "  🪙" + p.coins : ""), st: p.inv > 0.5 ? "hit" : undefined })).forEach((p) => items.push(p));
       const best = S.P.slice().sort((a, b) => b.coins - a.coins)[0];

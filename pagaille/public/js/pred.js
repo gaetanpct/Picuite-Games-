@@ -12,7 +12,7 @@
   P.reset = function () { P.on = false; world = null; body = null; dynMap = {}; sp = -1; P.dead = false; P.fin = false; evq = []; P.yawOff = 0; P.hgOff = 0; P.yawInit = false; };
   P.setScene = function (sc, opts) {
     P.reset(); if (!sc || !sc.pred || !PL) return; const pr = sc.pred; world = new PL.World();
-    pr.ph.forEach((a) => { const b = world.add({ x: a[0], y: a[1], z: a[2], w: a[3], d: a[4], h: a[5], rot: a[6], e: a[7] }); if (a.length > 8) b.belt = [a[8], a[9]]; });
+    pr.ph.forEach((a) => { const b = world.add({ x: a[0], y: a[1], z: a[2], w: a[3], d: a[4], h: a[5], rot: a[6], e: a[7] }); if (a.length > 8) { if (a[8] || a[9]) b.belt = [a[8], a[9]]; if (a[10]) b.ice = a[10]; if (a[11]) b.bounce = a[11]; } });
     (pr.zones || []).forEach((z) => world.zones.push({ x: z[0], y: z[1], w: z[2], d: z[3], rot: z[4], z0: z[5], z1: z[6], fx: z[7], fy: z[8], off: false }));
     cfg = Object.assign({}, pr.cfg); kill = pr.kill || -260; assist = !opts || opts.jumpAssist !== false; P.on = true;
   };

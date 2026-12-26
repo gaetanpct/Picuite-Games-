@@ -8,20 +8,24 @@ const U = require("./pg-util.js");
 // prépare les joueurs et la boucle de mise à jour. o { spawn(i,n) -> {x,y,z,face}, body, killZ, shove }
 exports.setup = function (ctx, world, cfg, o) {
   o = o || {}; let t = 0; const falls = []; let lastFall = -9;
+  // la place de départ de chacun est tirée au hasard à chaque manche, pour que le premier de la liste ne soit jamais avantagé
+  const seat = ctx.players.map((m, i) => i); for (let i = seat.length - 1; i > 0; i--) { const j = Math.floor(ctx.rnd() * (i + 1)); const tmp = seat[i]; seat[i] = seat[j]; seat[j] = tmp; }
   const P = ctx.players.map((m, i) => {
-    const sp = o.spawn(i, ctx.n); const bd = Plat.body(sp.x, sp.y, sp.z, o.body); bd.face = sp.face || 0;
+    const sp = o.spawn(seat[i], ctx.n); const bd = Plat.body(sp.x, sp.y, sp.z, o.body); bd.face = sp.face || 0;
     return { id: m.id, k: m.color, name: m.name, bd, dead: false, deadAt: 0, score: 0, ex: {} };
   });
   const S = { P, falls, world, cfg };
   Object.defineProperty(S, "t", { get() { return t; } });
-  S.alive = () => P.filter((p) => !p.dead);
+  // l'ordre de traitement est aussi tiré au hasard, pour que les égalités (deux joueurs qui touchent la même chose en même temps) ne favorisent jamais la même place
+  const order = P.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(ctx.rnd() * (i + 1)); const tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
+  S.alive = () => order.filter((p) => !p.dead);
   S.byId = (id) => P.find((p) => p.id === id);
   // marque un joueur comme éliminé. les chutes proches dans le temps forment une égalité
   S.kill = function (p, kind) {
     if (p.dead) return; p.dead = true; p.deadAt = t; p.bd.alive = false; const b = p.bd;
     if (t - lastFall > 0.45 || !falls.length) falls.push([p.id]); else falls[falls.length - 1].push(p.id); lastFall = t;
     if (kind === "lava") { ctx.fx("lavasplash", b.x, b.y, b.z, "#ff7a1a"); ctx.snd("burn"); } else if (kind === "void" || kind == null) { ctx.fx("splash", b.x, b.y, o.killZ != null ? o.killZ : -180, "#bfe9ff"); ctx.snd("splash"); } else if (kind === "boom") { ctx.fx("boom", b.x, b.y, b.z, "#ffb347"); ctx.snd("boom"); }
-    ctx.shake(1.2);
+    ctx.fx("focus", b.x, b.y, b.z, ""); ctx.shake(1.2);
   };
   // petite poussée entre joueurs, on écarte les voisins sans les éjecter d'un coup
   S.push = function (p) {

@@ -35,6 +35,16 @@
     scream() { tone(980, 0.7, "sawtooth", 0.05, 0, 260); tone(1010, 0.7, "triangle", 0.04, 0.02, 270); },
     grab() { noise(0.08, 0.1, 0, 2200); tone(420, 0.08, "triangle", 0.07, 0, 300); },
     stab() { tone(900, 0.08, "sawtooth", 0.09, 0, 200); noise(0.1, 0.08, 0, 2500); },
+    spring() { tone(200, 0.28, "sine", 0.12, 0, 820); tone(300, 0.2, "triangle", 0.05, 0.04, 1100); },
+    slide() { noise(0.35, 0.05, 0, 5000); },
+    cheer() { noise(0.9, 0.07, 0, 3800); [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, "triangle", 0.06, 0.1 + i * 0.09)); },
+    pop() { tone(760, 0.06, "sine", 0.1, 0, 220); },
+    cash() { tone(1568, 0.08, "square", 0.05); tone(2093, 0.16, "square", 0.05, 0.07); noise(0.05, 0.04, 0.02, 6000); },
+    drum() { tone(120, 0.14, "sine", 0.16, 0, 45); noise(0.05, 0.05, 0, 1200); },
+    tada() { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.12, "triangle", 0.09, i * 0.08)); tone(1046, 0.5, "triangle", 0.11, 0.34); tone(784, 0.5, "triangle", 0.07, 0.34); },
+    buzz() { tone(150, 0.28, "sawtooth", 0.08, 0, 100); tone(158, 0.28, "square", 0.04, 0.01, 104); },
+    ding() { tone(1318, 0.22, "sine", 0.09); tone(1976, 0.3, "sine", 0.04, 0.02); },
+    swipe() { noise(0.12, 0.06, 0, 4200); tone(500, 0.1, "triangle", 0.04, 0, 900); },
   };
   window.PgSound = {
     play(name) { const f = defs[name]; if (!f) return; const now = performance.now(); if (last[name] && now - last[name] < 70) return; last[name] = now; try { f(); } catch (e) { /* rien */ } },

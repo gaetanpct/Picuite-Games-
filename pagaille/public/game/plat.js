@@ -62,7 +62,9 @@ function step(world, b, inp, dt, cfgIn) {
   if (world.zones && world.zones.length) for (let i = 0; i < world.zones.length; i++) { const zn = world.zones[i]; if (zn.off || b.z > zn.z1 || b.z + b.hgt < zn.z0 || !over(zn, b.x, b.y, 0)) continue; b.vx += zn.fx * dt; b.vy += zn.fy * dt; }
   b.diveCd = Math.max(0, b.diveCd - dt); b.dive = Math.max(0, b.dive - dt);
   // accélération horizontale
-  const acc = (b.grounded ? cfg.accG : cfg.accA) * cfg.friction * (b.fric == null ? 1 : b.fric) * (b.dive > 0 ? 0.25 : 1);
+  // une surface glissante (glace, toboggan) réduit l'adhérence, ice vaut la part d'adhérence qui reste
+  const slip = b.grounded && b.ground && b.ground.ice ? b.ground.ice : 1;
+  const acc = (b.grounded ? cfg.accG : cfg.accA) * cfg.friction * (b.fric == null ? 1 : b.fric) * slip * (b.dive > 0 ? 0.25 : 1);
   const mv = b.maxVOver || cfg.maxV; const tx = ix * mv, ty = iy * mv;
   const ax = tx - b.vx, ay = ty - b.vy; const al = Math.hypot(ax, ay); const lim = acc * dt;
   if (al > lim) { b.vx += ax / al * lim; b.vy += ay / al * lim; } else { b.vx = tx; b.vy = ty; }
@@ -107,6 +109,8 @@ function step(world, b, inp, dt, cfgIn) {
   const was = b.grounded;
   if (landed) {
     b.z = landed.z + landed.h; if (b.vz < -260 && !was) b.ev.push("land");
+    // un tremplin élastique renvoie en l'air dès qu'on le touche, plus fort si on retombe dessus de haut
+    if (landed.bounce) { b.vz = landed.bounce + Math.min(160, Math.max(0, -b.vz) * 0.12); b.grounded = false; b.ground = null; b.jumps = 1; b.cut = true; b.coyote = 0; b.ev.push("spring"); b.gz = landed.z + landed.h; if (landed.hit) landed.hit(b); return b.ev; }
     // chute molle, on rebondit un peu après une grande chute
     if (cfg.flop && b.vz < -cfg.flop && !was) { b.vz = 190; b.grounded = false; b.ground = null; b.jumps = 1; b.ev.push("flop"); b.stun = Math.max(b.stun, 0.22); if (landed.hurt) landed.hurt(b); b.gz = landed.z + landed.h; return b.ev; }
     b.vz = 0; b.grounded = true; b.ground = landed; b.jumps = 0; b.airT = 0; b.lastGround = b.z;

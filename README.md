@@ -2745,3 +2745,161 @@ Le plateau de Goliathicus n'est plus une grille plate avec des pastilles émoji.
 - README.md, modifié.
 - Par prudence, le ZIP reprend aussi les fichiers de la v92, zoomalou/public/js/pbr.js, rally.js, game.js, zoomalou/public/game/car.js, rules.js, track.js, zoomalou/public/index.html, zoomalou/zoom-bot.js, zoom-game.js et les deux modèles suv.glb et truck.glb. Les déposer une seconde fois ne change rien si la v92 est déjà en ligne.
 - Rien à supprimer.
+
+## Quatre-vingt-quatorzième mise à jour, le rallye devient une seule longue route sans barrière
+
+### Ce qui change
+- Zoomalou. Le rallye n'est plus un circuit avec des réglages en plus. C'est maintenant une seule longue route, sans aucune barrière, qui traverse plusieurs zones. Les circuits normaux ne changent pas.
+- Trois zones pour cette étape. La forêt, la campagne et la montagne. Elles se suivent dans un ordre tiré au hasard, mais seulement entre zones qui vont ensemble. La forêt va avec la campagne et la montagne, et la campagne va avec la montagne. Il n'y a pas de zone de sable, comme tu l'as demandé.
+- Le nombre de zones dépend de la taille du parcours. Deux zones pour les tailles 1 et 2, trois pour la 3, quatre pour la 4, cinq pour la 5. La longueur va de 1 km à 5,2 km.
+- La forêt est un chemin de terre étroit avec de petites bosses, des troncs énormes en travers sur près de la moitié de la route, des flaques d'eau ou de boue à traverser ou à éviter, et des gués. L'eau est dessinée avec les reflets de l'eau, la boue est sombre et luisante.
+- La campagne est une route de bitume large et rapide, avec une ligne au milieu, des haies, des poteaux, des granges et des meules.
+- La montagne est un chemin de gravier avec des montées, des lacets plus ouverts, des rochers, des sapins, un talus d'un côté et une pente de l'autre. On ne tombe pas, il n'y a pas de vide.
+- Sans barrière, le bord de la route ralentit un peu et fait glisser plus. Plus on s'éloigne, plus on ralentit, jusqu'à presque s'arrêter vers 25 mètres du bord. À 38 mètres du bord, une limite invisible empêche d'aller plus loin. On revient au dernier point de contrôle avec la touche Maj, comme avant.
+- Le terrain autour de la route a un vrai relief, et la voiture le suit. Les arbres, les rochers, les haies et les poteaux proches de la route arrêtent la voiture, avec des cercles de choc invisibles.
+- L'éclairage, la brume et les couleurs changent en douceur d'une zone à l'autre.
+- Les trois modes sont gardés, essence, chrono et tous ensemble. Le retour au dernier point de contrôle aussi. Il y a un point de contrôle environ tous les 300 à 450 mètres, et un à chaque changement de zone.
+- Dans le salon, l'option des biomes du rallye s'appelle maintenant Zones du chemin, avec un texte d'aide refait. Par défaut, les trois zones sont cochées.
+- Les robots roulent sur ces routes. Ils savent contourner les troncs, ralentir sur le gravier et la boue, et ils finissent toutes les courses.
+- Le serveur envoyait le parcours au navigateur avec des tableaux que le navigateur ne retrouvait pas comme des tableaux. Je l'ai vu dans une vraie partie, la lumière de zone plantait et une partie du terrain était cassée. Le serveur envoie maintenant des tableaux simples pour le rallye, avec exactement les mêmes valeurs. Les circuits ne sont pas touchés.
+- Pour alléger l'affichage, le décor du rallye est découpé en carrés de 128 mètres, et les carrés au-delà de la brume ne sont plus dessinés. L'image demande environ 160 000 triangles, contre 740 000 sans ce découpage et 557 000 pour un circuit normal de la même taille.
+
+### Tests faits
+- Circuits. 150 circuits de toutes tailles, générés avec le code de la v93 et avec le nouveau code, sont identiques. 12 courses de robots sur circuit donnent exactement les mêmes temps.
+- Robots sur le nouveau rallye. 126 courses avec les quatre voitures, les quatre niveaux, les zones seules, par deux et à trois, trois difficultés et trois tailles. Les 126 sont finies. Pour chaque course, je rejoue les commandes sur le parcours tel que le navigateur le reçoit, le temps est identique au millième près.
+- Courses des quatre voitures sur les tailles 3, 4 et 5. Toutes finies, sans retour forcé, au plus un choc.
+- Vitesses moyennes des robots. Environ 105 km par heure en forêt, 120 en montagne, 180 en campagne avec les voitures les plus rapides. Les robots ont fini une forêt seule 8 fois sur 8.
+- Vraie partie solo dans le navigateur, avec deux robots, dans les trois modes. Aucune erreur dans la console.
+- Une course du joueur conduite avec les commandes d'un robot a été acceptée par le serveur. Temps du joueur 32,26 s, premier du classement.
+- Captures de la forêt, de la campagne, de la montagne, d'un passage de zone, d'un tronc, d'une flaque d'eau, d'une flaque de boue et d'un gué.
+
+### Ce que je n'ai pas pu vérifier
+- La vitesse d'affichage sur ton PC. J'ai mesuré le nombre de triangles, pas le nombre d'images par seconde sur ta machine.
+- Une partie en ligne avec plusieurs vrais joueurs. Je n'ai testé qu'un joueur seul avec des robots.
+- La difficulté ressentie à la main. Je n'ai conduit qu'avec des robots et des commandes enregistrées.
+- Le réglage des robots sur ces nouvelles routes. Les niveaux se suivent bien, mais je n'ai pas refait toute la mesure d'équilibre.
+- Les panneaux et les spectateurs du départ et de l'arrivée ne bloquent pas la voiture.
+
+### Libertés prises
+- La montagne est la troisième zone, c'est mon choix. Tu en avais cité plusieurs, j'ai gardé celle qui va bien avec la forêt et la campagne.
+- J'ai retiré du rallye les barrières en bois, les bottes de paille et les foules dans les virages, qui n'ont plus de sens sans circuit.
+- Les arbres, rochers, haies et poteaux proches de la route arrêtent la voiture. Tu ne l'avais pas dit, mais sans barrière il fallait bien qu'ils comptent.
+- La forêt est plus lente que la campagne, environ 105 km par heure contre 180. Les troncs, les bosses et la terre l'imposent. Dis-moi si tu veux plus vite.
+- Les anciens biomes du rallye, jungle, dunes, neige et orage, ne sont plus utilisés par le rallye. Ils restent dans le code, sans effet.
+- Les robots frottent parfois un tronc, jusqu'à une soixantaine de chocs dans un cas, sans jamais être bloqués.
+
+### À faire ensuite
+- Étape 3, la falaise avec un vrai vide, des chutes et un retour à la porte, puis la neige.
+- Ton avis sur la vitesse, le relief et la taille des troncs.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v93 est déjà déposée. Sinon, dépose d'abord le ZIP de la v93.
+- zoomalou/public/game/chemin.js, nouveau.
+- zoomalou/public/js/chemin3d.js, nouveau.
+- zoomalou/public/game/car.js, modifié.
+- zoomalou/public/game/rules.js, modifié.
+- zoomalou/public/game/track.js, modifié.
+- zoomalou/public/js/rally.js, modifié.
+- zoomalou/public/js/render.js, modifié.
+- zoomalou/public/index.html, modifié.
+- zoomalou/zoom-bot.js, modifié.
+- zoomalou/zoom-game.js, modifié.
+- README.md, modifié.
+- Rien à supprimer.
+
+## Quatre-vingt-quinzième mise à jour, la falaise et la neige arrivent dans le rallye
+
+### Ce qui change
+- Zoomalou, rallye. Deux nouvelles zones s'ajoutent à la forêt, la campagne et la montagne. La falaise et la neige. Les circuits normaux ne changent pas.
+- La falaise est une route de bitume qui longe un vrai vide. D'un côté il y a une paroi qui monte, de l'autre il n'y a plus rien. Le côté du vide est tiré au hasard à chaque falaise. Le bord de la route reste plat sur une trentaine de centimètres, puis le sol disparaît et on voit la vallée au loin dans la brume.
+- Si la voiture passe dans le vide, elle tombe. Quand elle est environ 16 mètres sous la route, elle revient à la dernière porte. Dans mes tests, cela prend moins de 2 secondes. Le chrono continue de tourner pendant ce temps. Le message Retour au point de contrôle s'affiche.
+- En falaise, il y a une porte environ tous les 210 mètres, en plus des portes habituelles, pour que la chute ne coûte pas trop cher.
+- Du côté de la paroi, il n'y a pas de chute. La pente monte et la voiture finit par s'y arrêter. On revient à la dernière porte avec la touche Maj, comme partout dans le rallye.
+- La neige est un chemin de neige tassée avec deux ornières sombres, des bords clairs et des sapins chargés de neige. La voiture accroche moins et va un peu moins vite, environ 4 pour cent de moins. Le bord de la route ralentit et fait glisser, comme dans les autres zones.
+- La neige cache des plaques de glace, environ une par kilomètre, longues de 14 à 28 mètres, bleutées. Sur la glace la voiture glisse beaucoup plus.
+- Les zones se suivent toujours dans un ordre tiré au hasard, mais seulement entre zones qui vont ensemble. La falaise va avec la campagne et la montagne. La neige va seulement avec la montagne. Si tu coches des zones qui ne vont pas ensemble, le générateur les enchaîne quand même, par exemple forêt puis neige. Si tu coches la neige avec d'autres zones et sans la montagne, la neige peut ne pas apparaître.
+- Le texte d'aide de l'option Zones du chemin parle maintenant de la falaise et de la neige. Par défaut, les cinq zones sont cochées. Les parcours tirés avec une même graine ne sont donc plus les mêmes que ceux de la v94.
+- Les robots roulent sur la falaise et la neige. Sur la falaise, ils gardent plus de marge du côté du vide et ne tombent pas.
+- Correction d'un défaut de la v94. Les arbres, rochers et haies prenaient la palette de la première zone du parcours, même plus loin sur une autre zone. Chaque élément du décor suit maintenant la couleur de sa zone.
+- Le serveur envoie toujours des tableaux simples pour le rallye. Les nouvelles données de vide sont converties de la même façon, avec exactement les mêmes valeurs.
+- Affichage. Pour un parcours de taille 3, l'image demande environ 130 000 triangles en falaise et 184 000 en neige, avec 94 et 68 appels de dessin. La v94 annonçait environ 160 000 triangles pour les trois premières zones.
+
+### Tests faits
+- Circuits. 150 circuits de toutes tailles sont identiques à la v93, et un second jeu de 48 contrôles sur circuit aussi.
+- Robots sur la falaise seule et sur la neige seule, trois parcours et deux voitures chacun. Les 12 courses sont finies, sans chute et sans choc. Vitesse moyenne environ 160 km par heure en falaise et 115 en neige.
+- Robots de bas niveau en falaise, 24 courses avec deux niveaux, trois voitures et quatre parcours. Les 24 sont finies, sans chute et sans choc.
+- Campagne de 63 courses sur sept jeux de zones avec falaise et neige, trois difficultés, trois tailles, quatre voitures et quatre niveaux. Les 63 sont finies. Pour chaque course, je rejoue les commandes sur le parcours tel que le navigateur le reçoit, le temps est identique.
+- Même campagne de 63 courses sur les trois anciennes zones, pour vérifier qu'il n'y a pas de régression. Les 63 sont finies, aucun écart de rejeu. Un cas isole encore une soixantaine de chocs, la forêt seule en taille 1 avec le terrier niveau moyen, comme dans la v94, sans blocage.
+- Chute dans le vide. Une voiture lancée vers le vide reste 1,3 seconde en l'air, tombe de 15,8 mètres, puis revient à la porte. Lancée vers la paroi, elle ne tombe pas et s'arrête en montant la pente. Je l'ai refait dans une vraie partie du navigateur sur une falaise. La voiture est revenue à la porte après 1,4 seconde, le message s'est affiché et la console n'avait aucune erreur.
+- Vraie partie solo dans le navigateur avec les cinq zones cochées, en chrono, avec deux robots, sans erreur dans la console. Une autre en mode essence sur une falaise seule, sans erreur.
+- Accord du navigateur et du serveur. Je prends les commandes réellement jouées par le navigateur sur une course neige puis montagne, et sur une course entièrement en falaise, puis je les rejoue avec le code du serveur. Les 250 premières images sont identiques, sauf la toute dernière de la falaise, à cause d'un pas de décalage dans mon script de test.
+- Captures de la falaise avec le vide, du passage campagne vers falaise, de la neige, du passage montagne vers neige.
+
+### Ce que je n'ai pas pu vérifier
+- La vitesse d'affichage sur ton PC. J'ai mesuré le nombre de triangles, pas le nombre d'images par seconde.
+- Une partie en ligne avec plusieurs vrais joueurs. Je n'ai testé qu'un joueur seul avec des robots.
+- Une course entière sur falaise ou neige validée par le serveur avec les commandes d'un robot. Sur les anciennes zones cela marche, sur la falaise la voiture du test s'est écartée du trajet du robot et n'a pas fini. Je n'ai donc comparé que les images, comme décrit plus haut.
+- Le mode tous ensemble n'a pas été relancé dans une vraie partie pour cette étape.
+- La difficulté ressentie à la main, en particulier le bord du vide, la glace et la glisse de la neige. Je n'ai conduit qu'avec des robots et des commandes enregistrées.
+- Le réglage des robots sur ces deux zones. Ils finissent tout, mais je n'ai pas refait la mesure d'équilibre entre les niveaux.
+- Le détail de la paroi vue de près. Je n'ai regardé que la route, le vide et la vallée.
+
+### Défauts connus
+- Au loin, de grosses montagnes de fond semblent flotter au dessus de la brume, surtout autour de la falaise. C'est un défaut de décor, sans effet sur le jeu.
+- Au passage montagne vers neige, une pente brune très raide apparaît d'un côté. Je l'ai jugée acceptable.
+- Du côté de la paroi en falaise, la voiture peut se retrouver coincée sur la pente. Il faut alors utiliser la touche Maj.
+
+### Libertés prises
+- J'ai ajouté les plaques de glace dans la neige. Tu ne les avais pas demandées, mais une neige qui glisse seulement un peu aurait été fade.
+- J'ai autorisé la falaise à côté de la montagne, en plus de la campagne. Je n'ai pas autorisé la neige à côté de la forêt ni de la campagne, pour que les passages restent logiques.
+- J'ai réutilisé l'ancien décor de neige du rallye comme zone, et le code des anciennes zones jungle, dunes et orage reste sans effet.
+- J'ai fixé la limite de chute à 16 mètres sous la route, et le retour à la porte se fait tout seul, sans touche.
+- J'ai ajouté une porte tous les 210 mètres en falaise. Les autres zones gardent leur rythme.
+- Les arbres, les rochers et les poteaux ne sont pas posés du côté du vide.
+
+### À faire ensuite
+- Ton avis sur la falaise, la glisse de la neige, la taille de la limite de chute et la fréquence de la glace.
+- Réglage des robots et équilibre des niveaux sur les cinq zones.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v94 est déjà déposée. Sinon, dépose d'abord le ZIP de la v94.
+- zoomalou/public/game/chemin.js, modifié.
+- zoomalou/public/game/car.js, modifié.
+- zoomalou/public/game/rules.js, modifié.
+- zoomalou/public/game/track.js, modifié.
+- zoomalou/public/js/chemin3d.js, modifié.
+- zoomalou/public/js/render.js, modifié.
+- zoomalou/zoom-bot.js, modifié.
+- README.md, modifié.
+- Rien à supprimer.
+
+## Quatre-vingt-seizième mise à jour, Goliathicus se dézoome
+
+### Ce qui change
+- Goliathicus. Tu peux maintenant dézoomer beaucoup plus. La limite de la molette et du pincement passe de 1,9 fois à 3,2 fois le cadrage de base.
+- Un nouveau bouton en forme de télescope s'ajoute à droite du plateau, juste au dessus du bouton des graphismes. Il change le cadrage de départ entre Serré, Normal et Large. Serré est l'ancien cadrage. Normal est un peu plus large, c'est le choix par défaut, il évite que les bords de la croix touchent l'écran à quatre joueurs. Large laisse de la marge tout autour. Le choix est gardé d'une partie à l'autre.
+- Le cadrage choisi sert aussi pour le bouton qui recentre la vue et pour le double clic sur le plateau.
+- Le brouillard violet s'éclaircit quand on dézoome, pour que le plateau reste net et ne se noie pas dans la brume.
+- Le petit texte d'indice posé sur le plateau, par exemple Clique sur une pièce de ton camp, bloquait la molette et le glisser quand la souris passait dessus. Il laisse maintenant passer la souris.
+- Rien d'autre ne change. Les règles, les robots, les figurines et le zoom des duels sont les mêmes.
+
+### Tests faits
+- Partie à quatre joueurs dans un navigateur de test, avec les trois cadrages, le clic sur le bouton qui les fait tourner, le choix gardé après un rechargement de la page, et la molette au maximum du dézoom, y compris avec la souris sur le texte d'indice. Aucune erreur dans la console.
+- Partie à deux joueurs avec le cadrage Normal, image vérifiée.
+
+### Ce que je n'ai pas pu vérifier
+- Le pincement à deux doigts et le rendu sur un vrai téléphone.
+- Le duel animé avec les nouveaux cadrages, je n'ai pas joué de combat dans ce test.
+- Le rendu sur ton PC, mes tests tournent sans carte graphique.
+
+### Libertés prises
+- J'ai mis le cadrage dans un bouton à part plutôt que dans le bouton des graphismes, qui change déjà la qualité à chaque clic. Dis moi si tu préfères autre chose.
+- J'ai changé le cadrage par défaut. Il est un peu plus large qu'avant. Pour retrouver l'ancien, choisis Serré avec le bouton.
+- J'ai rendu le texte d'indice insensible à la souris, tu ne l'avais pas demandé, mais c'est ce qui bloquait la molette au milieu du plateau.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v95 est déjà déposée.
+- goliathicus/public/js/board3d.js, modifié.
+- goliathicus/public/style3d.css, modifié.
+- README.md, modifié.
+- Rien à supprimer.

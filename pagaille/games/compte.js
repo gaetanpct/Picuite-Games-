@@ -29,30 +29,59 @@ exports.create = function (ctx) {
     return { kind: "star", show, text: "Dans quel quart de l'écran était l'étoile ?", opts: QUAD, good: qd, star: cs[star], icon: "⭐" };
   }
   function newRound() { round++; q = make(kinds[(round - 1) % kinds.length]); P.forEach((p) => { p.pick = null; p.gain = 0; p.ex.t = null; }); phase = "show"; left = q.kind === "star" ? 2.4 * ctx.pace : SHOW_T; ctx.announce("Observe bien", 1200); ctx.snd("count"); }
-  function answer(p, i) { if (phase !== "ask" || p.pick != null || i < 0 || i >= q.opts.length) return; p.pick = i; p.at = clock; ctx.snd("vote"); if (i === q.good) { p.gain = Math.round(60 + 40 * Math.max(0, 1 - clock / ANS_T)); p.score += p.gain; p.right++; } }
-  function settle() { phase = "reveal"; left = 3.4; const first = P.filter((p) => p.pick === q.good).sort((a, b) => a.at - b.at)[0]; ctx.snd(first ? "reveal" : "lose"); if (first) ctx.announce(first.name + " est le plus rapide", 1800); else ctx.announce("Personne n'a trouvé", 1800); }
+  function answer(p, i) { if (phase !== "ask" || p.pick != null || i < 0 || i >= q.opts.length) return; p.pick = i; p.at = clock; ctx.snd("pop"); if (i === q.good) { p.gain = Math.round(60 + 40 * Math.max(0, 1 - clock / ANS_T)); p.score += p.gain; p.right++; } }
+  function settle() { phase = "reveal"; left = 3.4; const first = P.filter((p) => p.pick === q.good).sort((a, b) => a.at - b.at)[0]; ctx.snd(first ? "ding" : "buzz"); if (first) { ctx.announce(first.name + " est le plus rapide", 1800); first.fast = round; } else ctx.announce("Personne n'a trouvé", 1800); }
   const inst = {
     done: false,
     update(dt) {
       if (phase === "pre") { left -= dt; if (left <= 0) newRound(); return; }
       left -= dt;
-      if (phase === "show" && left <= 0) { phase = "hide"; left = 0.9; }
+      if (phase === "show" && left <= 0) { phase = "hide"; left = 0.9; ctx.snd("swipe"); }
       else if (phase === "hide" && left <= 0) { phase = "ask"; clock = 0; ctx.snd("go"); P.forEach((p) => { const sk = ctx.skill(p.id); const hard = q.kind === "count" || q.kind === "total" ? 0.1 : q.kind === "star" || q.kind === "row" ? 0.05 : 0; const right = rnd() < 0.5 + 0.45 * sk - hard; p.ex.t = 1.4 + rnd() * 4.2 * (1.15 - sk * 0.6); p.ex.i = right ? q.good : (q.good + 1 + Math.floor(rnd() * (q.opts.length - 1))) % q.opts.length; }); }
       else if (phase === "ask") {
-        clock += dt; P.forEach((p) => { if (p.pick == null && ctx.isBot(p.id) && clock >= p.ex.t) answer(p, p.ex.i); });
+        const c0 = clock; clock += dt; if (ANS_T - clock < 3.2 && Math.floor(ANS_T - clock) !== Math.floor(ANS_T - c0) && ANS_T - clock > 0) ctx.snd("tick"); P.forEach((p) => { if (p.pick == null && ctx.isBot(p.id) && clock >= p.ex.t) answer(p, p.ex.i); });
         if (P.every((p) => p.pick != null || !ctx.present(p.id)) || clock >= ANS_T) settle();
       } else if (phase === "reveal" && left <= 0) { if (round >= ROUNDS) inst.done = true; else newRound(); }
     },
     frame() {
-      const items = []; if (q && (phase === "show" || (q.after && (phase === "ask" || phase === "reveal")))) (phase === "show" ? q.show : q.after).forEach((it) => { const c = cellXY(it.cell); items.push({ t: "text", x: c.x, y: c.y + 14, v: it.e, s: 44 }); });
-      if (q && phase === "reveal" && !q.after) { if (q.kind === "star") { const c = cellXY(q.star); items.push({ t: "text", x: c.x, y: c.y + 14, v: "⭐", s: 54 }); } else q.show.forEach((it) => { const c = cellXY(it.cell); items.push({ t: "text", x: c.x, y: c.y + 14, v: it.e, s: 38 }); }); }
-      if (q && phase === "reveal" && q.after) { const gone = q.show.find((it) => !q.after.includes(it)); if (gone) { const c = cellXY(gone.cell); items.push({ t: "ring", x: c.x, y: c.y, r: 36, c: "#7ed957", w: 5 }); } }
-      if (phase === "ask" && q.kind === "star") { items.push({ t: "box", x: X0 + (COLS - 1) * DX / 2, y: Y0 + (ROWS - 1) * DY / 2, z: 0, w: 4, d: 360, h: 0, c: "#ffffff", a: 0.25 }, { t: "box", x: X0 + (COLS - 1) * DX / 2, y: Y0 + (ROWS - 1) * DY / 2, z: 0, w: 640, d: 4, h: 0, c: "#ffffff", a: 0.25 }); }
-      items.push({ t: "text", x: 360, y: 70, v: phase === "pre" ? "Prépare tes yeux" : phase === "show" ? "Observe bien" : phase === "hide" ? "Tout disparaît" : q.text, c: "#ffd23b", s: phase === "ask" || phase === "reveal" ? 30 : 38 });
-      if (phase === "ask") items.push({ t: "text", x: 360, y: 108, v: "Il te reste " + Math.max(0, Math.ceil(ANS_T - clock)) + " s", c: "#c8b8e8", s: 18 });
-      if (phase === "reveal") items.push({ t: "text", x: 360, y: 108, v: "Réponse, " + (q.kind === "star" ? q.opts[q.good] : q.opts[q.good]), c: "#9be37a", s: 24 });
-      const rows = P.slice().sort((a, b) => b.score - a.score); rows.forEach((p, i) => { const col = i % 4, row = Math.floor(i / 4); const x = 90 + col * 180, y = 520 + row * 40; items.push({ t: "text", x, y, v: p.name + " " + p.score, c: phase === "reveal" && p.pick === q.good ? "#9be37a" : phase === "ask" && p.pick != null ? "#ffd23b" : "#e8def8", s: 17 }); if (phase === "reveal" && p.gain) items.push({ t: "text", x, y: y + 18, v: "+" + p.gain, c: "#9be37a", s: 14 }); });
-      return { w: 720, h: 600, bg: "#142a3a", items, hud: { title: "Question " + Math.max(1, round) + " sur " + ROUNDS, chips: [{ text: phase === "ask" ? P.filter((p) => p.pick != null).length + " sur " + P.length + " ont répondu" : "Mémoire et coup d'oeil" }] } };
+      const items = []; const n = P.length;
+      const tgt = q && q.kind === "count" ? q.icon : q && q.kind === "most" ? q.opts[q.good] : q && q.kind === "twins" ? q.opts[q.good] : null;
+      // les cases du tableau, vides en fond, puis les tuiles qui apparaissent, se retournent et se révèlent
+      for (let c = 0; c < COLS * ROWS; c++) { const p0 = cellXY(c); items.push({ t: "panel", x: p0.x, y: p0.y, w: 68, h: 64, c: "#1d3b52", c2: "#183044", r: 12, hl: 0, sh: 0, a: 0.55 }); }
+      if (q) {
+        const list = phase === "show" ? q.show : q.after && (phase === "hide" || phase === "ask" || phase === "reveal") ? q.after : q.show;
+        const gone = q.after ? q.show.find((it) => !q.after.includes(it)) : null;
+        let flip = 1; if (phase === "hide") flip = q.after ? 1 : Math.max(0, left / 0.9); else if (phase === "ask") flip = q.after ? 1 : 0; else if (phase === "reveal") flip = q.after ? 1 : Math.min(1, (3.4 - left) / 0.45);
+        const show = phase === "show" || phase === "hide" || phase === "ask" || phase === "reveal";
+        if (show) list.forEach((it, i) => {
+          const c = cellXY(it.cell); const hit = phase === "reveal" && tgt != null && it.e === tgt; const star = q.kind === "star" && it.e === "⭐" && phase === "reveal";
+          items.push({ t: "card", id: "c" + round + "_" + it.cell, pop: phase === "show" ? 0.32 : 0, dl: phase === "show" ? (i % 20) * 0.035 : 0, x: c.x, y: c.y, w: 64, h: 60, v: it.e, flip, c: hit || star ? "#fff6c8" : "#f4f7fb", cb: "#4b3a8c", bd: hit || star ? "#ffd23b" : "", lift: 6, pulse: hit || star ? 0.07 : 0, pf: 9, sc: star ? 1.12 : 1 });
+        });
+        if (gone && (phase === "hide" || phase === "ask" || phase === "reveal")) { const c = cellXY(gone.cell); if (phase === "hide") items.push({ t: "card", x: c.x, y: c.y, w: 64, h: 60, v: gone.e, flip: 1, a: Math.max(0, left / 0.9), sc: Math.max(0.1, left / 0.9) }); if (phase === "reveal") { items.push({ t: "ring", x: c.x, y: c.y, r: 38, c: "#7ed957", w: 5 }); items.push({ t: "text", id: "gone" + round, pop: 0.45, x: c.x, y: c.y + 16, v: gone.e, s: 46 }); } }
+        if (phase === "reveal" && q.kind === "row") { const cy = Y0 + q.good * DY; items.push({ t: "panel", x: 360, y: cy, w: 650, h: 70, c: "#7ed957", a: 0.22, r: 16, hl: 0, sh: 0, bd: "#9be37a", bw: 3 }); }
+        if (phase === "reveal" && q.kind === "star") { const qx = q.good % 2, qy = Math.floor(q.good / 2); const mx = X0 + (COLS - 1) * DX / 2, my = Y0 + (ROWS - 1) * DY / 2; items.push({ t: "panel", x: qx ? (mx + (X0 + (COLS - 1) * DX + 45)) / 2 : (X0 - 45 + mx) / 2, y: qy ? (my + (Y0 + (ROWS - 1) * DY + 45)) / 2 : (Y0 - 45 + my) / 2, w: (X0 + (COLS - 1) * DX + 45 - (X0 - 45)) / 2 - 6, h: (Y0 + (ROWS - 1) * DY + 45 - (Y0 - 45)) / 2 - 6, c: "#7ed957", a: 0.2, r: 18, hl: 0, sh: 0, bd: "#9be37a", bw: 3 }); }
+        if (phase === "ask" && q.kind === "star") { items.push({ t: "box", x: X0 + (COLS - 1) * DX / 2, y: Y0 + (ROWS - 1) * DY / 2, z: 0, w: 4, d: 360, h: 0, c: "#ffffff", a: 0.25 }, { t: "box", x: X0 + (COLS - 1) * DX / 2, y: Y0 + (ROWS - 1) * DY / 2, z: 0, w: 640, d: 4, h: 0, c: "#ffffff", a: 0.25 }); }
+        if (phase === "reveal" && q.kind === "absent") items.push({ t: "text", id: "abs" + round, pop: 0.45, x: 360, y: 300, v: q.opts[q.good], s: 90, sh: 4 });
+      }
+      // titre, minuteur et consignes
+      const title = phase === "pre" ? "Prépare tes yeux" : phase === "show" ? "Observe bien" : phase === "hide" ? "Tout disparaît" : q.text;
+      items.push({ t: "text", x: 360, y: 58, v: title, c: "#ffd23b", s: phase === "ask" || phase === "reveal" ? 28 : 38, sh: 3, mw: 680 });
+      if (phase === "show") items.push({ t: "bar", id: "tm", x: 360, y: 84, w: 420, h: 10, v: left / (q.kind === "star" ? 2.4 * ctx.pace : SHOW_T), c: "#4dd2ff", c2: "#7ed9c8" });
+      if (phase === "ask") { const u = Math.max(0, 1 - clock / ANS_T); items.push({ t: "bar", id: "tm", x: 360, y: 84, w: 420, h: 10, v: u, c: u < 0.3 ? "#ff6a6a" : "#7ed957", c2: u < 0.3 ? "#ff9a6a" : "#ffd23b", sm: 20 }); items.push({ t: "text", x: 360, y: 108, v: "Il te reste " + Math.max(0, Math.ceil(ANS_T - clock)) + " s", c: u < 0.3 ? "#ff9a9a" : "#c8b8e8", s: 17, pulse: u < 0.3 ? 0.06 : 0, pf: 10 }); }
+      if (phase === "reveal") items.push({ t: "text", id: "ans" + round, pop: 0.4, x: 360, y: 100, v: "Réponse, " + q.opts[q.good], c: "#9be37a", s: 24, sh: 3 });
+      // les joueurs, un petit panneau chacun
+      const rows = P.slice().sort((a, b) => b.score - a.score);
+      rows.forEach((p, i) => {
+        const col = i % 4, row = Math.floor(i / 4); const x = 98 + col * 174, y = 492 + row * 44; const good = phase === "reveal" && q && p.pick === q.good; const bad = phase === "reveal" && q && p.pick != null && p.pick !== q.good; const done = phase === "ask" && p.pick != null;
+        items.push({ t: "panel", x, y, w: 164, h: 38, c: good ? "#2e7d4a" : bad ? "#7a2e3a" : done ? "#4a3a8a" : "#233d55", c2: good ? "#1f5c36" : bad ? "#521e28" : done ? "#33286a" : "#1a2f44", r: 14, hl: 0, gl: good ? "#9be37a" : "" });
+        items.push({ t: "pawn", id: p.id, x: x - 64, y: y + 4, z: 0, k: p.k, n: "", r: 12, hat: 0, mood: good ? "happy" : bad ? "sad" : "", st: good && p.fast === round ? "win" : "" });
+        items.push({ t: "text", x: x - 44, y: y - 2, v: p.name, c: "#fff", s: 14, al: "l", mw: 92 }); items.push({ t: "text", x: x - 44, y: y + 15, v: p.score + " pts", c: "#ffd23b", s: 14, al: "l" });
+        if (done) items.push({ t: "text", id: "ok" + p.id + round, pop: 0.3, x: x + 66, y: y + 8, v: "✔", c: "#ffd23b", s: 22 });
+        if (good) items.push({ t: "text", id: "gain" + p.id + round, pop: 0.4, dl: 0.2, x: x + 52, y: y + 6, v: "+" + p.gain, c: "#bdf5a8", s: 18, sh: 2 });
+        if (good && p.fast === round) items.push({ t: "text", x: x - 64, y: y - 22, v: "👑", s: 18, bob: 3 });
+      });
+      items.forEach((it) => { if (it.y != null) it.y += 18; });
+      return { w: 720, h: 618 + Math.max(0, Math.ceil(n / 4) - 2) * 44, bg: "#142a3a", bg2: "#1d3f55", back: { k: "bubbles", c: "#7ed9c8", n: 12, a: 0.07 }, items, hud: { title: "Question " + Math.max(1, round) + " sur " + ROUNDS, chips: [{ text: phase === "ask" ? P.filter((p) => p.pick != null).length + " sur " + P.length + " ont répondu" : "Mémoire et coup d'oeil" }] } };
     },
     priv(pid) {
       const p = P.find((x) => x.id === pid); if (!p) return null;

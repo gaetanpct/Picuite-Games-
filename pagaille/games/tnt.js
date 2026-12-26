@@ -28,8 +28,9 @@ exports.create = function (ctx) {
   const pads = [];
   for (let i = nObs; i < nObs + 2 && i < spots.length; i++) pads.push({ x: spots[i][0] * TILE + TILE / 2, y: spots[i][1] * TILE + TILE / 2, r: 38 });
 
+  const seat = U.shuffle(ctx.players.map((m, i) => i), rnd); // place de départ tirée au hasard
   const C = ctx.players.map((m, i) => {
-    const a = (i / n) * Math.PI * 2 - Math.PI / 2; const rx = W / 2 - 150, ry = H / 2 - 120;
+    const a = (seat[i] / n) * Math.PI * 2 - Math.PI / 2; const rx = W / 2 - 150, ry = H / 2 - 120;
     return { id: m.id, k: m.color, name: m.name, x: W / 2 + Math.cos(a) * rx, y: H / 2 + Math.sin(a) * ry, ang: a + Math.PI, vx: 0, vy: 0, z: 0, vz: 0, alive: true, bomb: 0, imm: 0, gauge: 100, boosting: false, padCd: 0, passes: 0, slip: 0, fall: false, dead: 0, explode: false, gone: false, noise: 0, noiseT: 0 };
   });
   const falls = []; let t = 0; let bombCount = n >= 7 ? 2 : 1; let lastDeadT = -9;
@@ -55,7 +56,7 @@ exports.create = function (ctx) {
   }
   function eliminate(c, why) {
     if (!c.alive) return; c.alive = false; c.bomb = 0; if (t - lastDeadT > 0.4 || !falls.length) falls.push([c.id]); else falls[falls.length - 1].push(c.id); lastDeadT = t;
-    if (why === "bomb") { c.explode = true; c.gone = true; ctx.fx("boom", c.x, c.y, 20, c.k != null ? "#ffb347" : ""); ctx.snd("boom"); ctx.announce(c.name + " saute avec la bombe", 2200); }
+    if (why === "bomb") { c.explode = true; c.gone = true; ctx.fx("boom", c.x, c.y, 20, c.k != null ? "#ffb347" : ""); ctx.fx("focus", c.x, c.y, 20, ""); ctx.snd("boom"); ctx.announce(c.name + " saute avec la bombe", 2200); }
     else { ctx.announce(c.name + " tombe dans le vide", 2000); ctx.snd("fall"); }
     if (alive().length > 1) { mkBombs(); shrink(); }
   }
@@ -95,7 +96,7 @@ exports.create = function (ctx) {
     update(dt) {
       t += dt;
       // tuiles qui tombent
-      fallingTiles.forEach((f) => { f.delay -= dt; if (f.delay <= 0) { f.vz -= 900 * dt; f.z += f.vz * dt; } });
+      fallingTiles.forEach((f) => { f.delay -= dt; if (f.delay <= 0) { if (!f.dust) { f.dust = 1; if (f.id % 3 === 0) { const rr = Math.floor(f.id / COLS), cc = f.id % COLS; ctx.fx("crumble", cc * TILE + TILE / 2, rr * TILE + TILE / 2, -20, "#c9b08a"); } } f.vz -= 900 * dt; f.z += f.vz * dt; } });
       for (let i = fallingTiles.length - 1; i >= 0; i--) if (fallingTiles[i].z < -400) fallingTiles.splice(i, 1);
       C.forEach((c) => {
         if (c.gone) return;
@@ -151,16 +152,17 @@ exports.create = function (ctx) {
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const id = r * COLS + c; items.push({ t: "box", id: "t" + id, x: c * TILE + TILE / 2, y: r * TILE + TILE / 2, z: -34, w: TILE - 1, d: TILE - 1, h: 34, c: (r + c) % 2 ? "#6b7288" : "#7d84a0" }); }
       obst.forEach((o, i) => { if (o.k === "barrel") { items.push({ t: "cyl", x: o.x, y: o.y, z: 0, r: o.r, h: o.h, c: o.c }); items.push({ t: "cyl", x: o.x, y: o.y, z: o.h - 2, r: o.r + 2, h: 5, c: "#2a2a33" }); } else items.push({ t: "box", x: o.x, y: o.y, z: 0, w: o.w, d: o.d, h: o.h, c: o.c, m: "metal" }); });
       pads.forEach((p) => { items.push({ t: "cyl", x: p.x, y: p.y, z: 0, r: p.r, h: 3, c: "#ffcc00", m: "neon" }); items.push({ t: "ring", x: p.x, y: p.y, z: 4, r: p.r * 0.8, c: "#fff3a8" }); });
-      // décor autour de l'arène
-      [[-90, -90], [W + 90, -90], [-90, H + 90], [W + 90, H + 90]].forEach((q) => { items.push({ t: "deco", kind: "lamp", x: q[0], y: q[1], z: -34, s: 2.2 }); });
+      // décor autour de l'arène, des torches sur les côtés, des volcans qui fument au loin, des rochers et des nuages de cendre
+      [[-90, -90], [W + 90, -90], [-90, H + 90], [W + 90, H + 90], [W / 2, -90], [W / 2, H + 90], [-90, H / 2], [W + 90, H / 2]].forEach((q) => { items.push({ t: "cyl", x: q[0], y: q[1], z: GROUND, r: 26, h: GROUND * -1 - 34, c: "#3a2a34" }); items.push({ t: "deco", kind: "torch", x: q[0], y: q[1], z: -34, s: 2.2 }); });
       for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; items.push({ t: "deco", kind: "rock", x: W / 2 + Math.cos(a) * 780, y: H / 2 + Math.sin(a) * 600, z: GROUND, s: 3 + (i % 3) * 1.2, c: "#5a3a4a" }); }
+      items.push({ t: "deco", kind: "volcano", x: W / 2 - 1300, y: -1500, z: GROUND, s: 9 }, { t: "deco", kind: "volcano", x: W / 2 + 1500, y: -1300, z: GROUND, s: 7 });
       for (let i = 0; i < 5; i++) items.push({ t: "deco", kind: "cloud", x: -400 + i * 450, y: -620 - (i % 2) * 120, z: 360 + (i % 3) * 60, s: 3 });
-      return { w: W, h: H, cam: { tilt: 54, fov: 36, pad: 1.1 }, env: { sky: ["#2b1050", "#ff8a4a"], fog: "#6a2a4a", fogN: 50, fogF: 150, ground: { c: "#ff7a22", m: "lava", z: GROUND }, lt: { h: ["#ffd9b0", "#5a2a60"], hi: 0.95, d: "#fff0d0", di: 0.95, dir: [-0.6, 1, 0.8] } }, items };
+      return { w: W, h: H, cam: { tilt: 54, fov: 36, pad: 1.1 }, env: { sky: ["#2b1050", "#ff8a4a"], fog: "#6a2a4a", fogN: 50, fogF: 150, amb: { k: "embers", n: 120, c: ["#ff9a3c", "#ffd24a", "#ff6a2a"] }, ground: { c: "#ff7a22", m: "lava", z: GROUND }, lt: { h: ["#ffd9b0", "#5a2a60"], hi: 0.95, d: "#fff0d0", di: 0.95, dir: [-0.6, 1, 0.8] } }, items };
     },
     frame() {
       const items = [];
-      C.forEach((c) => { if (c.gone) return; items.push({ t: "car", id: c.id, x: c.x, y: c.y, z: c.z, ang: c.ang, k: c.k, n: c.name, bomb: c.alive && c.bomb ? Math.ceil(c.bomb) : 0, danger: c.alive && c.bomb && c.bomb < 3 ? 1 : 0, imm: c.imm > 0 ? 1 : 0, slip: c.slip, boost: c.boosting ? 1 : 0, dead: c.fall ? c.dead : 0, hide: c.explode ? 1 : 0 }); });
-      fallingTiles.forEach((f) => { const r = Math.floor(f.id / COLS), cc = f.id % COLS; items.push({ t: "box", id: "f" + f.id, x: cc * TILE + TILE / 2, y: r * TILE + TILE / 2, z: -34 + f.z, w: TILE - 1, d: TILE - 1, h: 34, c: (r + cc) % 2 ? "#6b7288" : "#7d84a0", sm: 40 }); });
+      C.forEach((c) => { if (c.gone) return; items.push({ t: "car", id: c.id, x: c.x, y: c.y, z: c.z, ang: c.ang, k: c.k, n: c.name, bomb: c.alive && c.bomb ? Math.ceil(c.bomb) : 0, fz: c.alive && c.bomb ? Math.min(1, c.bomb / fuse) : 1, danger: c.alive && c.bomb && c.bomb < 3 ? 1 : 0, imm: c.imm > 0 ? 1 : 0, slip: c.slip, boost: c.boosting ? 1 : 0, dead: c.fall ? c.dead : 0, hide: c.explode ? 1 : 0 }); });
+      fallingTiles.forEach((f) => { const r = Math.floor(f.id / COLS), cc = f.id % COLS; items.push({ t: "box", id: "f" + f.id, x: cc * TILE + TILE / 2, y: r * TILE + TILE / 2, z: -34 + f.z, w: TILE - 1, d: TILE - 1, h: 34, c: (r + cc) % 2 ? "#6b7288" : "#7d84a0", sm: 40, tx: Math.min(1.3, -f.z / 220) * (f.rot > 0 ? 1 : -1), tz: Math.min(1.1, -f.z / 260) * (f.rot > 0 ? -1 : 1), cr: f.delay > 0 ? 2 : 3, em: "#ff7a2a", ea: f.delay > 0 ? 0.25 : 0.5 }); });
       const al = alive().length;
       return { w: W, h: H, items, kill: killed.slice(), hud: { title: n > 2 ? "Passe la bombe en touchant une voiture" : "", chips: [{ text: al + " en jeu" }], bars: null } };
     },

@@ -97,8 +97,7 @@ function nextRound(room) {
 function pickOptions(room, n) {
   const g = room.g, s = room.settings;
   if (s.forced && MODULES[s.forced] && Cat.byId[s.forced]) return [Cat.byId[s.forced]];
-  // Territoires n'est jamais proposé quand des bots jouent
-  const bots = g.members.some((m) => m.bot); const fits = (m) => MODULES[m.id] && m.min <= n && n <= m.max && !(bots && m.id === "territoires");
+  const fits = (m) => MODULES[m.id] && m.min <= n && n <= m.max;
   let pool = Cat.GAMES.filter((m) => fits(m) && s.games.includes(m.id));
   if (!pool.length) pool = Cat.GAMES.filter(fits);
   if (s.noRepeat && g.lastGame && pool.length > 1) pool = pool.filter((m) => m.id !== g.lastGame);

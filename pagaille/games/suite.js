@@ -3,9 +3,32 @@
 const U = require("../pg-util.js");
 
 const COLORS = ["🔴", "🔵", "🟢", "🟡", "🟣", "🟠"], SHAPES = ["⭐", "❤️", "🔷", "🔺", "🌙", "🍀"], LET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+// une suite est expliquée si une règle simple la décrit en entier. Sert à vérifier qu'une seule proposition convient
+function explains(seq) {
+  const n = seq.length;
+  if (seq.every((x) => /^-?\d+$/.test(x))) {
+    const a = seq.map(Number); const d = a.slice(1).map((v, i) => v - a[i]);
+    if (d.every((x) => x === d[0])) return true;
+    if (a.every((v) => v !== 0) && a.slice(1).every((v, i) => v * a[0] === a[i] * a[1])) return true;
+    const d2 = d.slice(1).map((v, i) => v - d[i]); if (d2.length >= 2 && d2.every((x) => x === d2[0])) return true;
+    if (d.length >= 4 && d.every((x, i) => x === d[i % 2])) return true;
+    if (n >= 5 && a.slice(2).every((v, i) => v === a[i] + a[i + 1])) return true;
+    return false;
+  }
+  if (seq.every((x) => /^[A-Z]$/.test(x))) { const a = seq.map((x) => x.charCodeAt(0)); const d = a.slice(1).map((v, i) => v - a[i]); return d.every((x) => x === d[0]); }
+  for (let p = 1; p <= Math.floor(n / 2); p++) if (seq.every((x, i) => i < p || x === seq[i - p])) return true;
+  return false;
+}
+// vrai si exactement une proposition, la bonne, rend la suite cohérente
+function unique(g) {
+  const hi = g.seq.indexOf("?"); if (hi < 0) return false; const okIdx = []; g.opts.forEach((o, i) => { const f = g.seq.slice(); f[hi] = String(o); if (explains(f)) okIdx.push(i); });
+  return okIdx.length === 1 && okIdx[0] === g.good && new Set(g.opts).size === g.opts.length;
+}
+exports.explains = explains; exports.uniqueAnswer = unique;
 exports.create = function (ctx) {
   const rnd = ctx.rnd; const ROUNDS = Math.max(4, Math.round(6 * (ctx.len < 0.8 ? 0.75 : ctx.len > 1.2 ? 1.2 : 1))); const LIM = 14 * ctx.pace;
   const P = ctx.players.map((m) => ({ id: m.id, k: m.color, name: m.name, score: 0, solved: false, gain: 0, wrong: 0, lockT: 0, tries: 0, right: 0, at: 0, ex: {} }));
+  const slotPos = (i) => ({ x: 98 + (i % 4) * 174, y: 372 + Math.floor(i / 4) * 52 + 14 });
   let round = 0, phase = "pre", left = 2.4, clock = 0, firstAt = null, q = null; const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
   function gen(level) {
     const kinds = level <= 1 ? ["add", "mul", "icons"] : level <= 3 ? ["alt", "sq", "icons2", "letters", "add2"] : ["fib", "grow", "tri", "alt2", "letters2", "geo3"];
@@ -26,13 +49,14 @@ exports.create = function (ctx) {
     }
     return { kind, seq, text, opts: opts.map(String), good: opts.map(String).indexOf(String(ans)), ans: String(ans) };
   }
-  function newRound() { round++; q = gen(Math.min(4, Math.ceil(round / (ROUNDS / 4)))); P.forEach((p) => { p.solved = false; p.gain = 0; p.lockT = 0; p.tries = 0; p.pickI = -1; const sk = ctx.skill(p.id); p.ex.t = 2.3 + rnd() * 5.5 * (1.2 - sk * 0.7); p.ex.slip = rnd() < (1 - sk) * 0.4; }); clock = 0; firstAt = null; phase = "ask"; left = LIM; ctx.announce("Suite " + round + " sur " + ROUNDS, 1200); ctx.snd("go"); }
+  function genU(level) { for (let i = 0; i < 80; i++) { const g = gen(level); if (unique(g)) return g; } return gen(level); }
+  function newRound() { round++; q = genU(Math.min(4, Math.ceil(round / (ROUNDS / 4)))); P.forEach((p) => { p.solved = false; p.gain = 0; p.lockT = 0; p.tries = 0; p.pickI = -1; const sk = ctx.skill(p.id); p.ex.t = 2.3 + rnd() * 5.5 * (1.2 - sk * 0.7); p.ex.slip = rnd() < (1 - sk) * 0.4; }); clock = 0; firstAt = null; phase = "ask"; left = LIM; ctx.announce("Suite " + round + " sur " + ROUNDS, 1200); ctx.snd("go"); }
   function answer(p, i) {
     if (phase !== "ask" || p.solved || p.lockT > 0 || i < 0 || i >= q.opts.length) return; p.tries++; p.pickI = i;
-    if (i === q.good) { p.solved = true; p.at = clock; p.right++; p.gain = Math.round(55 + 45 * Math.max(0, 1 - clock / LIM)) - (p.tries - 1) * 12; p.gain = Math.max(25, p.gain); p.score += p.gain; if (firstAt == null) { firstAt = clock; ctx.announce(p.name + " a trouvé", 1100); } ctx.snd("reveal"); }
-    else { p.wrong++; p.lockT = 2.6; ctx.snd("lose"); }
+    if (i === q.good) { p.solved = true; p.at = clock; p.right++; p.gain = Math.round(55 + 45 * Math.max(0, 1 - clock / LIM)) - (p.tries - 1) * 12; p.gain = Math.max(25, p.gain); p.score += p.gain; p.solvedAt = round; if (firstAt == null) { firstAt = clock; ctx.announce(p.name + " a trouvé", 1100); p.firstR = round; } ctx.snd("ding"); const pos = slotPos(P.slice().sort((a, b) => b.score - a.score).indexOf(p)); ctx.fx("star", pos.x, pos.y, 0, "#ffd23b"); }
+    else { p.wrong++; p.lockT = 2.6; ctx.snd("buzz"); }
   }
-  function settle() { phase = "reveal"; left = 3.2; ctx.snd("coin"); }
+  function settle() { phase = "reveal"; left = 3.2; ctx.snd("drum"); }
   const inst = {
     done: false,
     update(dt) {
@@ -44,12 +68,34 @@ exports.create = function (ctx) {
       } else if (phase === "reveal" && left <= 0) { if (round >= ROUNDS) inst.done = true; else newRound(); }
     },
     frame() {
-      const items = []; const n = q ? q.seq.length : 0; const step = Math.min(88, 640 / Math.max(1, n));
-      if (q && phase !== "pre") { q.seq.forEach((s, i) => { const x = 360 + (i - (n - 1) / 2) * step; const hole = s === "?"; if (hole) items.push({ t: "box", x, y: 170, z: 0, w: step - 10, d: 80, h: 0, c: phase === "reveal" ? "#2f7d4a" : "#5a3a8a" }); items.push({ t: "text", x, y: 190, v: hole && phase === "reveal" ? q.ans : s, c: hole ? (phase === "reveal" ? "#ffffff" : "#ffd23b") : "#ffffff", s: /^[0-9A-Z?]+$/.test(s) ? 50 : 46 }); }); items.push({ t: "text", x: 360, y: 90, v: q.text, c: "#e8def8", s: 26 }); }
-      else items.push({ t: "text", x: 360, y: 160, v: "Prépare ta logique", c: "#ffd23b", s: 40 });
-      if (phase === "ask") items.push({ t: "box", x: 360, y: 262, z: 0, w: 600 * Math.max(0, left / LIM), d: 8, h: 0, c: left < 4 ? "#ff6a6a" : "#7ed957" });
-      const rows = P.slice().sort((a, b) => b.score - a.score); rows.forEach((p, i) => { const col = i % 4, row = Math.floor(i / 4); const x = 90 + col * 180, y = 340 + row * 46; items.push({ t: "text", x, y, v: p.name + " " + p.score, c: p.solved ? "#9be37a" : p.lockT > 0 ? "#ff8a8a" : "#e8def8", s: 18 }); if (p.solved && phase !== "pre") items.push({ t: "text", x, y: y + 20, v: phase === "reveal" ? "+" + p.gain : "trouvé", c: "#9be37a", s: 14 }); else if (p.lockT > 0) items.push({ t: "text", x, y: y + 20, v: "bloqué", c: "#ff8a8a", s: 14 }); });
-      return { w: 720, h: 340 + Math.ceil(P.length / 4) * 46 + 30, bg: "#1a1536", items, hud: { title: "Suite " + Math.max(1, round) + " sur " + ROUNDS + ", trouve ce qui manque", chips: [{ text: phase === "ask" ? P.filter((p) => p.solved).length + " sur " + P.length + " ont trouvé" : "Logique et rapidité" }] } };
+      const items = []; const n = q ? q.seq.length : 0; const step = Math.min(92, 650 / Math.max(1, n)); const hasQ = q && phase !== "pre";
+      if (hasQ) {
+        items.push({ t: "text", x: 360, y: 56, v: q.text, c: "#e8def8", s: 26, sh: 3, mw: 680 });
+        const TC = ["#5b4bb0", "#4a6bd0", "#3a8bc0", "#3aa7a0", "#5aa86a", "#8aa84a", "#b0974a", "#c07a4a"];
+        q.seq.forEach((sv, i) => {
+          const x = 360 + (i - (n - 1) / 2) * step; const hole = sv === "?"; const rv = hole && phase === "reveal";
+          if (i > 0) items.push({ t: "text", id: "ch" + round + "_" + i, pop: 0.3, dl: i * 0.08, x: x - step / 2, y: 178, v: "›", c: "rgba(255,255,255,.35)", s: 26 });
+          if (hole && phase === "ask") items.push({ t: "glow", x, y: 164, r: 70, c: "#ffd23b", a: 0.35, pulse: 0.15, pf: 5 });
+          if (rv) items.push({ t: "glow", x, y: 164, r: 80, c: "#7ed957", a: 0.5, pulse: 0.1, pf: 6 });
+          if (hole && !rv) items.push({ t: "panel", id: "p" + round + "_" + i, pop: 0.35, dl: i * 0.08, x, y: 164, w: step - 14, h: 88, c: "#7a5a1a", c2: "#4a3410", r: 16, bd: "#ffd23b", bw: 4, gl: "#ffd23b", pulse: 0.04, pf: 5 });
+          else items.push({ t: "panel", id: "p" + round + "_" + i, pop: 0.35, dl: i * 0.08, x, y: 164, w: step - 14, h: 88, c: rv ? "#2f8a52" : TC[i % TC.length], c2: rv ? "#1f6238" : undefined, r: 16, bd: rv ? "#9be37a" : "", bw: 4 });
+          const txt = rv ? q.ans : sv; const big = /^[0-9A-Z?]+$/.test(String(txt));
+          items.push({ t: "text", id: "v" + round + "_" + i + (rv ? "r" : ""), pop: rv ? 0.45 : 0.35, dl: rv ? 0 : i * 0.08, x, y: 164 + (big ? 17 : 15), v: txt, c: hole && !rv ? "#ffd23b" : "#ffffff", s: big ? (String(txt).length > 3 ? 36 : 46) : 44, sh: 3, pulse: hole && !rv ? 0.07 : 0, pf: 5, mw: step - 22 });
+        });
+        if (phase === "ask") items.push({ t: "bar", id: "tm", x: 360, y: 252, w: 600, h: 11, v: Math.max(0, left / LIM), c: left < 4 ? "#ff6a6a" : "#7ed957", c2: left < 4 ? "#ff9a6a" : "#ffd23b", sm: 20 });
+        if (phase === "reveal") items.push({ t: "text", id: "ra" + round, pop: 0.4, x: 360, y: 258, v: "La réponse était " + q.ans, c: "#9be37a", s: 20, sh: 2 });
+      } else items.push({ t: "text", x: 360, y: 170, v: "Prépare ta logique", c: "#ffd23b", s: 40, sh: 3, pulse: 0.04, pf: 4 });
+      const rows = P.slice().sort((a, b) => b.score - a.score);
+      rows.forEach((p, i) => {
+        const pos = slotPos(i); const x = pos.x, y = pos.y - 14; const good = p.solved; const lock = p.lockT > 0;
+        items.push({ t: "panel", x, y, w: 164, h: 44, c: good ? "#2e7d4a" : lock ? "#7a2e3a" : "#2c2552", c2: good ? "#1f5c36" : lock ? "#521e28" : "#1f1a3d", r: 14, hl: 0, gl: good ? "#9be37a" : "", shk: lock ? 1.4 : 0 });
+        items.push({ t: "pawn", id: p.id, x: x - 64, y: y + 6, z: 0, k: p.k, n: "", r: 12, hat: 0, mood: good ? "happy" : lock ? "sad" : "", st: good && p.firstR === round && phase === "reveal" ? "win" : "" });
+        items.push({ t: "text", x: x - 44, y: y - 3, v: p.name, c: "#fff", s: 14, al: "l", mw: 92 }); items.push({ t: "text", x: x - 44, y: y + 15, v: p.score + " pts", c: "#ffd23b", s: 14, al: "l" });
+        if (lock) { items.push({ t: "arc", x: x + 62, y: y, r: 11, v: p.lockT / 2.6, c: "#ff9a9a", w: 5 }); items.push({ t: "text", x: x + 62, y: y + 5, v: "🔒", s: 12 }); }
+        else if (good && phase !== "pre") items.push({ t: "text", id: "g" + p.id + round, pop: 0.35, x: x + 56, y: y + 7, v: phase === "reveal" ? "+" + p.gain : "✔", c: "#bdf5a8", s: 19, sh: 2 });
+      });
+      items.forEach((it) => { if (it.y != null && it.t !== "panel" || it.t === "panel") it.y += 16; });
+      return { w: 720, h: 424 + Math.max(0, Math.ceil(P.length / 4) - 1) * 52, bg: "#1a1536", bg2: "#2b1f55", back: { k: "stars", c: "#ffffff", n: 28, a: 0.45 }, items, hud: { title: "Suite " + Math.max(1, round) + " sur " + ROUNDS + ", trouve ce qui manque", chips: [{ text: phase === "ask" ? P.filter((p) => p.solved).length + " sur " + P.length + " ont trouvé" : "Logique et rapidité" }] } };
     },
     priv(pid) {
       const p = P.find((x) => x.id === pid); if (!p) return null;
