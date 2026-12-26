@@ -2568,3 +2568,51 @@ Le plateau de Goliathicus n'est plus une grille plate avec des pastilles émoji.
 - goliathicus/public/index.html, modifié.
 - README.md, modifié.
 - Rien à supprimer.
+
+## Quatre-vingt-onzième mise à jour, Zoomalou avec des circuits plus doux, quatre voitures bien distinctes et moins de décors
+
+### Ce qui change
+- La Comète est supprimée. Il reste quatre voitures, chacune avec un rôle net. Le Bolide est la précise, il tient le mieux la route en virage mais sa pointe est plus basse. La Libellule est la fusée, la plus rapide en ligne droite mais elle tourne large, freine moins bien et casse plus vite. La Toupie est la drifteuse, elle pivote, glisse et gagne le plus gros turbo de dérapage. Le Volt est la relance, une poussée électrique immédiate, un freinage qui recharge et une pointe plus basse.
+- Les cartes du garage affichent le rôle de chaque voiture et une nouvelle barre, la vitesse en virage, à côté de la vitesse de pointe.
+- Le Volt reprend le modèle de voiture futuriste bleue. Le Bolide, la Libellule et la Toupie gardent leur modèle.
+- Les circuits sont plus larges et plus doux. Les virages ont un rayon minimal plus grand selon la difficulté, la route s'élargit au sommet des virages, et les goulots sont bien plus larges. Le but est que la meilleure trajectoire fasse gagner du temps, et non le fait de toucher moins de murs.
+- Les obstacles qui piégeaient tout le monde sont assouplis. Les barrières ne bloquent plus qu'un quart de la route, avec deux barrières au plus jusqu'à la difficulté 3. Les entonnoirs et les portails laissent un passage plus large. Le couloir libre est plus large pour tous les motifs.
+- Les décors gardés pour les circuits sont Néon, Mégapole, Usine, Fête foraine, Volcan et Fonds marins. La Chambre d'enfant est supprimée. Neige, Dunes, Jungle et Orage ne sont plus proposés, leur code est gardé pour le mode rallye de la prochaine mise à jour.
+- La gravité du Néon passe de 4,6 à 7,5, plus réaliste. Les Fonds marins gardent leur gravité molle.
+- Le Néon est aussi adouci. Moins d'anneaux, de trous, de plongeons, de loopings et de raccourcis, un peu de bas-côtés, moins de glace, et une adhérence normale.
+- Les textes d'aide et d'info des décors sont mis à jour.
+
+### Mesuré
+- Anciens circuits de la v90 avec des robots de niveau Habitué qui font leurs erreurs prévues. 6,5 chocs par course, dont 79 pour cent dans les trois pires zones. Nouveaux circuits, 3,1 chocs par course, dont 58 pour cent dans les trois pires zones, et plus aucun choc dans les passages de moins de 10 m.
+- Valeur de la meilleure trajectoire, avec un modèle de temps sans bruit. Sur la difficulté 3, la meilleure ligne gagne 6,8 pour cent sur le milieu de route avec le Bolide et 4,5 pour cent avec la Toupie. C'était 7,8 pour cent avec le Bolide avant. Le gain ne monte pas, il reste du même ordre. Ce qui change, c'est que la route est plus large et que les murs piègent moins.
+- Robots champions sans erreur prévue, 72 courses sur les six décors. 0,94 événement de choc par course, et environ les deux tiers viennent des virages. Avec des robots de niveau Moyen, 0,04 par course sur 108 courses.
+- Équilibre des voitures, robots champions sur 12 circuits, écart moyen au meilleur temps. Bolide 4,9 pour cent, Toupie 4,3, Libellule 3,2, Volt 7,2. Victoires 2, 3, 6 et 1. Avec le modèle de temps sans bruit sur 36 circuits, les quatre voitures sont entre 0 et 2,5 pour cent du meilleur. Les deux outils ne disent pas la même chose sur le Volt, la vérité est sûrement entre les deux.
+- Campagne de robots, 6 décors, 3 difficultés, 3 longueurs, 4 voitures, 3 niveaux de robot, 4 graines, soit 216 courses. 216 sur 216 terminées. Le serveur rejoue chaque trajet et retrouve exactement le même temps pour les 216.
+- Une vraie partie dans le navigateur contre des robots, avec le garage, les quatre cartes de voiture et la conduite au clavier, sans aucune erreur dans la console.
+
+### Non vérifié
+- Le ressenti réel au clavier ou à la manette. Les robots ne remplacent pas un humain.
+- Les robots exploitent mal la trajectoire idéale et ne recherchent pas le turbo de recharge du Volt. Mes mesures de temps sous-estiment donc la voiture qui récompense l'habileté.
+- La Libellule casse souvent avec les robots, environ 8 chocs par course contre moins de 1 pour la Bolide et la Toupie. Un humain freinera plus tôt, mais elle est peut-être trop fragile.
+- Le Néon avec sa nouvelle gravité n'a pas été regardé en mouvement, seulement mesuré. La longueur des sauts s'ajuste toute seule à la gravité.
+- Le Volt est vu de dos sur mes images, je n'ai pas contrôlé son profil. La Toupie et la Libellule se ressemblent un peu, deux berlines.
+- Les anciens salons qui avaient coché Neige, Dunes, Jungle ou Orage retombent sur les six décors restants.
+
+### Libertés prises
+- J'ai réduit les éléments du Néon et assoupli les obstacles sans que tu le demandes décor par décor, pour rester dans l'esprit de la demande.
+- J'ai recalé les statistiques des quatre voitures, pas seulement celles que tu avais citées, pour qu'aucune ne gagne partout.
+
+### À faire ensuite
+- Le mode rallye, avec ses voitures semi tout terrain, ses surfaces, ses routes et ses décors, en v92, après ton retour sur la conduite de cette version.
+
+### Ce qu'il faut déposer sur GitHub
+- zoomalou/public/assets/cars/race-future.glb, nouveau.
+- zoomalou/public/game/car.js, modifié.
+- zoomalou/public/game/rules.js, modifié.
+- zoomalou/public/game/track.js, modifié.
+- zoomalou/public/js/game.js, modifié.
+- zoomalou/public/js/models.js, modifié.
+- zoomalou/public/js/render.js, modifié.
+- zoomalou/zoom-bot.js, modifié.
+- README.md, modifié.
+- Rien à supprimer. Les modèles sedan.glb, suv-luxury.glb et van.glb restent, ils serviront au rallye.

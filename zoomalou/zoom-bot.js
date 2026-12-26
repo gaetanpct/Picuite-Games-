@@ -180,7 +180,7 @@ function buildPlan(tr, car, th, ref) {
     if (s === 1) { cap *= 0.93; cf = clamp(th.dirtK * (0.72 + 0.3 * car.dirt), 0.4, 1.2); } else if (s === 4) { cap *= 0.62; cf = 0.9; } else if (s === 2) cf = clamp(th.iceK * (0.35 + 1.1 * car.ice), 0.3, 1.1);
     const bkI = tr.bank ? Math.abs(tr.bank[i]) : 0; const carK = bkI > 0.02 ? bankCar(car, bkI) : car;
     let vc = ks[i] > 1e-4 ? speedForRadius(carK, 1 / ks[i]) * th.corner * cf : 1e9; if (((tr.flags[i] & Track.FLAG.NOWALL) || nwL) && vc < 1e8) vc *= 0.8;
-    // la Comète braque moins pendant un turbo, sa vitesse de virage sous turbo est plus basse
+    // une voiture qui braque moins pendant un turbo (boostTurn) a une vitesse de virage sous turbo plus basse
     let vcB = vc; if (carB && ks[i] > 1e-4) { vcB = speedForRadius(carB, 1 / ks[i]) * th.corner * cf; if (tr.flags[i] & Track.FLAG.NOWALL) vcB *= 0.8; }
     let vr = 1e9; if (ref && th.refSpeed > 0 && ref.ok[i]) vr = th.refSpeed * ref.v[i];
     if (tr.flags[i] & Track.FLAG.NOWALL) cap *= 0.72;

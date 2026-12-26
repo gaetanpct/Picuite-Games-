@@ -38,12 +38,11 @@
     bouboule: { w: "sine", f0: 52, cut: 620, g: 0.06, gears: 3, wobble: 0.55, sub: 0.6 },
     libellule: { w: "triangle", f0: 96, cut: 1500, g: 0.032, gears: 4, wobble: 0.25 },
     volt: { w: "sine", f0: 110, cut: 3200, g: 0.03, gears: 1, whistle: 0.6 },
-    comete: { w: "sawtooth", f0: 54, cut: 1100, g: 0.026, gears: 5, whistle: 0.7, sub: 0.3 },
   };
   const eng = { ctx: null, car: null };
   // vrais enregistrements de moteur, de dérapage et de choc (Kenney, licence CC0), le moteur synthétisé reste en secours et pour le Volt électrique
   const SMP = { buf: {}, loading: false };
-  const SAMPLE_P = { bolide: { s: "engine", r0: 0.9, cut: 5200 }, rallye: { s: "engine", r0: 0.72, cut: 2600 }, toupie: { s: "engine-motorcycle", r0: 1.15, cut: 4200 }, bouboule: { s: "engine", r0: 1.05, cut: 2200 }, libellule: { s: "engine-motorcycle", r0: 1.3, cut: 7000 }, comete: { s: "engine", r0: 1.1, cut: 6000 } };
+  const SAMPLE_P = { bolide: { s: "engine", r0: 0.9, cut: 5200 }, rallye: { s: "engine", r0: 0.72, cut: 2600 }, toupie: { s: "engine-motorcycle", r0: 1.15, cut: 4200 }, bouboule: { s: "engine", r0: 1.05, cut: 2200 }, libellule: { s: "engine-motorcycle", r0: 1.3, cut: 7000 } };
   function loadSamples() {
     if (SMP.loading || !eng.ctx || !window.fetch) return; SMP.loading = true;
     ["engine", "engine-motorcycle", "skid", "impact"].forEach((k) => { fetch("assets/audio/" + k + ".ogg").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("son absent")))).then((b) => new Promise((res, rej) => eng.ctx.decodeAudioData(b, res, rej))).then((buf) => { SMP.buf[k] = buf; if (k.indexOf("engine") === 0) eng.car = null; }).catch(() => { /* le son synthétisé reste */ }); });
@@ -458,8 +457,8 @@
     CA.CAR_ORDER.forEach((id) => {
       const c = CA.CARS[id]; const on = G.carId === id; const bar = (v) => el("i", { style: { width: Math.round(clamp(v, 0.08, 1) * 80) + "px" } });
       cards.appendChild(el("button", { class: "carcard" + (on ? " carcard--on" : ""), onclick: () => { if (canPick) { Kit.socket.emit("z:car", { id }); sound.click(); } else toast(cmode === "random" ? (G.stage ? "Pour cette étape, la voiture est imposée à tout le monde." : "La voiture est tirée au sort à chaque course.") : nameOf(s.chooser) + " choisit la voiture, il a gagné la dernière course ou c'est l'hôte pour la première.", "info"); } }, [
-        el("b", {}, [el("span", { class: "ic", text: c.icon }), c.name]), el("p", { class: "trait", text: c.trait || "" }), el("p", { text: c.desc }),
-        el("div", { class: "stat" }, [el("span", { text: "Vitesse" }), bar(c.vmax / 70)]), el("div", { class: "stat" }, [el("span", { text: "Accélération" }), bar((c.acc * (c.accPow ? 1.15 : 1)) / 31)]),
+        el("b", {}, [el("span", { class: "ic", text: c.icon }), c.name + (c.role ? " · " + c.role : "")]), el("p", { class: "trait", text: c.trait || "" }), el("p", { text: c.desc }),
+        el("div", { class: "stat" }, [el("span", { text: "Vitesse de pointe" }), bar((c.vmax - 30) / 30)]), el("div", { class: "stat" }, [el("span", { text: "Vitesse en virage" }), bar((c.aLat - 15) / 25)]), el("div", { class: "stat" }, [el("span", { text: "Accélération" }), bar((c.acc * (c.accPow ? 1.15 : 1)) / 31)]),
         el("div", { class: "stat" }, [el("span", { text: "Adhérence" }), bar(c.grip / 7.6)]), el("div", { class: "stat" }, [el("span", { text: "Maniabilité" }), bar(c.turn / 3)]),
         el("div", { class: "stat" }, [el("span", { text: "Turbo de dérapage" }), bar(c.drift / 1.4)]), el("div", { class: "stat" }, [el("span", { text: "Solidité aux chocs" }), bar(1.25 - c.wall * 0.75)]), el("div", { class: "stat" }, [el("span", { text: "Poids" }), bar(c.mass / 2.2)]),
       ]));
@@ -741,7 +740,7 @@
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     function rebuild() {
       E.tr = null;
-      if (E.p.length >= 16) { try { const st = S(); E.tr = TR.generate({ seed: "trace" + (st.seed || "") + E.p.length, biome: (st.biomes || [])[0] || "neige", size: st.trackSize, difficulty: st.difficulty, hills: st.hills, elements: st.elements, features: {}, trace: { p: E.p, s: E.s, x: E.x } }); } catch (err) { console.error(err); E.tr = null; } }
+      if (E.p.length >= 16) { try { const st = S(); E.tr = TR.generate({ seed: "trace" + (st.seed || "") + E.p.length, biome: (st.biomes || [])[0] || "neon", size: st.trackSize, difficulty: st.difficulty, hills: st.hills, elements: st.elements, features: {}, trace: { p: E.p, s: E.s, x: E.x } }); } catch (err) { console.error(err); E.tr = null; } }
       draw(); const t = E.tr;
       if (!t) { status.className = "z-editor__status small"; status.textContent = E.p.length ? "Continue le trait, il est encore trop court." : "Pose le doigt ou la souris sur la carte et trace la route."; okBtn.disabled = true; return; }
       const inf = t.trace.info; const err = t.trace.err; const kinds = [...new Set(err.map((e2) => e2.k))];
@@ -847,7 +846,7 @@
       { title: "Embranchements et bas-côtés", text: "Quand la route se sépare, choisis ta voie avant le butoir jaune et noir. La voie courte cache toujours un piège. Sur les bas-côtés sans barrière, sortir de la route freine fort et fait glisser." },
       { title: "Suivre les autres et revoir les courses", text: "En chrono, une fois ta course finie, les flèches gauche et droite changent le pilote suivi par la caméra. À la fin de la partie, chaque course peut être revue en replay, avec la caméra poursuite ou une caméra télé." },
       { title: "Les sols", text: "Le bitume accroche, la terre un peu moins, la glace très peu, et le sol collant ralentit. Les bas-côtés de sable, d'herbe ou de neige freinent fort. Chaque voiture réagit différemment." },
-      { title: "Les biomes", text: "Côte est la référence. Neige glisse partout. Néon a une gravité faible et des anneaux turbo. Mégapole retourne la voiture dans des tubes. Jungle multiplie la terre et les embranchements. Usine fait bouger la route. Fête foraine croise ses routes et plonge. Dunes n'a presque pas de murs." },
+      { title: "Les décors", text: "Néon a des sauts planants et des anneaux turbo. Mégapole retourne la voiture dans des tubes. Usine fait bouger la route. Fête foraine croise ses routes et plonge. Volcan borde la route de lave qui freine. Fonds marins allège la gravité et pousse sur le côté avec ses courants." },
       { title: "Les points", text: "En essence, la voiture qui détient le record à la fin gagne 3 points, et celle qui l'a détenu juste avant 1 point. En chrono, les points dépendent du classement des meilleurs temps." },
     ],
     theme: { a1: "#ffd66b", a2: "#f08a24", bg1: "#2b2f6a", bg2: "#14172b" },

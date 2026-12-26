@@ -24,7 +24,7 @@
   const OBS = { cone: { r: 0.75, h: 1.4 }, barrel: { r: 1.15, h: 1.7 }, crate: { r: 1.4, h: 2.2 }, pillar: { r: 0.95, h: 5 }, tires: { r: 1.05, h: 1.2 }, rock: { r: 1.5, h: 2.1 }, bale: { r: 1.3, h: 1.6 }, ice: { r: 1.2, h: 1.8 }, crystal: { r: 0.95, h: 2.6 }, nose: { r: 1.2, h: 1.4 } };
   const OBS_IDS = ["cone", "barrel", "crate", "pillar", "tires", "rock", "bale", "ice", "crystal", "nose"];
   // chaque biome a ses propres obstacles
-  const OBS_BY = { cote: ["cone", "barrel", "crate", "tires", "bale"], neige: ["cone", "barrel", "ice", "tires", "pillar"], neon: ["pillar", "crystal", "crate", "barrel"], megapole: ["pillar", "cone", "barrel", "crate"], jungle: ["rock", "bale", "barrel", "crate", "tires"], usine: ["crate", "barrel", "pillar", "tires", "cone"], foraine: ["cone", "barrel", "tires", "crate", "bale"], dunes: ["rock", "barrel", "bale", "cone", "tires"], volcan: ["rock", "crystal", "barrel", "pillar"], abysses: ["rock", "barrel", "crate", "pillar"], chambre: ["crate", "cone", "barrel", "tires"], orage: ["cone", "barrel", "tires", "crate", "pillar"] };
+  const OBS_BY = { cote: ["cone", "barrel", "crate", "tires", "bale"], neige: ["cone", "barrel", "ice", "tires", "pillar"], neon: ["pillar", "crystal", "crate", "barrel"], megapole: ["pillar", "cone", "barrel", "crate"], jungle: ["rock", "bale", "barrel", "crate", "tires"], usine: ["crate", "barrel", "pillar", "tires", "cone"], foraine: ["cone", "barrel", "tires", "crate", "bale"], dunes: ["rock", "barrel", "bale", "cone", "tires"], volcan: ["rock", "crystal", "barrel", "pillar"], abysses: ["rock", "barrel", "crate", "pillar"], orage: ["cone", "barrel", "tires", "crate", "pillar"] };
 
   function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function hashSeed(s) { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -33,37 +33,37 @@
 
   // el règle la fréquence des éléments propres au biome (1 = normal). verge est la part de route bordée de bas-côtés sans barrière
   const BIOMES = {
-    neige: { id: "neige", phys: { grip: 0.86, accel: 0.95 }, identity: "Adhérence réduite partout, glace fréquente et congères sur les bords", name: "Neige", icon: "⛄", sky: ["#9fd4ff", "#f4fbff"], fog: "#e6f3ff", sun: "#ffffff", amb: "#d0e8ff", ground: "#f4f9ff", road: "#4a5666", wall: "#dff0ff", curb: ["#2a6fb0", "#ffffff"], gravity: 9.8, plan: { dirt: 0, ice: 0.45, slow: 0.1 }, vergeK: "neige", vergeCol: "#ffffff",
+    neige: { id: "neige", rally: true, phys: { grip: 0.86, accel: 0.95 }, identity: "Adhérence réduite partout, glace fréquente et congères sur les bords", name: "Neige", icon: "⛄", sky: ["#9fd4ff", "#f4fbff"], fog: "#e6f3ff", sun: "#ffffff", amb: "#d0e8ff", ground: "#f4f9ff", road: "#4a5666", wall: "#dff0ff", curb: ["#2a6fb0", "#ffffff"], gravity: 9.8, plan: { dirt: 0, ice: 0.45, slow: 0.1 }, vergeK: "neige", vergeCol: "#ffffff",
       el: { verge: 0.45, tunnel: 1.3, fork: 0.9, bank: 1.2 }, deco: ["pine", "pine", "snowman", "rock", "igloo"], names: ["Piste Verglacée", "Col Blanc", "Tobogan Fou", "Sapin Givré", "Lac Gelé"] },
-    neon: { id: "neon", phys: { accel: 1.08, grip: 0.94 }, identity: "Gravité faible, grands sauts et anneaux turbo à traverser", name: "Néon", icon: "🪐", sky: ["#07041f", "#3a1f7a"], fog: "#241250", sun: "#c8c0ff", amb: "#6a60c0", ground: "#14104a", road: "#1e1a50", wall: "#5affd8", curb: ["#ff4a8a", "#5affd8"], gravity: 4.6, stars: true, plan: { dirt: 0, ice: 0.2, slow: 0.05 }, vergeK: "gravier", vergeCol: "#2a2470",
-      el: { ring: 2.4, gap: 1.4, drop: 1.4, mag: 1.2, verge: 0, cut: 1.6, bank: 1.3 }, deco: ["pylon", "pylon", "asteroid", "crystal", "anneau", "tour"], names: ["Orbite Néon", "Anneau Lumineux", "Piste Stellaire", "Comète Express", "Voie Lactée"] },
+    neon: { id: "neon", phys: { accel: 1.04, grip: 1.0 }, identity: "Sauts planants, anneaux turbo à traverser et nuit étoilée", name: "Néon", icon: "🪐", sky: ["#07041f", "#3a1f7a"], fog: "#241250", sun: "#c8c0ff", amb: "#6a60c0", ground: "#14104a", road: "#1e1a50", wall: "#5affd8", curb: ["#ff4a8a", "#5affd8"], gravity: 7.5, stars: true, plan: { dirt: 0, ice: 0.08, slow: 0.05 }, vergeK: "gravier", vergeCol: "#2a2470",
+      el: { ring: 1.8, gap: 1.0, drop: 1.0, mag: 0.8, verge: 0.12, cut: 1.0, bank: 1.3 }, deco: ["pylon", "pylon", "asteroid", "crystal", "anneau", "tour"], names: ["Orbite Néon", "Anneau Lumineux", "Piste Stellaire", "Comète Express", "Voie Lactée"] },
     megapole: { id: "megapole", phys: { grip: 1.04 }, identity: "Tubes où l'on roule la tête à l'envers, voies rapides et tunnels", name: "Mégapole", icon: "🏙️", sky: ["#5ab8e8", "#e8f6ff"], fog: "#cfe6f4", sun: "#fff8e8", amb: "#bfe0f4", ground: "#8a96a4", road: "#3a3f4c", wall: "#d8e4ee", curb: ["#21c5e8", "#f2f6fa"], gravity: 9.8, plan: { dirt: 0, ice: 0, slow: 0.08 }, vergeK: "gravier", vergeCol: "#9aa4ae",
       el: { mag: 3.4, tube: 3.4, tubeLen: 1.5, magGap: 22, tunnel: 2.2, bridge: 1.6, cross: 1.6, sup: 1.6, obst: 0.6, steep: 0.6, verge: 0, bank: 2.2, xing: 1.4 }, deco: ["immeuble", "immeuble", "tourverre", "panneau", "immeuble", "antenne"], names: ["Périphérique Zéro", "Voie Suspendue", "Tunnel Azur", "Échangeur Fou", "Quartier des Tours"] },
-    jungle: { id: "jungle", phys: { grip: 0.95 }, identity: "Pistes de terre, embranchements partout et tunnels de verdure", name: "Jungle", icon: "🌿", sky: ["#7ad8a0", "#f0ffe8"], fog: "#bfe8c4", sun: "#fff6c0", amb: "#a8e8b8", ground: "#3a8a46", road: "#4f4a3c", wall: "#7a5a32", curb: ["#c25a2a", "#f2e2b4"], gravity: 9.8, plan: { dirt: 0.55, ice: 0, slow: 0.18 }, vergeK: "herbe", vergeCol: "#4fa84e",
+    jungle: { id: "jungle", rally: true, phys: { grip: 0.95 }, identity: "Pistes de terre, embranchements partout et tunnels de verdure", name: "Jungle", icon: "🌿", sky: ["#7ad8a0", "#f0ffe8"], fog: "#bfe8c4", sun: "#fff6c0", amb: "#a8e8b8", ground: "#3a8a46", road: "#4f4a3c", wall: "#7a5a32", curb: ["#c25a2a", "#f2e2b4"], gravity: 9.8, plan: { dirt: 0.55, ice: 0, slow: 0.18 }, vergeK: "herbe", vergeCol: "#4fa84e",
       el: { fork: 5, tunnel: 1.6, verge: 0.4, steep: 1.2, mag: 0.4, cut: 1.4, bank: 0.5 }, deco: ["palmier2", "fougere", "tree", "temple", "bambou", "rock"], names: ["Sentier du Jaguar", "Racines Folles", "Temple Perdu", "Liane Express", "Marais Rapide"] },
     usine: { id: "usine", phys: { grip: 1.0 }, identity: "Le circuit bouge, routes en vagues et plateaux qui basculent", name: "Usine", icon: "🏭", sky: ["#e8a46a", "#fbe6c8"], fog: "#e9cfae", sun: "#ffe0b0", amb: "#f0d0a8", ground: "#6e6862", road: "#36363c", wall: "#ffb21a", curb: ["#ffb21a", "#24242a"], gravity: 9.8, plan: { dirt: 0, ice: 0, slow: 0.15 }, vergeK: "gravier", vergeCol: "#8a847c",
       el: { mover: 6, obst: 1.3, cross: 1.2, tunnel: 1.3, sup: 1.4, verge: 0.15, xing: 1.6 }, deco: ["cheminee", "grue", "conteneur", "conteneur", "cuve", "rock"], names: ["Chaîne de Montage", "Haut Fourneau", "Atelier Express", "Piston Fou", "Entrepôt 9"] },
     foraine: { id: "foraine", phys: { grip: 1.02 }, identity: "Montagnes russes, routes qui se croisent et grands plongeons", name: "Fête foraine", icon: "🎡", sky: ["#ff9a8a", "#ffe6c0"], fog: "#ffd8c0", sun: "#fff0d0", amb: "#ffd0c8", ground: "#5aa86a", road: "#5a4a6a", wall: "#ffffff", curb: ["#ff3a6a", "#ffd23f"], gravity: 9.8, plan: { dirt: 0, ice: 0, slow: 0.1 }, vergeK: "herbe", vergeCol: "#6ab86a",
       el: { cross: 6, drop: 2.6, dbl: 2, ring: 1.6, mag: 1.3, gap: 1.2, verge: 0.1, bank: 1.6, xing: 0.45, cut: 1.2 }, deco: ["grandeRoue", "chapiteau", "ballons", "manege", "tree", "ballons"], names: ["Grand Huit", "Train Fantôme", "Chenille Folle", "Barbe à Papa", "Le Plongeon"] },
-    dunes: { id: "dunes", phys: { wind: 2.2, grip: 0.97 }, identity: "Presque aucun mur, des bas-côtés de sable, des crêtes et du vent", name: "Dunes", icon: "🏜️", sky: ["#ffa94a", "#fff0cf"], fog: "#ffe2b0", sun: "#fff0c0", amb: "#ffe0b0", ground: "#e9b868", road: "#6a5a4a", wall: "#f2d29a", curb: ["#c0552a", "#f6e2b4"], gravity: 9.8, plan: { dirt: 0.3, ice: 0, slow: 0.08 }, vergeK: "sable", vergeCol: "#f0c878",
+    dunes: { id: "dunes", rally: true, phys: { wind: 2.2, grip: 0.97 }, identity: "Presque aucun mur, des bas-côtés de sable, des crêtes et du vent", name: "Dunes", icon: "🏜️", sky: ["#ffa94a", "#fff0cf"], fog: "#ffe2b0", sun: "#fff0c0", amb: "#ffe0b0", ground: "#e9b868", road: "#6a5a4a", wall: "#f2d29a", curb: ["#c0552a", "#f6e2b4"], gravity: 9.8, plan: { dirt: 0.3, ice: 0, slow: 0.08 }, vergeK: "sable", vergeCol: "#f0c878",
       el: { verge: 0.92, steep: 1.6, jumps: 1.6, bridge: 0.5, mag: 0.35, fork: 0.8, cut: 1.8, bank: 0.6 }, deco: ["dune", "cactus", "rock", "dune", "pyramide", "arche"], names: ["Piste Poussiéreuse", "Mirage Rapide", "Mer de Sable", "Dune Furieuse", "Oasis Express"] },
     volcan: { id: "volcan", phys: { lava: 1 }, identity: "Bas-côtés de lave qui brûlent et freinent fort, ponts de pierre au-dessus des coulées", name: "Volcan", icon: "🌋", sky: ["#3a1410", "#ff8a4a"], fog: "#6a3424", sun: "#ffc08a", amb: "#e0805a", ground: "#ff5a1a", road: "#3a3236", wall: "#5a4a48", curb: ["#ff5a1a", "#2a2224"], gravity: 9.8, plan: { dirt: 0.2, ice: 0, slow: 0.08 }, vergeK: "lave", vergeCol: "#ff6a1a", lavaSea: true,
       el: { verge: 0.55, bridge: 2.4, gap: 1.3, steep: 1.3, cut: 1.2, tunnel: 0.6, drop: 1.2 }, deco: ["volcanCone", "geyser", "obelisque", "rock", "crystal", "fumerolle"], names: ["Coulée Rouge", "Cratère Express", "Pont de Basalte", "Gueule de Feu", "Magma Rapide"] },
     abysses: { id: "abysses", phys: { current: 2.4 }, identity: "Gravité molle et grands sauts, courants qui poussent sur le côté, tunnels de verre", name: "Fonds marins", icon: "🐠", sky: ["#0a3a6a", "#3ab0d0"], fog: "#1f6a8a", sun: "#d8f8ff", amb: "#7ad0ea", ground: "#cdb88c", road: "#3a4a5a", wall: "#7ad8e8", curb: ["#ff8a5a", "#f4f4f4"], gravity: 6.2, water: true, plan: { dirt: 0.15, ice: 0, slow: 0.08 }, vergeK: "sable", vergeCol: "#d8c49a",
       el: { tunnel: 2.6, gap: 1.5, jumps: 1.6, drop: 1.3, verge: 0.2, bridge: 0.8, ring: 1.3 }, deco: ["corail", "algue", "corail", "coquillage", "epave", "algue"], names: ["Récif Turbo", "Fosse des Bulles", "Grand Corail", "Épave Express", "Courant Bleu"] },
-    chambre: { id: "chambre", phys: { grip: 1.08, accel: 1.03 }, identity: "Piste en plastique orange qui accroche fort, tremplins et loopings partout", name: "Chambre d'enfant", icon: "🧸", sky: ["#f6d8b0", "#fff6e6"], fog: "#f4e0c4", sun: "#fff4dc", amb: "#ffe8d0", ground: "#c08a52", road: "#ff8a1a", wall: "#ffb03a", curb: ["#ff6a00", "#ffc060"], gravity: 9.8, toy: true, plan: { dirt: 0, ice: 0, slow: 0.1 }, vergeK: "tapis", vergeCol: "#5a8ad8",
-      el: { mag: 3, jumps: 2.4, gap: 1.4, ring: 1.2, steep: 0.8, verge: 0.15, tube: 0.6, bank: 1.4, obst: 0.8 }, deco: ["livres", "cubes", "crayon", "ourson", "toupieJouet", "livres"], names: ["Tapis Volant", "Coffre à Jouets", "Sous le Lit", "Grand Huit en Plastique", "Parquet Express"] },
-    orage: { id: "orage", phys: { wet: 0.3, grip: 0.97 }, identity: "Route mouillée qui glisse en virage, flaques traîtres et éclairs dans la nuit", name: "Orage", icon: "⛈️", sky: ["#121828", "#3a4660"], fog: "#2a3448", sun: "#c8d4ff", amb: "#6a7a9a", ground: "#26362a", road: "#2a2e36", wall: "#8a96a8", curb: ["#e8e8f0", "#3a4a6a"], gravity: 9.8, storm: true, iceName: "Flaques", iceCol: "#4a6a8e", plan: { dirt: 0.05, ice: 0.3, slow: 0.08 }, vergeK: "herbe", vergeCol: "#2f4a34",
+    orage: { id: "orage", rally: true, phys: { wet: 0.3, grip: 0.97 }, identity: "Route mouillée qui glisse en virage, flaques traîtres et éclairs dans la nuit", name: "Orage", icon: "⛈️", sky: ["#121828", "#3a4660"], fog: "#2a3448", sun: "#c8d4ff", amb: "#6a7a9a", ground: "#26362a", road: "#2a2e36", wall: "#8a96a8", curb: ["#e8e8f0", "#3a4a6a"], gravity: 9.8, storm: true, iceName: "Flaques", iceCol: "#4a6a8e", plan: { dirt: 0.05, ice: 0.3, slow: 0.08 }, vergeK: "herbe", vergeCol: "#2f4a34",
       el: { verge: 0.3, bank: 1.2, tunnel: 1.2, steep: 1.0 }, deco: ["arbreMort", "pylone", "rock", "grange", "arbreMort", "paratonnerre"], names: ["Nuit d'Orage", "Route Glissante", "Éclair Noir", "Tonnerre Express", "Pluie Battante"] },
   };
-  const BIOME_IDS = Object.keys(BIOMES);
+  // les circuits n'utilisent que les biomes de piste. Les biomes marqués rally sont gardés pour le mode rallye
+  const BIOME_IDS = Object.keys(BIOMES).filter((id) => !BIOMES[id].rally);
+  const RALLY_BIOME_IDS = Object.keys(BIOMES).filter((id) => BIOMES[id].rally);
   // courant sous-marin, une poussée de côté par zones le long du circuit. Ne dépend que de la position sur le circuit, donc identique partout
   function currentAt(tr, idx) {
     const B = BIOMES[tr.biome]; const amp = B && B.phys && B.phys.current; if (!amp) return 0; const ph = (tr.n % 97) * 0.07;
     const a = idx * 0.012 + ph; const s = Math.sin(a); if (s < 0.5) return 0; const k = (s - 0.5) / 0.5; const dir = Math.floor(a / (2 * Math.PI)) % 2 ? 1 : -1; return amp * k * k * dir;
   }
   // grands décors, posés plus loin de la route pour que la caméra ne passe pas au travers
-  const BIG_DECO = { volcanCone: 14, epave: 7, grange: 6, ourson: 4, toupieJouet: 3, grandeRoue: 16, chapiteau: 8, manege: 7, immeuble: 9, tourverre: 7, cheminee: 9, grue: 10, cuve: 6, temple: 7, pyramide: 8, conteneur: 5, phare: 3, arche: 5, dune: 9, panneau: 5 };
+  const BIG_DECO = { volcanCone: 14, epave: 7, grange: 6, grandeRoue: 16, chapiteau: 8, manege: 7, immeuble: 9, tourverre: 7, cheminee: 9, grue: 10, cuve: 6, temple: 7, pyramide: 8, conteneur: 5, phare: 3, arche: 5, dune: 9, panneau: 5 };
 
   // vitesse atteinte par la voiture la plus lente après L mètres, au départ arrêté
   function accelSpeed(L, vmax, acc) { let v = 0, s = 0; for (let k = 0; k < 8000 && s < L; k++) { v += acc * Math.max(0, 1 - (v / vmax) * (v / vmax)) / 60; s += v / 60; } return v; }
@@ -81,7 +81,7 @@
 
   function build(spec, attempt) {
     const rng = mulberry32(hashSeed(spec.seed + "zt" + (attempt ? "#" + attempt : "")));
-    const biome = BIOMES[spec.biome] || BIOMES.neige;
+    const biome = BIOMES[spec.biome] || BIOMES.neon;
     const diff = clamp(spec.difficulty || 3, 1, 5), size = clamp(spec.size || 2, 1, 5);
     const hillsLvl = clamp(spec.hills == null ? 2 : spec.hills, 0, 3);
     const F = Object.assign({ boosts: true, jumps: true, surfaces: true, gaps: true, steep: true, obstacles: true, widths: true, bridges: true, mag: true, forks: true, verges: true, cross: true, movers: true, rings: true, bank: true, xing: true, cut: true }, spec.features || {});
@@ -90,16 +90,20 @@
     const airG = biome.gravity * AIRK;
     const targetLen = [700, 1100, 1700, 2800, 4200][size - 1] * (0.92 + rng() * 0.16);
     const maxR = [400, 540, 740, 1000, 1280][size - 1];
-    const hwN = [6.6, 5.6, 4.8, 4.2, 3.6][diff - 1]; // demi-largeur des passages étroits, des défis posés exprès
+    const hwN = [8.8, 7.8, 7.0, 6.0, 5.0][diff - 1]; // demi-largeur des passages étroits, des défis posés exprès
     // routes larges, comme sur les grandes pistes de glisse. La difficulté ne rétrécit plus la route partout, elle durcit les enchaînements
     // chaque course a sa propre largeur de route, plus ou moins large, tirée à part pour ne pas décaler le reste du circuit
     const roadK = 0.88 + 0.26 * mulberry32(hashSeed(spec.seed + "rk"))();
     const hw = [11.0, 10.2, 9.4, 8.6, 7.8][diff - 1] * roadK; // demi-largeur ordinaire, de 15 à 24 m de route entière selon la difficulté
+    // douceur des circuits (v91). Rayon minimal des virages, élargissement de la route aux virages pour qu'il existe plusieurs trajectoires,
+    // largeur minimale des pincements, et fréquence des pièces brutales (épingles, doubles épingles, fers à cheval, pincements en virage)
+    const SOFT = { rmin: [42, 37, 32, 27, 22][diff - 1], apex: [0.7, 0.65, 0.6, 0.4, 0.2][diff - 1], neck: [0.82, 0.76, 0.7, 0.62, 0.54][diff - 1], hard: [0.12, 0.25, 0.45, 0.9, 1.2][diff - 1] };
+    if (spec.soft) Object.assign(SOFT, spec.soft); // réglage de test, utilisé par les mesures
     const elemSel = spec.elements || "auto";
     const elemK = elemSel === "peu" ? 0.45 : elemSel === "moyen" ? 1 : elemSel === "beaucoup" ? 1.7 : [0.45, 0.75, 1, 1.35, 1.7][diff - 1];
     // l'ambiance de la course change d'un circuit à l'autre
     const mood = {}; ["steep", "obst", "width", "gap", "bridge", "mag", "twist", "flow"].forEach((k) => { mood[k] = k === "twist" ? 0.9 + rng() * 1.0 : 0.3 + rng() * 1.6; }); // un circuit technique a toujours des virages à négocier
-    const narrowFrac = clamp([0, 0.04, 0.09, 0.15, 0.22][diff - 1] * (0.7 + rng() * 0.6), 0, 0.93); // les passages étroits restent des défis rares
+    const narrowFrac = clamp([0, 0.02, 0.05, 0.1, 0.18][diff - 1] * (0.7 + rng() * 0.6), 0, 0.93); // les passages étroits restent des défis rares
     const rad = (a, b) => a + rng() * (b - a), ang = (a, b) => (a + rng() * (b - a)) * Math.PI / 180, pick = (l) => l[Math.floor(rng() * l.length)];
     const X = [], Z = [], H = [], W = [], SF = [], FL = [];
     const items = []; const starts = []; // éléments enregistrés et début de chaque pièce posée
@@ -117,8 +121,11 @@
 
     // ---------- pose d'une pièce ----------
     function walk(kind) {
-      const pts = []; let cx = x, cz = z, ch = h; const ns = kind.parts.map((p) => Math.max(1, Math.round((p.straight ? p.straight : Math.abs(p.angle) * p.radius) / STEP))); const tot = ns.reduce((a, b) => a + b, 0); let k = 0;
-      kind.parts.forEach((p, q) => { const n = ns[q]; const dh = p.straight ? 0 : p.angle / n; for (let i = 0; i < n; i++, k++) { ch += dh * 0.5; cx += Math.sin(ch) * STEP; cz += Math.cos(ch) * STEP; ch += dh * 0.5; pts.push({ x: cx, z: cz, h: ch, w: hw * (kind.wf ? kind.wf((k + 1) / tot) : 1) }); } });
+      const pts = []; let cx = x, cz = z, ch = h; const parts = kind.parts.map((p) => (p.straight || kind.keepR ? p : Object.assign({}, p, { radius: Math.max(p.radius, SOFT.rmin) })));
+      const ns = parts.map((p) => Math.max(1, Math.round((p.straight ? p.straight : Math.abs(p.angle) * p.radius) / STEP))); const tot = ns.reduce((a, b) => a + b, 0); let k = 0; const kap = [];
+      parts.forEach((p, q) => { const n = ns[q]; const dh = p.straight ? 0 : p.angle / n; for (let i = 0; i < n; i++, k++) { ch += dh * 0.5; cx += Math.sin(ch) * STEP; cz += Math.cos(ch) * STEP; ch += dh * 0.5; kap.push(Math.abs(dh) / STEP); pts.push({ x: cx, z: cz, h: ch, w: hw * (kind.wf ? kind.wf((k + 1) / tot) : 1) }); } });
+      // la route s'élargit autour des virages, jusqu'à 1/3 de plus, pour laisser le choix entre entrer large, couper la corde et ressortir large
+      if (SOFT.apex > 0) { const N = pts.length, win = 8; for (let i = 0; i < N; i++) { let sum = 0, cnt = 0; for (let j = Math.max(0, i - win); j <= Math.min(N - 1, i + win); j++) { const wgt = 1 - Math.abs(j - i) / (win + 1); sum += kap[j] * wgt; cnt += wgt; } const sk = sum / cnt; pts[i].w *= 1 + SOFT.apex * Math.pow(clamp(sk * 60, 0, 1), 0.8); } }
       return pts;
     }
     const plan = (kind) => (kind.make ? kind.make(x, z, h) : walk(kind));
@@ -173,7 +180,7 @@
     // virage moyen, à lever le pied ou à toucher le frein
     const kCurve = () => { const s = sgn(); const eb = F.boosts && rng() < 0.3; return { surf: pickSurf(), parts: [{ straight: rad(10, 22) }, { angle: s * ang(25, 80), radius: rad(40, 85) }], reg(i0, i1) { if (eb) exitBoost(i1); } }; };
     // virage serré où la route se resserre au sommet de la courbe. La trajectoire doit être exacte
-    const kTight = () => { const s = sgn(); const k = Math.max(3.1 / hw, 0.55); return { surf: pickSurf(), parts: [{ straight: rad(55, 90) }, { angle: s * ang(70, 120), radius: rad(28, 42) }, { straight: 10 }], wf: (f) => (f < 0.25 ? 1 + (k - 1) * sm(f / 0.25) : f < 0.8 ? k : k + (1 - k) * sm((f - 0.8) / 0.2)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); if (F.boosts && rng() < 0.45) exitBoost(i1); } }; };
+    const kTight = () => { const s = sgn(); const k = Math.max(3.1 / hw, 0.55, SOFT.neck); return { surf: pickSurf(), parts: [{ straight: rad(55, 90) }, { angle: s * ang(70, 120), radius: rad(28, 42) }, { straight: 10 }], wf: (f) => (f < 0.25 ? 1 + (k - 1) * sm(f / 0.25) : f < 0.8 ? k : k + (1 - k) * sm((f - 0.8) / 0.2)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); if (F.boosts && rng() < 0.45) exitBoost(i1); } }; };
     // enchaînement rapide de petits virages en sens inverse
     const kEsses = () => { const s = sgn(); const R = rad(26, 38); const a1 = ang(32, 48); const cnt = pick([4, 5]); const parts = []; for (let q = 0; q < cnt; q++) parts.push({ angle: (q % 2 ? -1 : 1) * s * (q === 0 || q === cnt - 1 ? a1 * 0.75 : a1 * 1.5), radius: R }); return { surf: pickSurf(), parts }; };
     // deux épingles dans le même sens, un grand U
@@ -189,13 +196,13 @@
     // escargot, un virage qui se resserre ou s'ouvre sans jamais s'arrêter de tourner
     const kSpiral = () => { const s = sgn(); const open = rng() < 0.5; const R = open ? [rad(24, 32), rad(40, 52), rad(65, 90)] : [rad(65, 90), rad(40, 52), rad(24, 32)]; const A = [ang(70, 100), ang(80, 110), ang(60, 90)]; return { surf: pickSurf(), parts: [{ straight: rad(6, 12) }].concat(R.map((r, i) => ({ angle: s * A[i], radius: r }))) }; };
     // fer à cheval, demi-tour où la route s'étrangle au sommet
-    const kFer = () => { const s = sgn(); const k = Math.max(3.2 / hw, 0.58); return { surf: pickSurf(), parts: [{ straight: rad(55, 90) }, { angle: s * ang(150, 178), radius: rad(28, 38) }, { straight: 12 }], wf: (f) => (f < 0.2 ? 1 + (k - 1) * sm(f / 0.2) : f < 0.8 ? k : k + (1 - k) * sm((f - 0.8) / 0.2)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
+    const kFer = () => { const s = sgn(); const k = Math.max(3.2 / hw, 0.58, SOFT.neck); return { surf: pickSurf(), parts: [{ straight: rad(55, 90) }, { angle: s * ang(150, 178), radius: rad(28, 38) }, { straight: 12 }], wf: (f) => (f < 0.2 ? 1 + (k - 1) * sm(f / 0.2) : f < 0.8 ? k : k + (1 - k) * sm((f - 0.8) / 0.2)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
     // grand serpent, quatre courbes alternées dont la route se pince à chaque croisement
-    const kSerpent = () => { const s = sgn(); const lo = Math.max(3.1 / hw, 0.6); const parts = []; for (let q = 0; q < 4; q++) parts.push({ angle: (q % 2 ? -1 : 1) * s * ang(40, 58), radius: rad(56, 85) }); return { surf: pickSurf(), parts, wf: (f) => 1 - (1 - lo) * Math.cos(4 * Math.PI * f) ** 2 * sm(Math.min(f, 1 - f) / 0.1), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
+    const kSerpent = () => { const s = sgn(); const lo = Math.max(3.1 / hw, 0.6, SOFT.neck); const parts = []; for (let q = 0; q < 4; q++) parts.push({ angle: (q % 2 ? -1 : 1) * s * ang(40, 58), radius: rad(56, 85) }); return { surf: pickSurf(), parts, wf: (f) => 1 - (1 - lo) * Math.cos(4 * Math.PI * f) ** 2 * sm(Math.min(f, 1 - f) / 0.1), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
     // rond-point, un grand cercle large où chacun choisit sa trajectoire
     const kRond = () => { const s = sgn(); const big = Math.min(1.5, 13 / hw); return { surf: pickSurf(), parts: [{ straight: 14 }, { angle: s * ang(230, 300), radius: rad(56, 74) }, { straight: 14 }], wf: (f) => 1 + (big - 1) * sm(Math.min(f, 1 - f) / 0.12), reg(i0, i1) { items.push({ t: "arena", a: i0, b: i1 }); } }; };
     // entonnoir, la route se rétrécit sur toute sa longueur puis se rouvre d'un coup
-    const kEntonnoir = () => { const k = Math.max(3.0 / hw, 0.55); const len = rad(120, 170); return { surf: pickSurf(), parts: [{ straight: len }], wf: (f) => (f < 0.7 ? 1 - (1 - k) * sm(f / 0.7) : k + (1 - k) * sm((f - 0.74) / 0.12)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
+    const kEntonnoir = () => { const k = Math.max(3.0 / hw, 0.55, SOFT.neck); const len = rad(120, 170); return { surf: pickSurf(), parts: [{ straight: len }], wf: (f) => (f < 0.7 ? 1 - (1 - k) * sm(f / 0.7) : k + (1 - k) * sm((f - 0.74) / 0.12)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } }; };
     // lacets, des épingles enchaînées pendant que la route monte puis redescend
     function kLacets() {
       if (!pinOK() || room() < 460) return null;
@@ -209,14 +216,14 @@
 
     // ---------- largeurs variables ----------
     function kNeck() {
-      const k = Math.max(2.9 / hw, 0.5); const len = rad(70, 110);
+      const k = Math.max(2.9 / hw, 0.5, SOFT.neck); const len = rad(70, 110);
       return { surf: pickSurf(), parts: [{ straight: len }], wf: (f) => (f < 0.3 ? 1 + (k - 1) * sm(f / 0.3) : f < 0.7 ? k : k + (1 - k) * sm((f - 0.7) / 0.3)), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } };
     }
     function kArena() {
       const s = sgn(); const big = Math.min(1.85, 15 / hw); return { surf: pickSurf(), parts: [{ straight: 16 }, { angle: s * ang(30, 70), radius: rad(55, 90) }, { straight: 16 }], wf: (f) => 1 + (big - 1) * Math.sin(Math.PI * clamp(f * 1.05, 0, 1)) ** 0.7, reg(i0, i1) { items.push({ t: "arena", a: i0, b: i1 }); } };
     }
     function kPulse() {
-      const cyc = pick([2, 3]); const lo = Math.max(3.0 / hw, 0.58); return { surf: pickSurf(), parts: [{ straight: rad(90, 130) }], wf: (f) => (1 + lo) / 2 + (1 - lo) / 2 * Math.cos(2 * Math.PI * cyc * f) * 1 + (cyc === 3 ? 0.2 : 0.1) * Math.sin(Math.PI * f), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } };
+      const cyc = pick([2, 3]); const lo = Math.max(3.0 / hw, 0.58, SOFT.neck); return { surf: pickSurf(), parts: [{ straight: rad(90, 130) }], wf: (f) => (1 + lo) / 2 + (1 - lo) / 2 * Math.cos(2 * Math.PI * cyc * f) * 1 + (cyc === 3 ? 0.2 : 0.1) * Math.sin(Math.PI * f), reg(i0, i1) { items.push({ t: "neck", a: i0, b: i1 }); } };
     }
 
     // ---------- pentes raides ----------
@@ -234,7 +241,7 @@
       else { const k = 3 + Math.floor(rng() * 3); const D = rad(3.5, 6) * Math.max(0.8, hf); segs = [{ L: 24, dy: 0 }]; for (let q = 0; q < k; q++) { segs.push({ L: 30, dy: D }); segs.push({ L: 30, dy: -D }); } segs.push({ L: 24, dy: 0 }); }
       const total = segs.reduce((a, s2) => a + s2.L, 0); const n = Math.round(total / STEP) + 6;
       if (total + 10 > room() - 100) return null;
-      let wfc = null; if (type === "crete") { const kk = Math.max(3.0 / hw, 0.55); const a0 = (24 + segs[1].L) / total, b0 = a0 + 46 / total; wfc = (f) => 1 - (1 - kk) * clamp(sm((f - (a0 - 0.05)) / 0.06) - sm((f - b0 + 0.02) / 0.06), 0, 1); }
+      let wfc = null; if (type === "crete") { const kk = Math.max(3.0 / hw, 0.55, SOFT.neck); const a0 = (24 + segs[1].L) / total, b0 = a0 + 46 / total; wfc = (f) => 1 - (1 - kk) * clamp(sm((f - (a0 - 0.05)) / 0.06) - sm((f - b0 + 0.02) / 0.06), 0, 1); }
       return { surf: pickSurf(), parts: [{ straight: n * STEP }], wf: wfc || undefined, reg(i0, i1) { if (type === "crete") items.push({ t: "neck", a: i0 + 2, b: i1 - 2 }); const ofs = slopeProfile(segs, n); const o0 = ofs[2]; const arr = []; for (let i = 2; i <= n - 3; i++) arr.push(ofs[i] - o0); items.push({ t: "region", a: i0 + 2, b: i1 - 2, ofs: arr }); items.push({ t: "steep", a: i0, type }); } };
     }
 
@@ -246,9 +253,9 @@
       return { lo, hi };
     }
     function kObstacles() {
-      const pattern = pick(["slalom", "barriere", "portail", "ilot", "entonnoir", "balayage", "bordure", "bordure", "bordure"]); const cw = 2.8 + (5 - diff) * 0.35; const types = OBS_BY[biome.id] || ["cone", "barrel", "crate", "pillar"];
+      const pattern = pick(["slalom", "barriere", "portail", "ilot", "entonnoir", "balayage", "bordure", "bordure", "bordure"]); const cw = 4.4 + (5 - diff) * 0.45; const types = OBS_BY[biome.id] || ["cone", "barrel", "crate", "pillar"];
       const bigT = types.filter((t) => OBS[t].r >= 0.95 && t !== "crystal"); const wideT = bigT.filter((t) => t !== "pillar"); const pk2 = (l, d) => { const a = l.length ? l : d; return pick(a); };
-      const lenS = pattern === "slalom" || pattern === "ilot" || pattern === "entonnoir" || pattern === "balayage" || pattern === "bordure" ? rad(120, 190) : pattern === "barriere" ? rad(110, 150) : rad(70, 100); const n = Math.round(lenS / STEP); let sf = pickSurf(); if (sf === SURF.ICE) sf = SURF.ASPHALT;
+      const lenS = pattern === "slalom" || pattern === "ilot" || pattern === "entonnoir" || pattern === "balayage" || pattern === "bordure" ? rad(120, 190) : pattern === "barriere" ? rad(130, 180) : rad(70, 100); const n = Math.round(lenS / STEP); let sf = pickSurf(); if (sf === SURF.ICE) sf = SURF.ASPHALT;
       return { surf: sf, parts: [{ straight: lenS }], reg(i0, i1) {
         const list = []; const place = (i, u, ty, side) => { list.push({ i, u, r: OBS[ty].r, ty, side }); };
         if (pattern === "slalom") {
@@ -262,20 +269,20 @@
         } else if (pattern === "entonnoir") {
           // des paires d'obstacles se resserrent autour d'un passage qui ondule, puis se rouvrent
           const ty = pk2(wideT, ["barrel", "crate"]); const r0 = OBS[ty].r; const rows = 7 + Math.floor(rng() * 3); const sp = Math.floor((n - 28) / rows); const A = rad(1.2, 2.6); const ph = rng() * 6.28;
-          for (let q = 0; q < rows; q++) { const ic = i0 + 14 + q * sp; const t = q / (rows - 1); const gh = Math.max(cw / 2 + 0.15, (W[ic] - r0 - 2.2) * (1 - 0.85 * Math.sin(Math.PI * t))); const gc = A * Math.sin(ph + t * 6.28 * 1.1);
+          for (let q = 0; q < rows; q++) { const ic = i0 + 14 + q * sp; const t = q / (rows - 1); const gh = Math.max(cw / 2 + 0.6, (W[ic] - r0 - 2.2) * (1 - 0.85 * Math.sin(Math.PI * t))); const gc = A * Math.sin(ph + t * 6.28 * 1.1);
             const ul = gc - gh - r0 - 1.45, ur = gc + gh + r0 + 1.45; if (Math.abs(ul) + r0 <= W[ic] + 0.1) place(ic, ul, ty, -1); if (Math.abs(ur) + r0 <= W[ic] + 0.1) place(ic, ur, ty, 1); }
         } else if (pattern === "balayage") {
           // une ligne d'obstacles traverse la route en diagonale, il faut changer de côté à chaque fois
           const ty = pk2(wideT, ["barrel", "crate"]); const r0 = OBS[ty].r; const K = 6 + Math.floor(rng() * 3); const sp = Math.floor((n - 28) / K); const dir = rng() < 0.5 ? 1 : -1;
           for (let q = 0; q < K; q++) { const ic = i0 + 14 + q * sp; const span = Math.max(0, W[ic] - r0 - 1.0); const u = dir * (-span + 2 * span * q / (K - 1)); place(ic, u, ty, u <= 0 ? -1 : 1); }
         } else if (pattern === "barriere") {
-          const ty = pk2(wideT, ["crate", "barrel"]); const tp = OBS[ty]; let sd = rng() < 0.5 ? 1 : -1; const count = 2 + Math.floor(rng() * 2); const sp = Math.floor((n - 24) / count);
+          const ty = pk2(wideT, ["crate", "barrel"]); const tp = OBS[ty]; let sd = rng() < 0.5 ? 1 : -1; const count = diff >= 4 ? 2 + Math.floor(rng() * 2) : 2; const sp = Math.floor((n - 24) / count);
           for (let q = 0; q < count; q++) {
-            const ic = i0 + 12 + q * sp; const w0 = W[ic]; const cmax = (2 * w0 - 2.7 - cw) / (2 * w0); const c = Math.min(rad(0.42, 0.6), cmax); const mMin = w0 - c * 2 * w0;
+            const ic = i0 + 12 + q * sp; const w0 = W[ic]; const cmax = (2 * w0 - 2.7 - cw) / (2 * w0); const c = Math.min(rad(0.2, 0.3) + (diff - 1) * 0.03, cmax); const mMin = w0 - c * 2 * w0;
             const ms = []; for (let m = w0 - tp.r; m > mMin + tp.r + 0.01; m -= tp.r * 1.7) ms.push(m); ms.push(mMin + tp.r); ms.forEach((m) => place(ic, sd * m, ty, sd)); sd = -sd;
           }
         } else {
-          const ty = pk2(bigT, ["pillar", "barrel", "crate"]); const tp = OBS[ty]; const ic = i0 + Math.floor(n / 2); const gc = 1.5 + (5 - diff) * 0.35; const pu = gc + tp.r + 1.45;
+          const ty = pk2(bigT, ["pillar", "barrel", "crate"]); const tp = OBS[ty]; const ic = i0 + Math.floor(n / 2); const gc = 2.4 + (5 - diff) * 0.4; const pu = gc + tp.r + 1.45;
           for (const sd of [-1, 1]) { for (let u = pu; u <= W[ic] - tp.r + 0.1; u += tp.r * 1.8) place(ic, sd * u, ty, sd); }
         }
         // le couloir doit rester assez large et tous les obstacles doivent tenir sur la route
@@ -623,7 +630,7 @@
     // ---------- choix de la pièce suivante ----------
     let prevSpecial = false, sinceCorner = 0;
     function makeKind() {
-      const tw = mood.twist, fl = mood.flow; const cands = [[1.0 * fl, kStraight], [3.2, kCurve], [(0.9 + diff * 0.8) * tw, kHairpin], [2.4, kBends], [(0.8 + diff * 0.8) * tw, kChic], [2.0 * fl, kSweep], [(1.0 + diff * 0.6) * tw, kTight], [(0.8 + diff * 0.5) * tw, kEsses], [(0.15 + diff * 0.35) * tw, kDouble], [(0.25 + diff * 0.3) * tw, kSpiral], [(0.25 + diff * 0.3) * tw, kFer], [(0.5 + diff * 0.2) * fl, kSerpent]];
+      const tw = mood.twist, fl = mood.flow; const hd = SOFT.hard; const cands = [[1.0 * fl, kStraight], [3.2, kCurve], [(0.9 + diff * 0.8) * tw * hd, kHairpin], [3.4, kBends], [(0.8 + diff * 0.8) * tw * (0.5 + 0.5 * hd), kChic], [2.8 * fl, kSweep], [(1.0 + diff * 0.6) * tw * hd, kTight], [(1.0 + diff * 0.5) * tw * 1.4, kEsses], [(0.15 + diff * 0.35) * tw * hd, kDouble], [(0.25 + diff * 0.3) * tw * 0.8, kSpiral], [(0.25 + diff * 0.3) * tw * hd, kFer], [(0.5 + diff * 0.2) * fl * 1.6, kSerpent]];
       if (wild > 0) {
         const k = wild * 0.8 * 0.72 * elemK; const sizeOK = size >= 2; // les éléments spéciaux restent tous là, un peu plus espacés pour laisser de la place aux virages
         if (F.steep) { cands.push([2.4 * k * mood.steep * EL.steep, kSteep]); cands.push([0.9 * k * mood.steep * EL.steep, kLacets]); cands.push([0.45 * k * mood.steep * EL.steep, kCol]); }
@@ -970,5 +977,5 @@
   }
   // pente latérale de la route (virage relevé). Le bord droit est plus haut de u fois cette valeur
   function bankAt(tr, idx) { const B = tr.bank; if (!B) return 0; let i = Math.floor(idx); if (i < 0) i = 0; if (i > tr.n - 2) i = tr.n - 2; const t = idx - i; return B[i] + (B[i + 1] - B[i]) * (t < 0 ? 0 : t > 1 ? 1 : t); }
-  return { currentAt, bankAt, STEP, SURF, SURF_NAMES, FLAG, BIOMES, BIOME_IDS, AIRK, WEAK, VTOP, OBS, OBS_IDS, mulberry32, hashSeed, generate, magMap, frameAt, solidAt, obsBuckets, laneAt, accelSpeed, forkMap, forkGeo, forkDy, moverMap, moverDy };
+  return { currentAt, bankAt, STEP, SURF, SURF_NAMES, FLAG, BIOMES, BIOME_IDS, RALLY_BIOME_IDS, AIRK, WEAK, VTOP, OBS, OBS_IDS, mulberry32, hashSeed, generate, magMap, frameAt, solidAt, obsBuckets, laneAt, accelSpeed, forkMap, forkGeo, forkDy, moverMap, moverDy };
 });

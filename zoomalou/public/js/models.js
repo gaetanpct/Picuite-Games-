@@ -7,7 +7,7 @@
   const M = { ready: false, failed: false, cars: {}, deco: {}, atlas: null, waiters: [] };
   const BASE = "assets/";
   // une voiture Kenney pour chaque voiture du jeu
-  const CAR_FILES = { bolide: "cars/race", rallye: "trucks/vehicle-truck-green", toupie: "cars/hatchback-sports", bouboule: "cars/van", libellule: "cars/sedan-sports", volt: "cars/sedan", comete: "cars/suv-luxury" };
+  const CAR_FILES = { bolide: "cars/race", rallye: "trucks/vehicle-truck-green", toupie: "cars/hatchback-sports", bouboule: "cars/van", libellule: "cars/sedan-sports", volt: "cars/race-future" };
   // hauteur visée en mètres pour chaque décor, le modèle d'origine est mis à l'échelle
   const DECO_H = { tree_palm: 8.5, tree_palmTall: 10, tree_pineTallA: 9, tree_pineRoundA: 7.5, tree_default: 7.5, tree_oak_fall: 7, tree_detailed: 8, tree_cone: 7, tree_thin_dark: 8.5, rock_largeA: 2.2, rock_tallA: 4.2, stone_tallC: 3.4, cactus_tall: 4.2, cactus_short: 2.4, plant_bushLarge: 1.6, stump_round: 0.9,
     grandStandCovered: 7.5, flagCheckers: 5.5, bannerTowerRed: 8, bannerTowerGreen: 8, lightPostModern: 8.5, lightPostLarge: 8, billboard: 6, tent: 4, pylon: 1.1, overheadLights: 6 };

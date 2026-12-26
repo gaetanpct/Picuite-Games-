@@ -12,16 +12,18 @@
 
   // vmax en m/s, acc en m/s2, turn vitesse de rotation maximale en rad/s, grip adhérence latérale en 1/s
   // wall et hill règlent la casse au choc et la gêne en côte, boostK la puissance des turbos, drift la récompense du dérapage
+  // quatre voitures, quatre rôles. Les chiffres sont réglés pour qu'aucune ne gagne partout
+  // Bolide, la précise. La meilleure vitesse en virage et la plus stable, sa pointe est plus basse
+  // Libellule, la fusée. La plus rapide en ligne droite, mais elle tourne large, freine mal et casse vite
+  // Toupie, la drifteuse. Elle pivote, glisse tout le temps et gagne le plus gros turbo de dérapage
+  // Volt, la relance. Poussée électrique immédiate et freinage qui recharge, sa pointe est la plus basse
   const CARS = {
-    bolide: { id: "bolide", name: "Bolide", icon: "🏎️", color: "#e8453c", vmax: 52, acc: 21, brake: 38, turn: 2.2, grip: 6.8, dirt: 0.7, ice: 0.18, drift: 0.7, bounce: 0, wall: 1, hill: 1, cv: 0.68, boostK: 1, mass: 1, trait: "La référence, sans point faible ni point fort", desc: "La voiture équilibrée. Rapide, stable, elle pardonne un peu les erreurs de trajectoire." },
-    toupie: { id: "toupie", name: "Toupie", icon: "🌀", color: "#8a55c8", vmax: 49, acc: 19.5, brake: 33, turn: 3.1, grip: 3.3, dirt: 0.8, ice: 0.3, drift: 1.15, bounce: 0, wall: 1.1, hill: 1.1, cv: 0.9, boostK: 0.9, mass: 0.8, trait: "Glisse tout le temps, énorme turbo de dérapage", desc: "Elle glisse tout le temps. Très vive dans les virages, et un long dérapage lui donne un énorme turbo à la sortie." },
+    bolide: { id: "bolide", name: "Bolide", icon: "🏎️", color: "#e8453c", role: "La précise", vmax: 51, acc: 21, brake: 42, turn: 2.3, grip: 7.4, dirt: 0.75, ice: 0.2, drift: 0.55, bounce: 0, wall: 0.85, hill: 0.95, cv: 0.78, boostK: 0.95, mass: 1.1, trait: "La meilleure tenue en virage, mais une pointe moins haute", desc: "La voiture de ceux qui cherchent la trajectoire. Elle tient la route plus vite que toutes les autres dans les virages et garde son cap sans effort, mais elle ne fait pas la plus haute pointe en ligne droite. Elle encaisse mieux les murs." },
+    toupie: { id: "toupie", name: "Toupie", icon: "🌀", color: "#8a55c8", role: "La drifteuse", vmax: 49, acc: 20, brake: 34, turn: 3.1, grip: 3.0, dirt: 0.8, ice: 0.3, drift: 1.5, bounce: 0, wall: 1.1, hill: 1.1, cv: 0.9, boostK: 0.9, mass: 0.8, trait: "Glisse tout le temps, énorme turbo de dérapage", desc: "Elle pivote sur place et glisse tout le temps. Très vive dans les virages serrés, et un long dérapage lui donne un énorme turbo à la sortie. Il faut aimer la contre-braquer." },
   };
-  CARS.libellule = { id: "libellule", name: "Libellule", icon: "🦋", color: "#d94fb0", vmax: 55, acc: 24, brake: 34, turn: 2.65, grip: 4.5, dirt: 0.6, ice: 0.15, drift: 1.35, bounce: 0, wall: 1.4, hill: 1.2, cv: 0.62, boostK: 1.25, mass: 0.65, trait: "Les plus gros mini turbos, mais très fragile", desc: "Légère comme une plume. Elle accélère fort, tourne vite et son dérapage donne de gros mini turbos. Les chocs et les montées la secouent, un contact avec une voiture plus lourde la fait voler." };
-  // trois voitures à mécanique propre
+  CARS.libellule = { id: "libellule", name: "Libellule", icon: "🦋", color: "#d94fb0", role: "La fusée", vmax: 55, acc: 23, brake: 33, turn: 2.4, grip: 4.4, dirt: 0.6, ice: 0.15, drift: 1.2, bounce: 0, wall: 1.35, hill: 1.2, cv: 0.6, boostK: 1.3, mass: 0.65, trait: "La plus rapide en ligne droite, mais elle tourne large et casse", desc: "Légère comme une plume, la plus rapide sur les longues lignes droites et à l'accélération. Elle tourne large et freine moins bien, donc il faut freiner tôt. Les chocs et les montées la secouent, un contact avec une voiture plus lourde la fait voler." };
   // Volt, couple électrique constant et freinage qui recharge une batterie, rendue en poussée à la relance
-  CARS.volt = { id: "volt", name: "Volt", icon: "⚡", color: "#2fb0ff", vmax: 48, acc: 19, accPow: 4, regen: 1, brake: 39, turn: 2.3, grip: 6.6, dirt: 0.7, ice: 0.2, drift: 0.55, bounce: 0, wall: 1, hill: 0.9, cv: 0.7, boostK: 1, mass: 1.1, trait: "Chaque freinage recharge sa batterie, la relance suivante est électrique", desc: "Électrique. Il garde toute sa poussée jusqu'à sa vitesse de pointe, et chaque coup de frein remplit sa batterie, rendue en poussée dès qu'on réaccélère. Parfait pour les circuits pleins de virages serrés." };
-  // Comète, ses turbos s'additionnent au lieu de se remplacer, mais elle tourne mal pendant un turbo
-  CARS.comete = { id: "comete", name: "Comète", icon: "☄️", color: "#ff5ab4", vmax: 50, acc: 18.5, brake: 35, turn: 2.2, grip: 6.4, dirt: 0.65, ice: 0.18, drift: 0.8, bounce: 0, wall: 1.1, hill: 1.05, cv: 0.68, boostK: 1.12, mass: 0.95, stack: 1, boostTurn: 0.62, trait: "Ses turbos s'additionnent, mais elle tourne mal pendant un turbo", desc: "Chaque turbo s'ajoute au précédent. Tapis, dérapages et anneaux enchaînés lui donnent des pointes folles, à condition de savoir tenir la route, car elle braque beaucoup moins pendant un turbo." };
+  CARS.volt = { id: "volt", name: "Volt", icon: "⚡", color: "#2fb0ff", role: "La relance", vmax: 48.5, acc: 26, accPow: 4, regen: 1, brake: 44, turn: 2.4, grip: 6.4, dirt: 0.7, ice: 0.2, drift: 0.5, bounce: 0, wall: 0.95, hill: 0.9, cv: 0.71, boostK: 1, mass: 1.25, trait: "Une relance électrique, mais une pointe plus basse", desc: "Électrique. Il garde toute sa poussée jusqu'à sa vitesse de pointe, et chaque coup de frein recharge une batterie qui donne un grand coup de pouce à la relance suivante. Il repart très fort à la sortie des virages, mais sa pointe est la plus basse. Lourd, il pousse les autres." };
   // ---- PILOTAGE TECHNIQUE, les réglages qui font que la vitesse en virage compte ----
   // lat. Part de la force latérale du braquage d'origine que les pneus tiennent vraiment. C'est la limite d'adhérence de chaque voiture
   // latCap. Plafond de cette force d'origine avant le calcul, pour que la Toupie ne sorte pas de la norme
@@ -39,7 +41,7 @@
   });
   // le sol agit sur la limite d'adhérence, mais moins brutalement que sur le glissement, pour qu'on puisse encore tourner sur la glace
   const capMul = (g) => (g >= 1 ? g : 0.35 + 0.65 * g);
-  const CAR_ORDER = ["bolide", "toupie", "libellule", "volt", "comete"];
+  const CAR_ORDER = ["bolide", "toupie", "libellule", "volt"];
   // paliers du turbo de dérapage, en pas de 1/60 s de dérapage tenu, et durée du turbo donné à la sortie
   const DRIFT_TIERS = [{ at: 30, boost: 48 }, { at: 72, boost: 92 }, { at: 125, boost: 140 }];
   const driftTier = (t) => (t >= DRIFT_TIERS[2].at ? 3 : t >= DRIFT_TIERS[1].at ? 2 : t >= DRIFT_TIERS[0].at ? 1 : 0);
@@ -49,7 +51,7 @@
   const VCAP = 94; // vitesse de pointe maximale sous turbo, sous la vitesse de référence des sauts
 
   const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
-  // donne un turbo de n pas. La Comète additionne ses turbos, les autres gardent le plus long
+  // donne un turbo de n pas. Une voiture à turbos cumulés (stack) additionne, les autres gardent le plus long
   function giveBoost(r, n, lv) { if (r.car.stack) r.boostT = Math.min(BOOST_MAX * 2, r.boostT + n); else r.boostT = Math.max(r.boostT, n); if (lv && lv > (r.boostLv || 1)) r.boostLv = lv; r.boostEvt = r.tick; }
 
   // projection d'un point sur la ligne centrale, autour d'un indice connu
