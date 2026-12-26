@@ -34,7 +34,7 @@ const fmt = (t) => t.toFixed(2).replace(".", ",") + " s";
 function start(room, api) {
   const s = room.settings;
   const baseSeed = s.seed && s.seed.trim() ? s.seed.trim() : Math.random().toString(36).slice(2, 8);
-  const g = room.g = { api, baseSeed, replays: [], settingsSnap: JSON.parse(JSON.stringify(s)), roundIdx: -1, total: s.rounds, phase: "idle", phaseUntil: 0, track: null, trackMsg: null, author: 0, players: {}, order: [], turn: null, record: null, history: [], timer: null, over: false, raceEnd: 0, lastSnap: 0, results: null, car: Car.CAR_ORDER[0] };
+  const g = room.g = { api, baseSeed, replays: [], settingsSnap: JSON.parse(JSON.stringify(s)), roundIdx: -1, total: s.rounds, phase: "idle", phaseUntil: 0, track: null, trackMsg: null, author: 0, players: {}, order: [], turn: null, record: null, history: [], timer: null, over: false, raceEnd: 0, lastSnap: 0, results: null, car: Car.orderFor(s.discipline)[0] };
   room.players.forEach((p) => { g.players[p.id] = { id: p.id, car: g.car, ready: false, pts: 0, wins: 0, best: null, bestBytes: null, bestCar: null, pos: null, att: null, feed: null, tries: 0, finishes: 0, total: 0, bestAll: null, cum: 0, dnf: 0, counted: 0, lastCounted: null }; });
   api.sysChat(room, "Les circuits se jouent avec la graine " + baseSeed + ".");
   g.timer = setInterval(() => { try { tick(room); } catch (e) { console.error("tick zoom", e); } }, 50);
@@ -50,7 +50,7 @@ function chooseCar(room, def) {
   const g = room.g, tr = g.track, st = tr.stats || {}; const rr = Track.mulberry32(Track.hashSeed(g.baseSeed + "cc" + g.roundIdx + def.id)); const taste = Track.mulberry32(Track.hashSeed(g.baseSeed + "taste" + def.id));
   const per = Bot.personaOf(g.baseSeed + def.id + g.roundIdx); const L = Math.min(1.6, tr.length / 1700); const crash = tr.crashK || 1; const biome = tr.biome;
   const tech = Math.min(2, ((st.necks || 0) + (st.bridges || 0) + (st.obstacles || 0) * 0.5 + (st.loops || 0) + (st.rolls || 0) + (st.walls || 0) + (st.gaps || 0) * 0.5) / 6);
-  const hist = (g.carsUsed && g.carsUsed[def.id]) || []; const last = hist[hist.length - 1]; const scored = Car.CAR_ORDER.map((id) => {
+  const hist = (g.carsUsed && g.carsUsed[def.id]) || []; const last = hist[hist.length - 1]; const scored = Car.orderFor(tr.rally ? "rallye" : "circuit").map((id) => {
     const c = Car.CARS[id]; const fav = (taste() - 0.5) * 2.6; const parts = [
       { v: (L - 0.6) * (c.vmax / 52 - 1) * 3.2, why: "pour les longues lignes droites" },
       { v: (1.1 - L) * (c.acc / 21 - 1) * 3.5, why: "pour ses relances sur un circuit court" },
@@ -76,10 +76,10 @@ const isAuto = (room, def) => def.isBot || (!def.connected && def.absentAuto);
 // voiture d'un pilote au début d'une course selon le mode de choix
 function carFor(room, id) {
   const g = room.g, s = room.settings; const rr = Track.mulberry32(Track.hashSeed(g.baseSeed + "car" + g.roundIdx)); const cm = Rules.carModeFor(s, g.roundIdx);
-  if (cm === "random") { const pool = Car.CAR_ORDER.filter((id) => !Array.isArray(s.carPool) || !s.carPool.length || s.carPool.includes(id)); const L = pool.length ? pool : Car.CAR_ORDER; return L[Math.floor(rr() * L.length)]; }
+  if (cm === "random") { const L = Rules.poolOf(s); return L[Math.floor(rr() * L.length)]; }
   const def = room.players.find((p) => p.id === id);
   if (cm === "own" && def && isAuto(room, def) && g.roundIdx > 0) return chooseCar(room, def).id;
-  if (cm === "own" && def && isAuto(room, def)) { const r2 = Track.mulberry32(Track.hashSeed(g.baseSeed + "bc" + g.roundIdx + id)); return Car.CAR_ORDER[Math.floor(r2() * Car.CAR_ORDER.length)]; }
+  if (cm === "own" && def && isAuto(room, def)) { const r2 = Track.mulberry32(Track.hashSeed(g.baseSeed + "bc" + g.roundIdx + id)); const LO = Rules.carsOf(s); return LO[Math.floor(r2() * LO.length)]; }
   const prev = g.players[id] && g.players[id].car; if (cm === "own" && prev && Car.CARS[prev]) return prev;
   return g.car;
 }
@@ -345,7 +345,7 @@ function botTurn(room) {
       const rp = Car.replay(g.track, P.car, r.bytes); segs.push({ t0: clock, dur: r.time, burn: Math.min(r.time, t.fuel), kind: "set", frames: rp.frames }); clock += r.time + BOT_GAP;
       if (t.bestTime == null || r.time < t.bestTime) { t.bestTime = r.time; t.bestBytes = r.bytes; t.bestFrames = rp.frames; }
     }
-    if (t.bestTime == null) { const fb = Bot.simulateRun(g.track, "bolide", "debutant", "x", Math.max(400, capOf(g.track) + 100)); const rp = Car.replay(g.track, "bolide", fb.bytes); t.bestTime = (fb.finished ? fb.time : g.author * 1.6 + 20); t.bestBytes = fb.bytes; t.bestFrames = rp.frames; t.car = "bolide"; segs.push({ t0: 0, dur: Math.min(t.bestTime, 60), burn: Math.min(t.bestTime, t.fuel), kind: "set", frames: rp.frames }); clock = Math.min(t.bestTime, 60) + BOT_GAP; }
+    if (t.bestTime == null) { const fb = Bot.simulateRun(g.track, Car.orderFor(g.track.rally ? "rallye" : "circuit")[0], "debutant", "x", Math.max(400, capOf(g.track) + 100)); const rp = Car.replay(g.track, Car.orderFor(g.track.rally ? "rallye" : "circuit")[0], fb.bytes); t.bestTime = (fb.finished ? fb.time : g.author * 1.6 + 20); t.bestBytes = fb.bytes; t.bestFrames = rp.frames; t.car = Car.orderFor(g.track.rally ? "rallye" : "circuit")[0]; segs.push({ t0: 0, dur: Math.min(t.bestTime, 60), burn: Math.min(t.bestTime, t.fuel), kind: "set", frames: rp.frames }); clock = Math.min(t.bestTime, 60) + BOT_GAP; }
     result = "set"; fuelEnd = Math.max(0, t.fuel - segs.reduce((q, x) => q + x.burn, 0));
   } else {
     let fuel = t.fuel;
@@ -567,7 +567,7 @@ function bind(socket, h, api) {
     if (mode === "random") return toast(ctx.room.settings.format === "etapes" ? "Pour cette étape, la voiture est imposée à tout le monde." : "La voiture est tirée au sort à chaque course.");
     if (mode === "winner" && pid() !== g.chooser) return toast("Seul " + pName(ctx.room, g.chooser) + " choisit la voiture, " + (g.lastWinner ? "il a gagné la dernière course." : "c'est l'hôte pour la première course."));
     if (g.phase !== "garage") return toast("Le garage est fermé pour cette course.");
-    const id = String((d || {}).id); if (!Car.CARS[id]) return;
+    const id = String((d || {}).id); if (!Car.CARS[id] || !Rules.carsOf(ctx.room.settings).includes(id)) return;
     if (mode === "own") { const P = g.players[pid()]; if (!P) return; P.car = id; emitState(ctx.room); return; }
     g.car = id; Object.values(g.players).forEach((P) => { P.car = id; }); prepareBots(ctx.room); emitState(ctx.room);
   }));

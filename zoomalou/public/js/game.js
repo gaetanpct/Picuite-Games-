@@ -38,11 +38,15 @@
     bouboule: { w: "sine", f0: 52, cut: 620, g: 0.06, gears: 3, wobble: 0.55, sub: 0.6 },
     libellule: { w: "triangle", f0: 96, cut: 1500, g: 0.032, gears: 4, wobble: 0.25 },
     volt: { w: "sine", f0: 110, cut: 3200, g: 0.03, gears: 1, whistle: 0.6 },
+    terrier: { w: "square", f0: 40, cut: 560, g: 0.024, gears: 5, rough: 0.5, sub: 0.3 },
+    mammouth: { w: "sawtooth", f0: 32, cut: 480, g: 0.03, gears: 4, rough: 0.7, sub: 0.5 },
+    puce: { w: "triangle", f0: 82, cut: 1200, g: 0.04, gears: 5, wobble: 0.5 },
+    panthere: { w: "sawtooth", f0: 58, cut: 1100, g: 0.03, gears: 5, sub: 0.35 },
   };
   const eng = { ctx: null, car: null };
   // vrais enregistrements de moteur, de dérapage et de choc (Kenney, licence CC0), le moteur synthétisé reste en secours et pour le Volt électrique
   const SMP = { buf: {}, loading: false };
-  const SAMPLE_P = { bolide: { s: "engine", r0: 0.9, cut: 5200 }, rallye: { s: "engine", r0: 0.72, cut: 2600 }, toupie: { s: "engine-motorcycle", r0: 1.15, cut: 4200 }, bouboule: { s: "engine", r0: 1.05, cut: 2200 }, libellule: { s: "engine-motorcycle", r0: 1.3, cut: 7000 } };
+  const SAMPLE_P = { bolide: { s: "engine", r0: 0.9, cut: 5200 }, rallye: { s: "engine", r0: 0.72, cut: 2600 }, toupie: { s: "engine-motorcycle", r0: 1.15, cut: 4200 }, bouboule: { s: "engine", r0: 1.05, cut: 2200 }, libellule: { s: "engine-motorcycle", r0: 1.3, cut: 7000 }, terrier: { s: "engine", r0: 0.8, cut: 3200 }, mammouth: { s: "engine", r0: 0.62, cut: 2200 }, puce: { s: "engine-motorcycle", r0: 1.2, cut: 5200 }, panthere: { s: "engine", r0: 1.1, cut: 6000 } };
   function loadSamples() {
     if (SMP.loading || !eng.ctx || !window.fetch) return; SMP.loading = true;
     ["engine", "engine-motorcycle", "skid", "impact"].forEach((k) => { fetch("assets/audio/" + k + ".ogg").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("son absent")))).then((b) => new Promise((res, rej) => eng.ctx.decodeAudioData(b, res, rej))).then((buf) => { SMP.buf[k] = buf; if (k.indexOf("engine") === 0) eng.car = null; }).catch(() => { /* le son synthétisé reste */ }); });
@@ -258,7 +262,7 @@
       const inp = G.keys; const steer = ((inp.arrowright || G.touch.right) ? 1 : 0) - ((inp.arrowleft || G.touch.left) ? 1 : 0);
       const fx = Math.sin(r.hd), fz = Math.cos(r.hd); const vf = r.vx * fx + r.vz * fz, vl = r.vx * -Math.cos(r.hd) + r.vz * Math.sin(r.hd);
       V.setCarState("me", { x: r.x, y: r.y, z: r.z, h: r.hd, p: r.pitch, a: r.rail ? 2 : r.air ? 1 : 0, i: r.idx, b: r.boostT > 0, speed: vf, steer: -r.steerV, skid: Math.abs(vl) > 4 && !r.air ? 1 : 0, dt: run.done ? 0 : r.drTier, dr: r.draft }, false);
-      car.skidCol = r.onSurf === 1 ? "#a07a50" : r.onSurf === 2 ? "#e0f4ff" : r.onSurf === 6 ? "#e8d4a0" : "#dddddd";
+      car.skidCol = r.onSurf === 1 ? "#a07a50" : r.onSurf === 2 ? "#e0f4ff" : r.onSurf === 6 ? "#e8d4a0" : r.onSurf === 7 ? "#cfe6f2" : G.track && G.track.rally ? "#b8a888" : "#dddddd";
       engineSkid(!r.air && !run.done ? Math.max(Math.abs(vl) > 4 ? Math.min(1, (Math.abs(vl) - 3) / 8) : 0, (r.scrub || 0) > 0.05 ? Math.min(1, 0.3 + r.scrub * 0.5) : 0, r.drTier > 0 ? 0.5 : 0) : 0);
     } else if (cm && (s.phase === "garage" || s.phase === "race" || myTurnActive())) {
       V.ensureCar("me", cm.car, hexOf(cm.color), false, null); V.setCarState("me", gridPose(isChrono(G.mode) ? (G.slots[myId()] || 0) : 0), true);
@@ -454,7 +458,7 @@
     const B = TR.BIOMES[G.track.biome];
     g.appendChild(el("div", { class: "garage__info" }, [G.stage ? el("span", { class: "pill pill--stage", text: "🚴 Étape " + (G.stage.i + 1) + " sur " + G.stage.n + " · " + G.stage.icon + " " + G.stage.name + " · voiture " + (G.stage.car === "imposee" ? "imposée" : "libre") }) : null, G.survie ? el("span", { class: "pill pill--stage", text: "🪦 Survie · le dernier à chaque point de contrôle est éliminé" }) : null, el("b", { text: B.icon + " " + G.track.name }), el("span", { class: "small", text: B.name + (B.identity ? " (" + B.identity.toLowerCase() + ")" : "") + " · " + Math.round(G.track.length) + " m · environ " + Math.round(G.track.length / 27) + " s de conduite" + (G.author ? " · temps de l'auteur " + fmtS(G.author) : "") })].concat(G.track.drawn && G.track.drawn.length ? [el("span", { class: "small", style: { display: "block" }, text: "Tiré au sort pour cette course, " + G.track.drawn.join(", ") })] : [])));
     const cmode = CM || "winner"; const canPick = cmode === "own" || (cmode === "winner" && s.chooser === myId()); const cards = el("div", { class: "cars" + (canPick ? "" : " cars--locked") });
-    CA.CAR_ORDER.forEach((id) => {
+    CA.orderFor(G.track && G.track.rally ? "rallye" : "circuit").forEach((id) => {
       const c = CA.CARS[id]; const on = G.carId === id; const bar = (v) => el("i", { style: { width: Math.round(clamp(v, 0.08, 1) * 80) + "px" } });
       cards.appendChild(el("button", { class: "carcard" + (on ? " carcard--on" : ""), onclick: () => { if (canPick) { Kit.socket.emit("z:car", { id }); sound.click(); } else toast(cmode === "random" ? (G.stage ? "Pour cette étape, la voiture est imposée à tout le monde." : "La voiture est tirée au sort à chaque course.") : nameOf(s.chooser) + " choisit la voiture, il a gagné la dernière course ou c'est l'hôte pour la première.", "info"); } }, [
         el("b", {}, [el("span", { class: "ic", text: c.icon }), c.name + (c.role ? " · " + c.role : "")]), el("p", { class: "trait", text: c.trait || "" }), el("p", { text: c.desc }),
@@ -569,7 +573,7 @@
     let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9; for (let i = 0; i < tr.n; i += 2) { if (tr.x[i] < minX) minX = tr.x[i]; if (tr.x[i] > maxX) maxX = tr.x[i]; if (tr.z[i] < minZ) minZ = tr.z[i]; if (tr.z[i] > maxZ) maxZ = tr.z[i]; }
     const pad = o.pad || 10; const sc = Math.min((W - pad * 2) / Math.max(1, maxX - minX), (H - pad * 2) / Math.max(1, maxZ - minZ)); const ox = (W - (maxX - minX) * sc) / 2, oz = (H - (maxZ - minZ) * sc) / 2;
     const P = (x, z) => [ox + (maxX - x) * sc, oz + (maxZ - z) * sc + 0]; // +z vers le haut, +x vers la gauche comme à l'écran
-    const colr = ["#c8ccd8", "#c49a6a", "#9fdcff", "#ff9a1a", "#e0a0ff"]; g.lineCap = "round"; g.lineWidth = o.lw || 5;
+    const colr = ["#c8ccd8", "#c49a6a", "#9fdcff", "#ff9a1a", "#e0a0ff", "#d65aff", "#e8c890", "#6ab4e0"]; g.lineCap = "round"; g.lineWidth = o.lw || 5;
     const FMp = TR.forkMap(tr);
     for (let i = 0; i < tr.n - 1; i++) {
       g.strokeStyle = (tr.flags[i] & 4) ? "#b57aff" : (tr.vw && tr.vw[i] > 0.3) ? "#e8c890" : colr[tr.surf[i]] || "#c8ccd8"; if (tr.flags[i] & 8) { g.setLineDash([2, 6]); } else g.setLineDash([]);
@@ -627,7 +631,7 @@
       el("kbd", { text: "← →" }), el("span", { text: "Une fois ta course finie en chrono, changer de pilote suivi par la caméra." }),
       el("kbd", { text: "Manette" }), el("span", { text: "Stick gauche pour tourner, gâchette droite pour accélérer, gauche pour freiner, carré pour revenir au point de contrôle, triangle pour recommencer ou abandonner, bouton L1 pour regarder derrière." }),
     ]);
-    const cars = el("div", {}, CA.CAR_ORDER.map((id) => el("p", { class: "small", text: CA.CARS[id].icon + " " + CA.CARS[id].name + " · " + CA.CARS[id].desc })));
+    const cars = el("div", {}, CA.orderFor(S().discipline).map((id) => el("p", { class: "small", text: CA.CARS[id].icon + " " + CA.CARS[id].name + " · " + CA.CARS[id].desc })));
     Kit.showModal("Menu", [row("Qualité graphique", "Basse retire les ombres et allège l'affichage, utile sur téléphone ou ordinateur modeste.", qbox), row("Mode compatibilité", "Affichage 3D le plus simple possible, sans ombres ni reflets. À essayer si l'écran reste blanc ou noir, c'est le cas de certains Mac. La page se recharge. Activé par défaut sur Safari.", cbtn), row("Sons", "Moteur, points de contrôle et arrivées.", sbtn), row("Commentateur", "Un commentateur réagit aux dépassements, aux duels, aux chutes, aux records et aux arrivées. Avec la voix du navigateur et des sous-titres, avec les sous-titres seuls, ou coupé. Le bouton 🎙️ change aussi ce réglage pendant la course.", cmbox),
       el("h3", { text: "Commandes", style: { marginTop: "0.8rem" } }), keys, el("h3", { text: "Les voitures", style: { marginTop: "0.8rem" } }), cars,
       el("button", { class: "btn btn--danger btn--small", style: { marginTop: "0.8rem" }, text: "Quitter la partie", onclick: () => Kit.confirm("Quitter la partie et revenir à l'accueil ?", () => { $("#modal").classList.add("hidden"); Kit.leave(); }) })]);
@@ -783,16 +787,16 @@
     }
     if (!seeded && !G.prev.seed) G.prev.seed = Math.random().toString(36).slice(2, 8);
     const seed = seeded ? s.seed.trim() : G.prev.seed; if (seeded && G.prev.idx >= s.rounds) G.prev.idx = 0; const idx = seeded ? G.prev.idx : 0;
-    const key = JSON.stringify([s.biomes, s.biomeOrder, s.trackSize, s.difficulty, s.elements, s.hills, s.features, s.rnd, s.crashRnd, seed, idx]);
+    const key = JSON.stringify([s.discipline, s.rallyBiomes, s.biomes, s.biomeOrder, s.trackSize, s.difficulty, s.elements, s.hills, s.features, s.rnd, s.crashRnd, seed, idx]);
     if (key !== G.prev.key) { try { G.prev.track = ZR.trackFor(s, seed, idx); } catch (e) { G.prev.track = null; console.error(e); } G.prev.key = key; }
     box.innerHTML = ""; const t = G.prev.track; if (!t) return; const B = TR.BIOMES[t.biome];
     const cv = el("canvas", { width: 340, height: 340, style: { width: "170px", height: "170px", borderRadius: "12px", background: "#14172b", flex: "none" } });
     const jumps = t.flags.filter((f) => f & 2).length, boosts = (() => { let c = 0, p = false; for (let i = 0; i < t.n; i++) { const b = !!(t.flags[i] & 1); if (b && !p) c++; p = b; } return c; })();
     const info = el("div", { style: { flex: 1, minWidth: "140px" } }, [
-      el("div", { class: "meta", text: B.icon + " " + t.name }), el("p", { class: "small", text: B.name + " · " + Math.round(t.length) + " m · environ " + Math.round(t.length / 27) + " s de conduite" }),
+      el("div", { class: "meta", text: B.icon + " " + t.name }), el("p", { class: "small", text: (t.rally ? "Rallye · " : "") + B.name + " · " + Math.round(t.length) + " m · environ " + Math.round(t.length / 27) + " s de conduite" }),
       t.drawn && t.drawn.length ? el("p", { class: "small", text: "Tiré au sort pour cette course, " + t.drawn.join(", ") }) : null,
       el("p", { class: "small muted", text: elementsText(t) }),
-      el("p", { class: "small muted", text: (jumps ? jumps + " bosse" + (jumps > 1 ? "s" : "") + " à sauter. " : "") + (boosts ? boosts + " tapis turbo. " : "") + (t.surf.some((v) => v === 2) ? (TR.BIOMES[t.biome] && TR.BIOMES[t.biome].iceName ? "Des flaques. " : "De la glace. ") : "") + (t.surf.some((v) => v === 1) ? "De la terre. " : "") + (t.surf.some((v) => v === 4) ? "Un sol collant. " : "") }),
+      el("p", { class: "small muted", text: (jumps ? jumps + " bosse" + (jumps > 1 ? "s" : "") + " à sauter. " : "") + (boosts ? boosts + " tapis turbo. " : "") + (t.surf.some((v) => v === 2) ? (TR.BIOMES[t.biome] && TR.BIOMES[t.biome].iceName ? "Des flaques. " : "De la glace. ") : "") + (t.surf.some((v) => v === 1) ? "De la terre. " : "") + (t.surf.some((v) => v === 4) ? "Un sol collant. " : "") + (t.surf.some((v) => v === 7) ? "Un gué à traverser. " : "") }),
       el("p", { class: "small muted", text: seeded ? "Parcours fixé par la graine " + seed + (s.rounds > 1 ? ". Course " + (idx + 1) + " sur " + s.rounds + "." : ".") : "Simple aperçu d'un circuit possible. Fixe la graine pour jouer exactement celui-ci." }),
       el("div", { class: "row" }, [
         seeded && s.rounds > 1 ? el("button", { class: "btn btn--small btn--ghost", text: "◀", onclick: () => { G.prev.idx = (idx + s.rounds - 1) % s.rounds; renderPreview(box, Kit.room); } }) : null,

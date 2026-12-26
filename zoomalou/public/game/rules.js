@@ -8,6 +8,7 @@
   // réglages supprimés de l'écran, ils gardent une valeur fixe
   const FIXED = { format: "libre", stages: 4, survie: false, roundTime: 0, refTries: 1, giveUp: "elimine", garage: 10, biomeOrder: "hasard", ghost: true, others: true, verify: "replay" };
   const BIOME_OPTIONS = Track.BIOME_IDS.map((id) => ({ value: id, label: Track.BIOMES[id].name, icon: Track.BIOMES[id].icon }));
+  const RALLY_BIOME_OPTIONS = Track.RALLY_BIOME_IDS.map((id) => ({ value: id, label: Track.BIOMES[id].name, icon: Track.BIOMES[id].icon }));
   const FEATURE_OPTIONS = [
     { value: "boosts", label: "Tapis turbo", icon: "⏩", desc: "Des tapis orange qui donnent un coup d'accélérateur, et parfois des super turbos violets, plus courts et bien plus forts." },
     { value: "jumps", label: "Bosses et sauts", icon: "🦘", desc: "Des bosses qui font décoller la voiture. Attention à l'atterrissage." },
@@ -30,6 +31,10 @@
   const fmtMult = (v) => v + " fois";
   const SCHEMA = [
     { category: "🏁 La partie", rules: [
+      { id: "discipline", label: "Discipline", type: "cards", default: "circuit", options: [
+        { value: "circuit", label: "Circuit", icon: "🏎️", desc: "Pistes de bitume très larges, boucles, tubes, anneaux turbo et décors fous. Quatre voitures de course, Bolide, Toupie, Libellule et Volt." },
+        { value: "rallye", label: "Rallye", icon: "🏔️", desc: "Spéciales sur terre, gravier, neige et boue, des routes plus étroites qui serpentent, des gués, des ponts de bois, des sauts et des bottes de paille. Quatre voitures tout terrain, Terrier, Mammouth, Puce et Panthère. L'adhérence est bien plus faible, on glisse, on tire le frein à main et on se rattrape au volant." },
+      ], info: "Le rallye reprend les mêmes modes de jeu, les mêmes points et les mêmes réglages de circuit. Seuls changent les routes, les sols, les décors et les voitures. Les tapis turbo, les anneaux, les looping, les routes qui bougent et les croisements ne sont jamais posés en rallye. Des panneaux jaunes annoncent les virages importants, le chiffre 1 est le plus serré et le 5 le plus ouvert." },
       { id: "rounds", label: "Nombre de courses", type: "range", min: 1, max: 12, step: 1, default: 5, info: "Chaque course se joue sur un nouveau circuit généré pour toi. À chaque course, chaque place rapporte un nombre de points différent. Le dernier en marque un, le premier en marque le plus, et un pilote sans temps ne marque rien." },
       { id: "winRule", label: "Qui gagne la compétition", type: "cards", default: "points", options: [
         { value: "points", label: "Classement et points", icon: "🏅", desc: "Chaque course rapporte des points selon la place. Le plus de points au total gagne." },
@@ -46,10 +51,12 @@
         { value: "retard", label: "Le dernier d'abord", icon: "🐢", desc: "Le dernier du classement général pose son temps en premier." },
       ], showIf: { mode: "essence" } },
       { id: "carMode", label: "Choix des voitures", type: "chips", default: "winner", options: [{ value: "winner", label: "Le dernier vainqueur choisit" }, { value: "own", label: "Chacun la sienne" }, { value: "random", label: "Tirée au sort à chaque course" }], info: "Le dernier vainqueur choisit, celui qui a gagné la course précédente choisit la voiture de tout le monde (l'hôte pour la première course). Chacun la sienne, chaque pilote choisit sa voiture au garage. Tirée au sort, une voiture au hasard pour tous à chaque course." },
-      { id: "carPool", label: "Voitures possibles au tirage", type: "multi", default: Car.CAR_ORDER.slice(), options: Car.CAR_ORDER.map((id) => ({ value: id, label: Car.CARS[id].icon + " " + Car.CARS[id].name })), showIf: { carMode: "random" }, info: "Décoche les voitures que tu ne veux pas voir sortir. Le tirage se fait seulement parmi celles qui restent cochées. Si tu décoches tout, toutes les voitures reviennent." },
+      { id: "carPool", label: "Voitures possibles au tirage", type: "multi", default: Car.CAR_ORDER.slice(), options: Car.CAR_ORDER.map((id) => ({ value: id, label: Car.CARS[id].icon + " " + Car.CARS[id].name })), showIf: { carMode: "random", discipline: "circuit" }, info: "Décoche les voitures que tu ne veux pas voir sortir. Le tirage se fait seulement parmi celles qui restent cochées. Si tu décoches tout, toutes les voitures reviennent." },
+      { id: "rallyCarPool", label: "Voitures possibles au tirage", type: "multi", default: Car.RALLY_ORDER.slice(), options: Car.RALLY_ORDER.map((id) => ({ value: id, label: Car.CARS[id].icon + " " + Car.CARS[id].name })), showIf: { carMode: "random", discipline: "rallye" }, info: "Décoche les voitures que tu ne veux pas voir sortir. Le tirage se fait seulement parmi celles qui restent cochées. Si tu décoches tout, toutes les voitures reviennent." },
     ] },
     { category: "🛣️ Le circuit", rules: [
-      { id: "biomes", label: "Biomes possibles", type: "multi", default: Track.BIOME_IDS.slice(), options: BIOME_OPTIONS, info: "Coche les décors que tu veux croiser. Chaque décor change la façon de piloter. Néon fait planer la voiture entre ses anneaux turbo, Mégapole la retourne dans des tubes, Usine fait bouger la route, Fête foraine croise ses routes et plonge, Volcan borde la route de lave qui freine, Fonds marins allège la gravité et pousse sur le côté avec ses courants." },
+      { id: "biomes", label: "Biomes possibles", type: "multi", default: Track.BIOME_IDS.slice(), options: BIOME_OPTIONS, showIf: { discipline: "circuit" }, info: "Coche les décors que tu veux croiser. Chaque décor change la façon de piloter. Néon fait planer la voiture entre ses anneaux turbo, Mégapole la retourne dans des tubes, Usine fait bouger la route, Fête foraine croise ses routes et plonge, Volcan borde la route de lave qui freine, Fonds marins allège la gravité et pousse sur le côté avec ses courants." },
+      { id: "rallyBiomes", label: "Décors de rallye", type: "multi", default: Track.RALLY_BIOME_IDS.slice(), options: RALLY_BIOME_OPTIONS, showIf: { discipline: "rallye" }, info: "Forêt, chemins de terre et gués. Désert, sable, cailloux et grands sauts. Neige, glace et congères. Nuit sous la pluie, boue, flaques et éclairs. Décoche ceux que tu ne veux pas croiser." },
       { id: "trackSize", label: "Longueur des circuits", type: "chips", default: 2, options: [{ value: 1, label: "Court" }, { value: 2, label: "Moyen" }, { value: 3, label: "Long" }, { value: 4, label: "Très long" }, { value: 5, label: "Géant" }], info: "Court fait environ 30 secondes de conduite, moyen environ 45, long environ 1 minute 15, très long environ 2 minutes, géant 3 minutes ou plus. Les circuits géants sont faits pour de vraies courses d'endurance." },
       { id: "difficulty", label: "Difficulté du circuit", type: "range", min: 1, max: 5, step: 1, default: 3, info: "La route reste large partout, comme dans un jeu de glisse technique. En facile elle est très large avec peu d'éléments et des virages doux. En moyen les virages se resserrent, il faut lever le pied ou toucher le frein pour les passer en glissade, et quelques passages étroits se placent ici ou là. En très très dur la route est un peu plus serrée, les enchaînements de virages sont plus sévères, avec des corniches sans rebord et beaucoup d'éléments. Les passages étroits tombent au hasard, chaque course est différente." },
       { id: "elements", label: "Quantité d'éléments sur le circuit", type: "chips", default: "auto", options: [{ value: "auto", label: "Selon la difficulté" }, { value: "peu", label: "Peu" }, { value: "moyen", label: "Moyenne" }, { value: "beaucoup", label: "Beaucoup" }], info: "Règle le nombre de virages serrés, de sauts, d'obstacles, de ponts et de montées. Selon la difficulté, un circuit facile en a peu et reste large, un circuit très difficile en a beaucoup et se resserre souvent." },
@@ -85,6 +92,7 @@
       else { const ok = valuesOf(r); const want = typeof ok[0] === "number" ? Number(v) : v; if (ok.includes(want)) out[r.id] = want; }
     });
     if (!out.biomes.length) out.biomes = [Track.BIOME_IDS[0]];
+    if (!out.rallyBiomes.length) out.rallyBiomes = [Track.RALLY_BIOME_IDS[0]];
     out.trace = cleanTrace(input && input.trace);
     if (out.mode === "essence") { out.format = "libre"; out.survie = false; out.launch = false; }
     if (out.format === "etapes") { out.survie = false; out.winRule = "temps"; out.rounds = out.stages; }
@@ -107,7 +115,7 @@
   }
   // choix des voitures réellement appliqué à une course. En course à étapes, une étape sur deux la voiture est tirée au sort pour tous
   const carModeFor = (s, i) => (s && s.format === "etapes" ? (i % 2 === 1 ? "random" : "own") : s.carMode);
-  function pickBiome(s, i, r) { const l = s.biomes; if (s.biomeOrder === "unique") return l[0]; if (s.biomeOrder === "ordre") return l[i % l.length]; return l[Math.floor(r() * l.length)]; }
+  function pickBiome(s, i, r) { const l = s.discipline === "rallye" ? s.rallyBiomes : s.biomes; if (s.biomeOrder === "unique") return l[0]; if (s.biomeOrder === "ordre") return l[i % l.length]; return l[Math.floor(r() * l.length)]; }
   // génère le circuit numéro index d'une partie, identique pour le serveur et pour l'aperçu du salon
   // valeurs tirées au sort pour la course numéro index. Chaque paramètre a son propre tirage et ne reprend jamais la valeur de la course d'avant
   const RND_SETS = { size: [1, 2, 3, 4, 5], difficulty: ["facile", "moyen", "dur"], elements: ["peu", "moyen", "beaucoup"], hills: [0, 1, 2, 3], crash: ["doux", "normal", "brutal"] };
@@ -132,7 +140,7 @@
     const biome = pickBiome(s, index, r); const pp = paramsFor(s, baseSeed, index); const st = stageOf(s, index);
     if (st) { pp.hills = st.hills; pp.elements = st.elements; pp.difficulty = Math.max(1, Math.min(5, pp.difficulty + st.diff)); pp.size = Math.max(1, Math.min(5, pp.size + st.size)); }
     if (s.survie) pp.size = Math.max(3, pp.size);
-    const spec = { seed: baseSeed + "#" + index, biome, size: pp.size, difficulty: pp.difficulty, hills: pp.hills, elements: pp.elements, features: FEATURE_OPTIONS.reduce((o, f) => { o[f.value] = s.features.includes(f.value); return o; }, {}) };
+    const spec = { seed: baseSeed + "#" + index, biome, rally: s.discipline === "rallye", size: pp.size, difficulty: pp.difficulty, hills: pp.hills, elements: pp.elements, features: FEATURE_OPTIONS.reduce((o, f) => { o[f.value] = s.features.includes(f.value); return o; }, {}) };
     // un circuit dessiné sert pour la première course seulement, les suivantes reprennent des circuits générés
     if (s.trace && index === 0) { spec.trace = s.trace; spec.seed = "trace" + (s.seed || "") + s.trace.p.length; }
     const tr = Track.generate(spec);
@@ -149,5 +157,8 @@
     for (let i = 0; i < n; i++) out.push(n - i + Math.max(0, b - i));
     return out;
   }
-  return { SCHEMA, defaults, normalize, trackFor, allRules, crashK, crashKey, paramsFor, scale, stageOf, carModeFor, cleanTrace, STAGES };
+  // liste des voitures de la discipline de la partie, et sous-ensemble tirable au sort
+  const carsOf = (s) => Car.orderFor(s && s.discipline);
+  const poolOf = (s) => { const all = carsOf(s); const sel = s && (s.discipline === "rallye" ? s.rallyCarPool : s.carPool); const l = all.filter((id) => !Array.isArray(sel) || !sel.length || sel.includes(id)); return l.length ? l : all; };
+  return { carsOf, poolOf, SCHEMA, defaults, normalize, trackFor, allRules, crashK, crashKey, paramsFor, scale, stageOf, carModeFor, cleanTrace, STAGES };
 });

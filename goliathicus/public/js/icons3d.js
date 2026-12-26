@@ -37,12 +37,21 @@
   function pic(type, house, fallback, cls) {
     const u = url(type, house == null ? (UI.houseNow || 0) : house);
     if (!u) return document.createTextNode(fallback || "");
-    const i = document.createElement("img"); i.src = u; i.alt = ""; i.draggable = false; i.className = "pic3d" + (cls ? " " + cls : ""); return i;
+    const i = document.createElement("img"); i.src = u; i.alt = ""; i.draggable = false; i.className = "pic3d" + (cls ? " " + cls : ""); i.dataset.pt = type || "seal"; i.dataset.ph = house == null ? (UI.houseNow || 0) : house; return i;
   }
   function html(type, house, fallback, cls) {
-    const u = url(type, house == null ? (UI.houseNow || 0) : house);
+    const h = house == null ? (UI.houseNow || 0) : house; const u = url(type, h);
     if (!u) return fallback || "";
-    return `<img class="pic3d${cls ? " " + cls : ""}" src="${u}" alt="" draggable="false">`;
+    return `<img class="pic3d${cls ? " " + cls : ""}" src="${u}" alt="" draggable="false" data-pt="${type || "seal"}" data-ph="${h}">`;
   }
+  // quand les figurines modélisées arrivent, les vignettes déjà dessinées sont refaites
+  window.addEventListener("goliath-figs-ready", () => {
+    if (!window.GoliathFigs || !GoliathFigs.hasAI) return;
+    Object.keys(cache).forEach((k) => { const t = k.split(":")[0]; if (t !== "seal" && GoliathFigs.hasAI(t)) delete cache[k]; });
+    document.querySelectorAll("img.pic3d[data-pt]").forEach((im) => {
+      const t = im.dataset.pt; if (t === "seal" || !GoliathFigs.hasAI(t)) return;
+      const u = url(t, +im.dataset.ph); if (u) im.src = u;
+    });
+  });
   window.UI = window.UI || {}; window.UI.pic = pic; window.UI.picHtml = html; window.UI.houseNow = 0;
 })();

@@ -598,6 +598,12 @@
   }
   function fallbackAll(fn, ...a) { return Classic[fn](...a); }
 
+  // les figurines modélisées se chargent après coup, les pièces déjà posées prennent alors leur nouveau modèle
+  window.addEventListener("goliath-figs-ready", () => {
+    if (!Figs.hasAI) return;
+    pieces.forEach((r) => { if (r.type && r.grp && !r.grp.userData.ai && Figs.hasAI(r.type)) applyModel(r, r.type, r.house, r.grow); });
+  });
+
   window.BoardClassic = Classic;
   window.Board = {
     init, render, playCombat, playPower, playChaos, playTeleport, lockPieces, setSpeed, puff,

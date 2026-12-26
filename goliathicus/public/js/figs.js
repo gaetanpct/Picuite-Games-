@@ -365,5 +365,5 @@
 
   const FLOATERS = { lutin: 0.1, chauvesouris: 0.12, fantome: 0.06, phenix: 0.08, messagere: 0 };
 
-  window.GoliathFigs = { make, geosFor, FLOATERS, Builder, mergeParts, bodyMat, glowMat, M };
+  window.GoliathFigs = { make, geosFor, FLOATERS, Builder, mergeParts, bodyMat, glowMat, M, pedestal };
 })();

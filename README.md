@@ -2616,3 +2616,132 @@ Le plateau de Goliathicus n'est plus une grille plate avec des pastilles émoji.
 - zoomalou/zoom-bot.js, modifié.
 - README.md, modifié.
 - Rien à supprimer. Les modèles sedan.glb, suv-luxury.glb et van.glb restent, ils serviront au rallye.
+
+## Quatre-vingt-douzième mise à jour, Zoomalou avec un rendu réaliste et le mode Rallye
+
+### Ce qui change
+- Nouveau choix Discipline en haut des réglages du salon, Circuit ou Rallye. Le rallye garde les mêmes modes de jeu, les mêmes points et les mêmes réglages de longueur, de difficulté et de relief. Seuls changent les routes, les sols, les décors et les voitures.
+- Quatre décors de rallye, Forêt, Désert, Neige et Nuit de pluie. Ce sont les anciens décors Jungle, Dunes, Neige et Orage, renommés à l'affichage. Un réglage Décors de rallye permet de cocher ceux que l'on veut, comme pour les circuits.
+- Quatre voitures tout terrain, avec les modèles Kenney du SUV, du pick-up, de la sportive compacte et du SUV de luxe. Le Terrier est le 4x4 qui perd peu sur tous les sols. Le Mammouth est le pick-up lourd, il repart fort et pousse les autres. La Puce est la petite sportive légère qui dérape volontiers. La Panthère est la plus rapide mais elle déteste la boue, le sable et la neige. Le garage, le tirage au sort, le choix du dernier vainqueur et les robots utilisent la liste de la discipline choisie.
+- Routes de rallye. Plus étroites que sur circuit, de 14 à 18 m, avec des virages enchaînés et sinueux, sans looping, sans tube, sans anneau, sans tapis turbo, sans route qui bouge ni croisement. Elles gardent les bosses, les trous à sauter, les côtes, les ponts, les embranchements, les raccourcis par les airs et les bas-côtés. Une nouvelle pièce, la crête, pose une ou deux bosses franches sur une ligne droite.
+- Sols de rallye. La piste tassée est un peu moins adhérente que le bitume, la terre meuble l'est nettement moins, et chaque voiture la supporte plus ou moins bien. Les gués sont de courtes traversées d'eau sur toute la largeur de la route, sur du plat, qui ralentissent et font glisser. Il y en a en Forêt, en Nuit de pluie et un peu en Désert, aucun en Neige.
+- Habillage du rallye. Piste de terre avec deux ornières, sans ligne peinte. Ponts de bois. Panneaux jaunes d'annonce de virage posés 60 m avant les virages marqués, avec une flèche et un chiffre, 1 pour le plus serré et 5 pour le plus ouvert. Bottes de paille sur le bord extérieur des virages. Barrières de bois le long des bas-côtés ouverts. Public avec parapluies sous la pluie. Nappes d'eau animées dans les gués avec des gerbes quand on les traverse. Arbres, rochers et cactus repeints en teintes réalistes.
+- Réalisme du rendu, sur tous les décors. Bruit procédural, cartes de relief et cartes de rugosité sur les routes, les murs, le sol et les décors, avec des matières différentes selon le décor, asphalte, gravier, terre, boue, sable, roche, neige, herbe, béton, métal et lave. Peinture vernie sur les voitures, avec reflets du ciel et métal sur les jantes. Matières fines des drapeaux et des bannières traversées par la lumière à contre-jour, avec un léger balancement. Chaîne de couleurs corrigée, avec une exposition propre à chaque décor, des ombres adoucies et des reflets du ciel calculés pour chaque décor.
+- La qualité Basse coupe tout ce rendu réaliste et retire aussi le public du rallye, pour rester léger. Le mode Compatibilité coupe le rendu réaliste, d'après le code, mais je ne l'ai pas essayé.
+- La ligne d'arrivée ne brille plus de façon excessive. Les arbres et les rochers Kenney ne virent plus au pastel avec la nouvelle chaîne de couleurs.
+- Les statistiques des voitures de circuit ne changent pas, et les circuits sont strictement identiques à ceux de la v91 pour une même graine.
+
+### Mesuré
+- Circuits identiques à la v91. 108 circuits générés avec les deux versions du générateur, mêmes points, mêmes largeurs, mêmes sols, mêmes obstacles. 108 sur 108 identiques.
+- Campagne de robots en circuit, 6 décors, 3 difficultés, 3 longueurs, 4 voitures, 3 niveaux, 216 courses. 216 sur 216 terminées, le serveur rejoue chaque trajet et retrouve exactement le même temps pour les 216.
+- Campagne de robots en rallye, 4 décors, 3 difficultés, 3 longueurs, 4 voitures de rallye, 3 niveaux, 144 courses. 144 sur 144 terminées, rejeu identique pour les 144, environ 0,9 choc par course. Cette campagne a été refaite après le rééquilibrage des voitures.
+- Équilibre des quatre voitures de rallye, robots champions sur 16 routes, écart moyen au meilleur temps. Terrier 5,8 pour cent, Mammouth 5,8, Puce 4,6, Panthère 5,9. Victoires 6, 3, 5 et 2. Au premier réglage la Puce gagnait presque tout et le Mammouth perdait 18 pour cent, je les ai recalés.
+- Quantité d'éléments sur une route de rallye longue, d'environ 1800 m, moyenne de 8 routes par décor. Bosses franches, 1,5 en Neige, 2,1 en Forêt, 3,4 en Désert et 3,1 en Nuit de pluie. Embranchements, 2,3 en Forêt et moins de 0,5 ailleurs. Séries d'obstacles, de 0,6 en Désert à 5,5 en Forêt. Bas-côtés ouverts, de 3 à 6.
+- Une vraie partie solo dans le navigateur en rallye, avec le salon et son choix de discipline, le garage des quatre voitures de rallye, la conduite, en modes Essence, Contact et Chrono fantôme, sans aucune erreur dans la console.
+- Captures du rendu sur les quatre décors de rallye et sur les six décors de circuit, et en qualité Basse sur un décor de rallye, sans erreur dans la console.
+- Création d'un circuit géant de rallye, 0,16 seconde pour le générer et 0,7 seconde pour le construire à l'écran, sur le serveur de test sans carte graphique.
+
+### Non vérifié
+- Le ressenti réel de conduite en rallye, au clavier comme à la manette. L'adhérence des sols est réglée par le calcul et par des robots, pas par un humain. Si les glissades te semblent trop fortes ou trop faibles, dis-le moi sol par sol.
+- La vitesse d'affichage sur ton PC, un HP 14s avec un i3. Toutes mes images viennent d'un serveur sans carte graphique, donc je ne connais pas ton nombre d'images par seconde. Si le jeu est lent, passe la Qualité graphique sur Basse dans le menu, ce qui coupe tout le rendu réaliste.
+- Le public est immobile, ce sont des silhouettes fixes. Les drapeaux se balancent, mais pas les spectateurs.
+- Les ponts de bois, les tunnels et les embranchements du rallye n'ont pas été regardés à l'écran, seulement générés et parcourus par les robots.
+- Une partie de rallye à plusieurs joueurs humains, et une partie complète de plusieurs manches. Seul le début d'une partie en solo contre des robots a été joué dans le navigateur, en Essence, en Contact et en Chrono fantôme.
+- La diffusion de la lumière sous la surface est une approximation de la lumière qui traverse un tissu fin, pas une vraie simulation. Les matières sont fabriquées par le code et ne viennent pas de photos. Elles donnent du relief et de la variation, mais pas le rendu d'une photographie de gravier ou de roche.
+- La couleur exacte de la carrosserie des voitures de rallye selon le joueur. Elle suit la couleur choisie, mais une grande partie du SUV est de la vitre et du plastique gris.
+- Les anciens salons qui avaient coché des décors de circuit restent en circuit. Un ancien salon n'a pas de choix de discipline enregistré et démarre en Circuit.
+
+### Libertés prises
+- J'ai fait le réalisme et le rallye dans le même lot, comme tu l'as demandé, sans la livraison en deux temps prévue.
+- J'ai renommé Jungle, Dunes et Orage en Forêt, Désert et Nuit de pluie à l'affichage, et ajusté leur adhérence, leurs couleurs de sol et leurs obstacles pour le rallye.
+- J'ai repeint les arbres, les rochers et les cactus du rallye avec une palette réaliste, et rendu aux arbres et aux rochers des circuits leurs couleurs d'avant la correction de la chaîne de couleurs.
+- J'ai assombri la ligne d'arrivée, qui éblouissait avec la nouvelle chaîne.
+- J'ai fait de la Panthère un SUV de luxe et non une berline, plus cohérent avec le tout terrain.
+- J'ai ajouté un mini panneau d'annonce de virage par virage marqué, avec un chiffre, pour que le rallye ait son identité. Tu ne l'avais pas décrit tel quel.
+- Dans le réglage Discipline, j'ai écrit que les tapis turbo, les anneaux, les looping, les routes qui bougent et les croisements ne sont jamais posés en rallye. Les cases correspondantes des Animations du circuit n'ont aucun effet en rallye.
+
+### À faire ensuite
+- Des modèles de voiture plus beaux et plus réalistes, qui ne viendront pas de ce code. Le prompt à donner à une IA gratuite est dans le message de livraison.
+- De vraies photos de matières libres de droits pour la route, la roche, le sable et la neige, si tu veux dépasser les matières fabriquées par le code.
+- Ton retour de conduite en rallye, sol par sol, voiture par voiture.
+
+### Ce qu'il faut déposer sur GitHub
+- zoomalou/public/js/pbr.js, nouveau.
+- zoomalou/public/js/rally.js, nouveau.
+- zoomalou/public/assets/cars/suv.glb, nouveau.
+- zoomalou/public/assets/cars/truck.glb, nouveau.
+- zoomalou/public/game/car.js, modifié.
+- zoomalou/public/game/rules.js, modifié.
+- zoomalou/public/game/track.js, modifié.
+- zoomalou/public/index.html, modifié.
+- zoomalou/public/js/game.js, modifié.
+- zoomalou/public/js/models.js, modifié.
+- zoomalou/public/js/render.js, modifié.
+- zoomalou/zoom-bot.js, modifié.
+- zoomalou/zoom-game.js, modifié.
+- README.md, modifié.
+- Rien à supprimer.
+
+## Quatre-vingt-treizième mise à jour, voitures et pions modélisés en 3D
+
+### Ce qui change
+- Zoomalou. Les huit voitures utilisent maintenant les modèles faits avec Meshy et fournis par toi. Circuit, Bolide rouge, Toupie violette, Libellule rose et Volt bleue. Rallye, Terrier, Mammouth, Puce et Panthère. Les modèles Kenney restent dans le dossier et servent de secours si un fichier manque ou si le chargement échoue.
+- Chaque voiture d'origine pesait de 11 à 23 Mo, avec 200 000 à 330 000 triangles et les roues soudées à la carrosserie. J'ai découpé les quatre roues pour qu'elles tournent et braquent, retrouvé leur centre et leur rayon, puis allégé chaque voiture à environ 17 000 triangles et 1 Mo. Les textures sont réduites à 1024 pixels pour la couleur et 512 pour la rugosité.
+- La peinture de chaque voiture est repérée à part, et elle prend la couleur du joueur, parmi les huit couleurs de joueur. Les vitres, les pneus, les jantes, les phares et les chromes gardent leur teinte d'origine. Une Volt bleue devient donc rouge pour un joueur rouge.
+- Les voitures de circuit gardent leur place dans le garage, leurs statistiques et leurs noms. Les quatre voitures de rallye aussi. Seul l'aspect change.
+- Goliathicus. Quatorze pions sont remplacés par les modèles des deux planches, œuf, tarte, rat, lutin, nain, garde, archère, chevalier, troll, sorcier, dragon, roi, fantôme et cavalier. Les douze autres pions ne changent pas, assassin, reflet, chauve-souris, golem, bombardier, étendard, sentinelle, phénix, messagère, gladiateur, escargot et bouffon.
+- Le socle aux couleurs de la maison est toujours fabriqué par le code, le pion posé dessus garde les couleurs de sa texture. On reconnaît donc la maison à son socle, pas aux vêtements du pion.
+- Chaque pion est allégé à 4 500 triangles, contre 22 000 à 44 000 à l'origine. Les deux planches pèsent environ 1,4 Mo chacune. La hauteur de chaque pion est réglée sur celle de l'ancien pion qu'il remplace, et il est centré sur son socle, tourné vers l'avant.
+- Les modèles de Goliathicus se chargent en arrière-plan quand la page s'ouvre. Pendant ce temps, et si le chargement échoue, les anciens pions restent affichés. Dès que les modèles arrivent, l'île de l'accueil, les pièces déjà posées sur le plateau et les petites vignettes se mettent à jour toutes seules.
+- Rien ne change dans les règles, la physique, les robots, les circuits ou les serveurs.
+
+### Mesuré
+- Le début d'une partie de Goliathicus contre un robot, placement puis quatorze tours dont un combat, avec les pions modélisés sur le plateau, sur l'île de l'accueil, dans les vignettes de l'échelle des forces et dans la fiche du dernier combat. Aucune erreur dans la console.
+- Goliathicus avec les deux fichiers de modèles bloqués. Le jeu démarre, les quarante-huit pièces sont posées avec les anciens pions, un simple avertissement dans la console.
+- Zoomalou, le début d'une vraie partie solo en circuit puis en rallye contre des robots, la Bolide et le Terrier à l'écran, sans aucune erreur.
+- Zoomalou, captures des huit voitures dans le jeu. Les quatre voitures de circuit avec sept couleurs de joueur, les quatre voitures de rallye avec une couleur chacune. La peinture suit bien la couleur.
+- Les huit voitures vues sous plusieurs angles, roues en rotation et en braquage, pneus complets, sans trou visible.
+- Les quatorze pions vus de face, de trois quarts et en gros plan, dans le bon ordre et tournés vers l'avant.
+
+### Non vérifié
+- La vitesse d'affichage sur ton PC, un HP 14s avec un i3. Toutes mes images viennent d'un serveur sans carte graphique. Le navigateur télécharge environ 10,7 Mo de plus, 7,9 Mo pour les huit voitures de Zoomalou et 2,8 Mo pour les planches de Goliathicus. Si le jeu est lent, passe la Qualité graphique sur Basse dans le menu.
+- Les voitures en Qualité Basse ou en mode Compatibilité. Le code utilise alors un matériau plus simple pour les voitures, mais je n'ai pas regardé le résultat à l'écran.
+- Le grand plateau de Goliathicus avec quarante pièces par camp, une partie en ligne à plusieurs joueurs humains, et les pions vus depuis le camp adverse.
+- Le nom des voitures de rallye. Tu ne m'as pas dit quel modèle va avec quel nom. J'ai supposé 4x4 orange pour le Terrier, SUV vert citron pour la Panthère, sportive rouge à aileron pour la Puce et pick-up bleu pour le Mammouth. Dis-moi si un nom doit changer de modèle.
+- Les défauts de modèles. Taches sombres dans la texture de la Toupie, roues de la Libellule un peu bosselées, roues de la Volt un peu floues. Ils viennent des fichiers d'origine et de l'allègement.
+- La licence Meshy. Les modèles faits avec le plan gratuit sont sous licence CC BY 4.0, ce qui demande de citer Meshy si le site est public. Je ne sais pas quel plan tu as utilisé.
+
+### Libertés prises
+- J'ai allégé fortement chaque modèle, sans quoi une partie à plusieurs voitures et à quarante pions par camp aurait été trop lourde pour ton PC.
+- J'ai recoloré la peinture de chaque voiture à la couleur du joueur, comme avec les anciens modèles, au lieu de garder la couleur du modèle.
+- J'ai calé la taille de chaque pion sur celle de l'ancien pion, pour que les forces se lisent comme avant.
+- J'ai ajouté à la page de Goliathicus le petit fichier de chargement de modèles three-extras.js, 58 Ko, déjà utilisé par Zoomalou.
+- Je n'ai ajouté aucune fonctionnalité que tu n'avais pas demandée.
+
+### À faire ensuite
+- Les douze autres pions de Goliathicus, si tu peux générer les planches suivantes avec les prompts déjà fournis. Ils resteront comme avant en attendant.
+- Ton retour sur le rendu des voitures et des pions, et sur la vitesse sur ton PC.
+- Un rendu plus propre de la Toupie, si les taches sombres te gênent.
+
+### Ce qu'il faut déposer sur GitHub
+- zoomalou/public/assets/cars/bolide.glb, nouveau.
+- zoomalou/public/assets/cars/toupie.glb, nouveau.
+- zoomalou/public/assets/cars/libellule.glb, nouveau.
+- zoomalou/public/assets/cars/volt.glb, nouveau.
+- zoomalou/public/assets/cars/terrier.glb, nouveau.
+- zoomalou/public/assets/cars/mammouth.glb, nouveau.
+- zoomalou/public/assets/cars/puce.glb, nouveau.
+- zoomalou/public/assets/cars/panthere.glb, nouveau.
+- zoomalou/public/js/models.js, modifié.
+- zoomalou/public/js/render.js, modifié.
+- goliathicus/public/assets/figs/figs1.glb, nouveau.
+- goliathicus/public/assets/figs/figs2.glb, nouveau.
+- goliathicus/public/js/figs-ai.js, nouveau.
+- goliathicus/public/js/figs.js, modifié.
+- goliathicus/public/js/board3d.js, modifié.
+- goliathicus/public/js/home3d.js, modifié.
+- goliathicus/public/js/icons3d.js, modifié.
+- goliathicus/public/index.html, modifié.
+- README.md, modifié.
+- Par prudence, le ZIP reprend aussi les fichiers de la v92, zoomalou/public/js/pbr.js, rally.js, game.js, zoomalou/public/game/car.js, rules.js, track.js, zoomalou/public/index.html, zoomalou/zoom-bot.js, zoom-game.js et les deux modèles suv.glb et truck.glb. Les déposer une seconde fois ne change rien si la v92 est déjà en ligne.
+- Rien à supprimer.

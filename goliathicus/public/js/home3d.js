@@ -27,7 +27,12 @@
     cast.forEach(([type, house, r, c], i) => {
       const g = Figs.make(type, house); const p = cp(r, c); const y = terrain[r][c] === "hill" ? 0.2 : 0;
       const a = new T.Group(); a.add(g); a.position.set(p.x, y, p.z); g.rotation.y = Math.atan2(-p.x, -p.z) + (i % 3 - 1) * 0.5; scene.add(a);
-      figs.push({ a, g, y, ph: i * 1.3, fl: (Figs.FLOATERS[type] || 0) });
+      figs.push({ a, g, y, ph: i * 1.3, fl: (Figs.FLOATERS[type] || 0), type, house });
+    });
+    // les figurines modélisées se chargent après coup, celles de l'île sont alors remplacées
+    window.addEventListener("goliath-figs-ready", () => {
+      if (!Figs.hasAI) return;
+      figs.forEach((f) => { if (f.g.userData.ai || !Figs.hasAI(f.type)) return; const ry = f.g.rotation.y; f.a.remove(f.g); f.g = Figs.make(f.type, f.house); f.g.rotation.y = ry; f.a.add(f.g); });
     });
     ok = true;
     let t = 0, last = performance.now();

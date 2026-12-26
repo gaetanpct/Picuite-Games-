@@ -174,10 +174,12 @@ function buildPlan(tr, car, th, ref) {
   for (let i = 0; i < n; i++) { if (tr.flags[i] & Track.FLAG.MAG) { for (let q = Math.max(0, i - 2); q <= Math.min(n - 1, i + 2); q++) ks[q] = 0; } }
   const vlimA = new Float64Array(n), vlimB = new Float64Array(n);
   const fmap = tr.forks && tr.forks.length ? Track.forkMap(tr) : null; const carB = car.boostTurn ? Object.assign({}, car, { id: car.id + "B", turn: car.turn * car.boostTurn }) : null;
+  const bphG = ((Track.BIOMES[tr.biome] || {}).phys || {}).grip || 1; const bphW = ((Track.BIOMES[tr.biome] || {}).phys || {}).wet || 0; const rgk = tr.rally ? (bphG >= 1 ? 1 : 0.35 + 0.65 * bphG) * (1 - 0.1 * bphW) : 1;
   for (let i = 0; i < n; i++) {
     let s = tr.surf[i]; let cap = car.vmax; let cf = 1; let nwL = false;
     if (fmap && fmap[i] >= 0 && (tr.flags[i] & Track.FLAG.FORK)) { const ln = tr.forks[fmap[i]].lanes[(th.fk || "").charAt(fmap[i]) === "1" ? 1 : 0]; if (ln && ln.s) s = ln.s; if (ln && ln.nw) nwL = true; }
     if (s === 1) { cap *= 0.93; cf = clamp(th.dirtK * (0.72 + 0.3 * car.dirt), 0.4, 1.2); } else if (s === 4) { cap *= 0.62; cf = 0.9; } else if (s === 2) cf = clamp(th.iceK * (0.35 + 1.1 * car.ice), 0.3, 1.1);
+    if (tr.rally) { if (s === 7) { cap *= 0.8; cf = 0.78; } cf *= rgk; }
     const bkI = tr.bank ? Math.abs(tr.bank[i]) : 0; const carK = bkI > 0.02 ? bankCar(car, bkI) : car;
     let vc = ks[i] > 1e-4 ? speedForRadius(carK, 1 / ks[i]) * th.corner * cf : 1e9; if (((tr.flags[i] & Track.FLAG.NOWALL) || nwL) && vc < 1e8) vc *= 0.8;
     // une voiture qui braque moins pendant un turbo (boostTurn) a une vitesse de virage sous turbo plus basse

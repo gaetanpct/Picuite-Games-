@@ -33,6 +33,11 @@
   // wallScrape. Part de vitesse perdue à chaque pas passé collé au mur, mais jamais en dessous de wallFloor mètres par seconde pour qu'on puisse toujours repartir. wallGuide la part de redressement du cap par le mur
   // glissade, frein touché en braquant. gCap multiplie la limite, gBrake le freinage, gGrip la force qui ramène la voiture dans l'axe
   const TECH = { lat: 0.68, latCap: 56, bMax: 0.42, bGl: 0.9, bFade: 0.22, slipDrag: 0.25, gSlip: 0.35, wallBase: 0.06, wallRef: 4, wallScrape: 0.012, wallFloor: 6, wallGuide: 0.05, gSteer: 0.25, gMinV: 20, gCap: 1.2, gBrake: 0.3, gGrip: 0.55 };
+  // voitures du mode rallye, semi tout terrain. Elles perdent peu sur la terre, la neige ou le gravier mais n'ont pas la pointe d'un bolide
+  CARS.terrier = { id: "terrier", name: "Terrier", icon: "🚙", color: "#3f8a4a", role: "Le 4x4", vmax: 47.5, acc: 21, brake: 36, turn: 2.6, grip: 5.8, dirt: 1.0, ice: 0.45, drift: 1.0, bounce: 0, wall: 0.8, hill: 0.9, cv: 0.76, boostK: 1, mass: 1.2, trait: "Le même appétit sur tous les sols", desc: "Un 4x4 qui ne s'inquiète ni de la boue, ni de la neige, ni du gravier. Il n'est le meilleur nulle part mais il ne perd presque rien quand le sol se dérobe. Solide et facile à placer." };
+  CARS.mammouth = { id: "mammouth", name: "Mammouth", icon: "🛻", color: "#c8822a", role: "Le pick-up", vmax: 48.5, acc: 24, brake: 37, turn: 2.45, grip: 6.3, dirt: 1.0, ice: 0.5, drift: 0.7, bounce: 0, wall: 0.65, hill: 0.8, cv: 0.74, boostK: 0.9, mass: 1.5, trait: "Du couple et de la masse, mais il tourne lourd", desc: "Un pick-up costaud qui repart fort et digère les côtes et les chocs. Il tourne large et il faut le lancer avant le virage. Sa masse pousse les autres voitures." };
+  CARS.puce = { id: "puce", name: "Puce", icon: "🏁", color: "#e8453c", role: "La petite", vmax: 45.5, acc: 20, brake: 36, turn: 2.8, grip: 4.2, dirt: 0.78, ice: 0.3, drift: 1.4, bounce: 0, wall: 1.2, hill: 1.15, cv: 0.8, boostK: 1.1, mass: 0.7, trait: "Légère et vive, elle glisse volontiers", desc: "Une petite sportive légère qui pivote dans les épingles et dérape à volonté pour un gros turbo de sortie. Elle souffre sur les sols meubles et casse plus vite." };
+  CARS.panthere = { id: "panthere", name: "Panthère", icon: "🐆", color: "#8a55c8", role: "La rapide", vmax: 50, acc: 19, brake: 36, turn: 2.5, grip: 5.3, dirt: 0.66, ice: 0.25, drift: 1.1, bounce: 0, wall: 1.3, hill: 1.2, cv: 0.7, boostK: 1, mass: 1.0, trait: "La plus rapide, mais elle déteste les sols meubles", desc: "Un grand SUV sportif qui file sur le gravier tassé et la piste dure. Elle perd beaucoup sur la boue, le sable et la neige profonde, et elle casse vite." };
   // limite d'adhérence en virage de chaque voiture, en m/s2. Déduite du braquage d'origine pour que chacune garde son caractère
   Object.keys(CARS).forEach((id) => {
     const c = CARS[id]; let best = 0;
@@ -42,6 +47,8 @@
   // le sol agit sur la limite d'adhérence, mais moins brutalement que sur le glissement, pour qu'on puisse encore tourner sur la glace
   const capMul = (g) => (g >= 1 ? g : 0.35 + 0.65 * g);
   const CAR_ORDER = ["bolide", "toupie", "libellule", "volt"];
+  const RALLY_ORDER = ["terrier", "mammouth", "puce", "panthere"];
+  const orderFor = (discipline) => (discipline === "rallye" ? RALLY_ORDER : CAR_ORDER);
   // paliers du turbo de dérapage, en pas de 1/60 s de dérapage tenu, et durée du turbo donné à la sortie
   const DRIFT_TIERS = [{ at: 30, boost: 48 }, { at: 72, boost: 92 }, { at: 125, boost: 140 }];
   const driftTier = (t) => (t >= DRIFT_TIERS[2].at ? 3 : t >= DRIFT_TIERS[1].at ? 2 : t >= DRIFT_TIERS[0].at ? 1 : 0);
@@ -275,7 +282,8 @@
     r.onSurf = surf;
     const ph = r.phys || (r.phys = (Track.BIOMES[tr.biome] && Track.BIOMES[tr.biome].phys) || {});
     let gripMul = ph.grip || 1, vmax = car.vmax * (ph.vmax || 1), accMul = ph.accel || 1, drag = 0.0;
-    if (surf === S.DIRT) { gripMul = car.dirt; vmax *= 0.93; drag = 0.35; }
+    if (surf === S.DIRT) { gripMul = car.dirt * (tr.rally ? (ph.grip || 1) : 1); vmax *= tr.rally ? 0.95 : 0.93; drag = 0.35; }
+    else if (surf === S.WATER) { gripMul = 0.72 * (ph.grip || 1) * (0.7 + 0.3 * car.dirt); vmax *= 0.8; accMul *= 0.85; drag = 0.9; }
     else if (surf === S.ICE) { gripMul = car.ice; drag = 0.05; }
     else if (surf === S.SLOW) { gripMul = 0.9; vmax *= 0.62; accMul = 0.75; drag = 1.1; }
     else if (surf === S.VERGE) { gripMul = Math.min(1, car.dirt * 0.75); vmax *= ph.lava ? 0.55 : 0.8; accMul *= ph.lava ? 0.6 : 0.88; drag = ph.lava ? 1.4 : 0.6; }
@@ -435,5 +443,5 @@
     for (let q = 0; q < others.length; q++) { const o = others[q]; const dx = o.x - r.x, dz = o.z - r.z; const ahead = dx * fx + dz * fz; const lat = Math.abs(dx * -Math.cos(r.hd) + dz * Math.sin(r.hd)); if (ahead < 3.5 || ahead > 17 || lat > 2.4 || Math.abs((o.y || 0) - r.y) > 2) continue; const k = 1 - Math.max(0, ahead - 5) / 12; if (k > best) best = k; }
     return Math.round(best * 4);
   }
-  return { DT, CARS, CAR_ORDER, DRIFT_TIERS, TECH, capMul, draftTarget, HALF_W, OBS_CAR, project, sampleAt, newRun, gridSlot, nudge, contactVs, step, resetToCheckpoint, packInput, unpackInput, quant, replay };
+  return { DT, CARS, CAR_ORDER, RALLY_ORDER, orderFor, DRIFT_TIERS, TECH, capMul, draftTarget, HALF_W, OBS_CAR, project, sampleAt, newRun, gridSlot, nudge, contactVs, step, resetToCheckpoint, packInput, unpackInput, quant, replay };
 });

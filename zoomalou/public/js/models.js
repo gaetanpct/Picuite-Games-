@@ -7,11 +7,13 @@
   const M = { ready: false, failed: false, cars: {}, deco: {}, atlas: null, waiters: [] };
   const BASE = "assets/";
   // une voiture Kenney pour chaque voiture du jeu
-  const CAR_FILES = { bolide: "cars/race", rallye: "trucks/vehicle-truck-green", toupie: "cars/hatchback-sports", bouboule: "cars/van", libellule: "cars/sedan-sports", volt: "cars/race-future" };
+  const CAR_FILES = { bolide: "cars/race", rallye: "trucks/vehicle-truck-green", toupie: "cars/hatchback-sports", bouboule: "cars/van", libellule: "cars/sedan-sports", volt: "cars/race-future", terrier: "cars/suv", mammouth: "cars/truck", puce: "cars/hatchback-sports", panthere: "cars/suv-luxury" };
   // hauteur visée en mètres pour chaque décor, le modèle d'origine est mis à l'échelle
   const DECO_H = { tree_palm: 8.5, tree_palmTall: 10, tree_pineTallA: 9, tree_pineRoundA: 7.5, tree_default: 7.5, tree_oak_fall: 7, tree_detailed: 8, tree_cone: 7, tree_thin_dark: 8.5, rock_largeA: 2.2, rock_tallA: 4.2, stone_tallC: 3.4, cactus_tall: 4.2, cactus_short: 2.4, plant_bushLarge: 1.6, stump_round: 0.9,
     grandStandCovered: 7.5, flagCheckers: 5.5, bannerTowerRed: 8, bannerTowerGreen: 8, lightPostModern: 8.5, lightPostLarge: 8, billboard: 6, tent: 4, pylon: 1.1, overheadLights: 6 };
   const DECO_FILES = Object.keys(DECO_H);
+  // voitures à modèle propre, texture cuite d'une seule pièce, quatre roues séparées nommées wheel-front-left etc.
+  const BAKED = ["bolide", "toupie", "libellule", "volt", "terrier", "mammouth", "puce", "panthere"];
   // les décors du jeu remplacés par des modèles, plusieurs variantes possibles
   M.DECOR_MAP = { palm: ["tree_palm", "tree_palmTall"], pine: ["tree_pineTallA", "tree_pineRoundA"], tree: ["tree_default", "tree_oak_fall", "tree_detailed", "tree_cone"], rock: ["rock_largeA", "rock_tallA", "stone_tallC"], cactus: ["cactus_tall", "cactus_short", "cactus_tall"], fougere: ["plant_bushLarge"], palmier2: ["tree_palmTall", "tree_palm"] };
 
@@ -22,11 +24,13 @@
     const loader = new T.GLTFLoader(); const jobs = [];
     const one = (url) => new Promise((res) => loader.load(url, (g) => res(g), undefined, () => res(null)));
     const atlasP = {}; ["cars", "trucks"].forEach((dir) => { atlasP[dir] = new Promise((res) => { const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); ATL[dir] = labelAtlas(c); } catch (e) { ATL[dir] = null; } res(); }; im.onerror = () => res(); im.src = BASE + dir + "/Textures/colormap.png"; }); });
-    Object.keys(CAR_FILES).forEach((id) => { const dir = CAR_FILES[id].split("/")[0]; jobs.push(Promise.all([one(BASE + CAR_FILES[id] + ".glb"), atlasP[dir]]).then(([g]) => { if (g) M.cars[id] = prepCar(g.scene, ATL[dir]); })); });
+    const kenney = (id) => { const dir = CAR_FILES[id].split("/")[0]; return Promise.all([one(BASE + CAR_FILES[id] + ".glb"), atlasP[dir]]).then(([g]) => { if (g) M.cars[id] = prepCar(g.scene, ATL[dir]); }); };
+    // les huit voitures du jeu ont leur propre modèle. Si un fichier manque, la voiture Kenney correspondante prend le relais
+    Object.keys(CAR_FILES).forEach((id) => { if (BAKED.indexOf(id) >= 0) jobs.push(one(BASE + "cars/" + id + ".glb").then((g) => { if (g) { M.cars[id] = prepBaked(g.scene); return null; } return kenney(id); })); else jobs.push(kenney(id)); });
     if (withDeco) DECO_FILES.forEach((k) => jobs.push(one(BASE + "deco/" + k + ".glb").then((g) => { if (g) M.deco[k] = prepDeco(g.scene, DECO_H[k]); })));
     Promise.all(jobs).then(() => { M.ready = Object.keys(M.cars).length > 0; M.failed = !M.ready; const w = M.waiters; M.waiters = []; if (M.ready) w.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }); });
   };
-  const linear = (o) => { o.traverse((m) => { if (m.isMesh && m.material) { const mats = Array.isArray(m.material) ? m.material : [m.material]; mats.forEach((mt) => { if (mt.map) { mt.map.encoding = T.LinearEncoding; mt.map.needsUpdate = true; } }); } }); };
+  const linear = (o) => { o.traverse((m) => { if (m.isMesh && m.material) { const mats = Array.isArray(m.material) ? m.material : [m.material]; mats.forEach((mt) => { if (mt.map) { mt.map.encoding = T.sRGBEncoding; mt.map.needsUpdate = true; } if (mt.color && !mt.userData.srgbFix) { mt.userData.srgbFix = 1; mt.color.convertSRGBToLinear(); if (mt.emissive) mt.emissive.convertSRGBToLinear(); } }); } }); };
 
   // ---------- voitures ----------
   // découpe la palette en plages de couleur continues. Chaque plage est une teinte de la palette, souvent en dégradé
@@ -54,9 +58,45 @@
     });
     let best = 0; Object.keys(w).forEach((k) => { const sv = SAT ? SAT[+k] : 1; const sc2 = w[k] * (sv > 0.3 ? 1 : 0.02); if (sc2 > best) { best = sc2; tile = +k; } });
     const wheels = []; scene.traverse((o) => { if (/^wheel/i.test(o.name)) wheels.push(o.name); });
-    return { scene, scale, minY: box.min.y, len: size.z * scale, tile, wheels, mats: {}, A };
+    return { scene, scale, minY: box.min.y, len: size.z * scale, tile, wheels, mats: {}, A, areas: w };
   }
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  // ---------- voitures à texture cuite ----------
+  // la teinte de la peinture est mesurée une fois pour toutes à la fabrication du modèle et rangée dans le fichier (paint).
+  // Au chargement on garde le matériau d'origine, et chaque couleur de joueur repeint la peinture sur la carte graphique
+  function prepBaked(scene) {
+    linear(scene); scene.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(scene); const size = box.getSize(new T.Vector3());
+    const scale = 2.05 / Math.max(0.5, size.x); let src = null, paint = null;
+    scene.traverse((o) => { if (o.isMesh && o.material && !src) src = o.material; if (o.userData && o.userData.paint && !paint) paint = o.userData.paint; });
+    return { scene, scale, minY: box.min.y, len: size.z * scale, tile: null, wheels: [], mats: {}, A: null, areas: {}, baked: true, src, paint };
+  }
+  const hexHSV = (hex) => { const n = typeof hex === "number" ? hex : (parseInt(String(hex).replace("#", ""), 16) || 0), r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) { if (mx === r) h = ((g - b) / d + 6) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h /= 6; } return [h, mx ? d / mx : 0, mx]; };
+  const PAINT_GLSL = [
+    "uniform vec4 uPaint; uniform vec4 uTgt;",
+    "vec3 zRGB2HSV(vec3 c){ vec4 K=vec4(0.,-1./3.,2./3.,-1.); vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g)); vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r)); float d=q.x-min(q.w,q.y); float e=1e-10; return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)), d/(q.x+e), q.x); }",
+    "vec3 zHSV2RGB(vec3 c){ vec4 K=vec4(1.,2./3.,1./3.,3.); vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www); return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y); }",
+    "vec3 zoomPaint(vec3 lin){",
+    "  vec3 s=pow(max(lin,vec3(0.)),vec3(1./2.2)); vec3 hsv=zRGB2HSV(s);",
+    "  float rel=hsv.x-uPaint.x; rel=rel-floor(rel+0.5);",
+    "  float w=(1.-smoothstep(uPaint.y*0.65,uPaint.y,abs(rel)))*smoothstep(uPaint.z,uPaint.z+0.14,hsv.y)*smoothstep(0.12,0.25,hsv.z);",
+    "  float nh=fract(uTgt.x+rel*0.5); float ns=clamp(hsv.y*clamp(uTgt.y/max(uPaint.w,0.2),0.5,1.8),0.,1.); float nv=clamp(hsv.z*uTgt.z,0.,1.);",
+    "  return mix(lin,pow(zHSV2RGB(vec3(nh,ns,nv)),vec3(2.2)),w*uTgt.w);",
+    "}"
+  ].join("\n");
+  function bakedMaterial(C, hex, ghost) {
+    const src = C.src; const pbr = !!(window.ZoomPBR && ZoomPBR.on); let mat;
+    if (pbr) { mat = new T.MeshPhysicalMaterial(); T.MeshStandardMaterial.prototype.copy.call(mat, src); mat.clearcoat = 0.4; mat.clearcoatRoughness = 0.12; mat.envMapIntensity = 1.0; }
+    else { mat = new T.MeshStandardMaterial(); mat.copy(src); mat.metalnessMap = null; mat.roughnessMap = null; mat.metalness = 0.2; mat.roughness = 0.55; }
+    mat.side = T.DoubleSide;
+    const P = C.paint; const tg = hexHSV(hex);
+    const pv = new T.Vector4(P ? P.h0 : 0, P ? P.hw : 0.05, P && P.smin != null ? P.smin : 0.22, P ? P.s0 : 0.6);
+    const tv = new T.Vector4(tg[0], tg[1], Math.max(0.75, Math.min(1.5, Math.pow(tg[2] / Math.max(0.2, P ? P.v0 : 0.6), 0.6))), P ? 1 : 0);
+    mat.onBeforeCompile = (sh) => { sh.uniforms.uPaint = { value: pv }; sh.uniforms.uTgt = { value: tv }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", PAINT_GLSL + "\n#include <common>").replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb = zoomPaint(diffuseColor.rgb);"); };
+    mat.customProgramCacheKey = () => "zpaint" + (pbr ? "p" : "s");
+    if (ghost) { mat.transparent = true; mat.opacity = 0.42; mat.depthWrite = false; }
+    return mat;
+  }
   // palette repeinte, une par couleur de joueur
   function tintTexture(A, tile, hex, src) {
     if (!A || tile == null) return src; const LAB = A.LAB; const key = tile + "|" + hex; if (A.tinted[key]) return A.tinted[key];
@@ -66,20 +106,43 @@
     const col = new T.Color(hex); const r0 = col.r * 255, g0 = col.g * 255, b0 = col.b * 255;
     for (let p = 0; p < LAB.length; p++) { if (LAB[p] !== tile) continue; const i = p * 4; const k = Math.max(0.55, Math.min(1.35, (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / L0)); d[i] = Math.min(255, r0 * k); d[i + 1] = Math.min(255, g0 * k); d[i + 2] = Math.min(255, b0 * k); }
     g.putImageData(im, 0, 0);
-    const t = new T.CanvasTexture(c); t.flipY = false; t.encoding = T.LinearEncoding; if (src) { t.wrapS = src.wrapS; t.wrapT = src.wrapT; t.magFilter = src.magFilter; t.minFilter = src.minFilter; } A.tinted[key] = t; return t;
+    const t = new T.CanvasTexture(c); t.flipY = false; t.encoding = T.sRGBEncoding; if (src) { t.wrapS = src.wrapS; t.wrapT = src.wrapT; t.magFilter = src.magFilter; t.minFilter = src.minFilter; } A.tinted[key] = t; return t;
+  }
+  // peinture vernie, vitres qui reflètent, chrome sur les jantes, caoutchouc mat sur les pneus. Une carte rangée comme la palette dit à chaque case ce qu'elle est
+  function carMaps(C) {
+    if (C.rm !== undefined) return C.rm; const A = C.A; if (!A) { C.rm = null; return null; }
+    const W = A.LW, H = A.LH, src = A.canvas.getContext("2d").getImageData(0, 0, W, H).data, out = new Uint8ClampedArray(W * H * 4);
+    for (let p = 0; p < W * H; p++) {
+      const r = src[p * 4] / 255, g = src[p * 4 + 1] / 255, b = src[p * 4 + 2] / 255, lum = 0.3 * r + 0.59 * g + 0.11 * b, mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx > 0.05 ? (mx - mn) / mx : 0; let cc = 0, ro = 150, me = 30;
+      if (A.LAB[p] === C.tile) { cc = 255; ro = 80; me = 55; }
+      else if (lum < 0.13) { ro = 225; me = 0; }
+      else if (b > r * 1.15 && lum < 0.4 && sat > 0.15) { ro = 14; me = 235; }
+      else if (sat < 0.14 && lum > 0.4) { ro = 55; me = 235; }
+      else if (sat > 0.5) { cc = 255; ro = 90; me = 50; }
+      out[p * 4] = cc; out[p * 4 + 1] = ro; out[p * 4 + 2] = me; out[p * 4 + 3] = 255;
+    }
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").putImageData(new ImageData(out, W, H), 0, 0);
+    const t = new T.CanvasTexture(cv); t.flipY = false; t.encoding = T.LinearEncoding; t.anisotropy = 4; C.rm = t; return t;
+  }
+  function physicalCar(C, base) {
+    const rm = carMaps(C); const ph = new T.MeshPhysicalMaterial(); T.MeshStandardMaterial.prototype.copy.call(ph, base);
+    if (rm) { ph.roughnessMap = rm; ph.metalnessMap = rm; ph.clearcoatMap = rm; ph.roughness = 1; ph.metalness = 1; ph.clearcoat = 1; ph.clearcoatRoughness = 0.06; }
+    else { ph.clearcoat = 0.8; ph.clearcoatRoughness = 0.1; }
+    ph.envMapIntensity = 1.0; return ph;
   }
   // renvoie un groupe prêt à poser, l'avant vers +z, les roues séparées pour tourner, ou null
   M.car = function (carId, hex, ghost) {
     const C = M.cars[carId]; if (!C) return null;
     const obj = C.scene.clone(true); const key = hex + (ghost ? "g" : "");
     let mat = C.mats[key];
-    if (!mat) { let src = null; C.scene.traverse((o) => { if (o.isMesh && o.material && o.material.map && !src) src = o.material; }); mat = src ? src.clone() : new T.MeshStandardMaterial({ color: hex }); if (src && src.map) mat.map = tintTexture(C.A, C.tile, hex, src.map); mat.roughness = 0.5; mat.metalness = 0.15; if (ghost) { mat.transparent = true; mat.opacity = 0.42; mat.depthWrite = false; } C.mats[key] = mat; }
+    if (!mat && C.baked) { mat = bakedMaterial(C, hex, ghost); C.mats[key] = mat; }
+    if (!mat) { let src = null; C.scene.traverse((o) => { if (o.isMesh && o.material && o.material.map && !src) src = o.material; }); mat = src ? src.clone() : new T.MeshStandardMaterial({ color: hex }); if (src && src.map) mat.map = tintTexture(C.A, C.tile, hex, src.map); mat.roughness = 0.5; mat.metalness = 0.15; if (window.ZoomPBR && ZoomPBR.on) mat = physicalCar(C, mat); if (ghost) { mat.transparent = true; mat.opacity = 0.42; mat.depthWrite = false; } C.mats[key] = mat; }
     obj.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = !ghost; o.receiveShadow = false; } });
     const root = new T.Group(); obj.scale.setScalar(C.scale); obj.position.y = -C.minY * C.scale; root.add(obj); obj.updateMatrixWorld(true);
     // chaque roue passe dans un pivot pour tourner et braquer sans perdre sa pose d'origine
     const wheels = []; const nodes = []; obj.traverse((o) => { if (/^wheel/i.test(o.name) && o.parent && !/^wheel/i.test(o.parent.name)) nodes.push(o); });
     nodes.forEach((o) => { const pv = new T.Group(); pv.rotation.order = "YXZ"; pv.position.copy(o.position); o.parent.add(pv); o.position.set(0, 0, 0); pv.add(o); wheels.push({ holder: pv, front: /front/i.test(o.name) }); });
-    return { root, wheels, len: C.len };
+    return { root, wheels, len: C.len, baked: !!C.baked };
   };
 
   // ---------- décors ----------
@@ -89,6 +152,8 @@
     const fix = new T.Matrix4().makeScale(s, s, s).multiply(new T.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
     const parts = []; let textured = false;
     scene.traverse((o) => { if (!o.isMesh) return; const mats = Array.isArray(o.material) ? o.material : [o.material]; if (mats.some((m) => m.map)) textured = true; const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry; const m0 = mats[0]; const cc = m0.color ? m0.color.clone() : new T.Color("#888"); if (m0.emissive) cc.add(m0.emissive.clone().multiplyScalar(m0.emissiveIntensity || 0)); parts.push({ geo, mw: new T.Matrix4().multiplyMatrices(fix, o.matrixWorld), c: cc }); });
+    // rôle de chaque pièce. La plus haute est le feuillage, la plus basse le tronc. Sert aux palettes réalistes du rallye
+    if (parts.length === 2) { const my = parts.map((p) => { const a = p.geo.attributes.position; const v = new T.Vector3(); let t = 0; const st = Math.max(1, Math.floor(a.count / 60)); let c = 0; for (let i = 0; i < a.count; i += st) { v.fromBufferAttribute(a, i).applyMatrix4(p.mw); t += v.y; c++; } return t / Math.max(1, c); }); parts[0].role = my[0] >= my[1] ? "leaf" : "wood"; parts[1].role = my[0] >= my[1] ? "wood" : "leaf"; } else parts.forEach((p) => { p.role = "leaf"; });
     return { scene, fix, parts, textured, scale: s };
   }
   M.decoParts = (k) => (M.deco[k] ? M.deco[k].parts : null);
