@@ -117,7 +117,7 @@
   function tokenHtml(owner, type, hidden) {
     const h = houseOf(owner);
     const d = type ? PIECES[type] : null;
-    return `<span class="mini-token ${hidden || !d ? "is-hidden" : ""}" style="--hc:${h.color};--hd:${h.dark}"><span>${hidden || !d ? h.icon : d.icon}</span>${d && !hidden ? `<i>${d.bomb ? "💣" : d.id === "oeuf" ? "" : d.rank}</i>` : ""}</span>`;
+    return `<span class="mini-token ${hidden || !d ? "is-hidden" : ""}" style="--hc:${h.color};--hd:${h.dark}"><span>${hidden || !d ? UI.picHtml("seal", st.players[owner].house, h.icon) : UI.picHtml(d.id, st.players[owner].house, d.icon)}</span>${d && !hidden ? `<i>${d.bomb ? "💣" : d.id === "oeuf" ? "" : d.rank}</i>` : ""}</span>`;
   }
 
   function showDuel(ev) {
@@ -164,7 +164,7 @@
     if (!tipEl) { tipEl = el("div", { class: "ftip hidden" }); document.body.appendChild(tipEl); }
     const p = st && hoverCell ? pieceAt(hoverCell.r, hoverCell.c) : null; if (!p || window.matchMedia("(hover: none)").matches) { tipEl.classList.add("hidden"); return; }
     const d = p.type ? PIECES[p.type] : null; const own = st.players[p.owner] ? st.players[p.owner].name : "";
-    if (d) tipEl.innerHTML = `<b>${d.icon} ${esc(d.name)}</b> <span class="ftip__rk">${d.bomb ? "piège" : d.id === "oeuf" ? "à protéger" : "force " + (d.rank + (p.grow || 0))}</span><div class="ftip__own">${esc(own)}</div><p>${esc(d.desc)}</p>`;
+    if (d) tipEl.innerHTML = `<b>${UI.picHtml(p.type, st.players[p.owner].house, d.icon)} ${esc(d.name)}</b> <span class="ftip__rk">${d.bomb ? "piège" : d.id === "oeuf" ? "à protéger" : "force " + (d.rank + (p.grow || 0))}</span><div class="ftip__own">${esc(own)}</div><p>${esc(d.desc)}</p>`;
     else tipEl.innerHTML = `<b>❔ Pièce mystère</b><div class="ftip__own">${esc(own)}</div><p>${p.moved ? "Elle a déjà bougé, ce n'est ni une tarte ni l'Œuf." : "Elle n'a jamais bougé."}</p>`;
     tipEl.classList.remove("hidden"); placeTip();
   }
@@ -242,6 +242,7 @@
   // ---------- rendu ----------
   function renderAll() {
     if (!st) return;
+    if (st.players[st.you]) UI.houseNow = st.players[st.you].house;
     renderTop();
     renderBoard();
     renderPlayers();
@@ -366,7 +367,7 @@
       const mine = {};
       st.pieces.filter((p) => p.owner === st.you && p.type).forEach((p) => { mine[p.type] = (mine[p.type] || 0) + 1; });
       const comp = el("div", { class: "composition" });
-      ORDER.forEach((id) => { if (mine[id]) comp.appendChild(el("span", { class: "comp-chip", title: PIECES[id].name + " — " + PIECES[id].desc, text: PIECES[id].icon + " " + mine[id] })); });
+      ORDER.forEach((id) => { if (mine[id]) comp.appendChild(el("span", { class: "comp-chip", title: PIECES[id].name + " — " + PIECES[id].desc }, [UI.pic(id, null, PIECES[id].icon), document.createTextNode(" " + mine[id])])); });
       panel.appendChild(el("h4", { class: "h-mini", text: "Ton armée" }));
       panel.appendChild(comp);
       return;
@@ -448,7 +449,7 @@
       if (!dead.length) return;
       const h = HOUSES[pl.house % HOUSES.length];
       const row = el("div", { class: "grave-row", style: { "--hc": h.color } }, [el("span", { class: "grave-row__who", text: h.icon })]);
-      dead.sort((a, b) => (b.type ? PIECES[b.type].rank : -1) - (a.type ? PIECES[a.type].rank : -1)).forEach((g) => row.appendChild(el("span", { class: "grave", title: g.type ? PIECES[g.type].name : "Pièce cachée", text: g.type ? PIECES[g.type].icon : "❔" })));
+      dead.sort((a, b) => (b.type ? PIECES[b.type].rank : -1) - (a.type ? PIECES[a.type].rank : -1)).forEach((g) => row.appendChild(el("span", { class: "grave", title: g.type ? PIECES[g.type].name : "Pièce cachée" }, [g.type ? UI.pic(g.type, pl.house, PIECES[g.type].icon) : document.createTextNode("❔")])));
       box.appendChild(row);
     });
   }
@@ -494,14 +495,14 @@
         const n = counts[id] || 0;
         if (!d.special) {
           if (!n) return;
-          gr.appendChild(el("div", { class: "army-row", title: d.desc }, [el("span", { class: "army-row__ico", text: d.icon }), el("span", { class: "army-row__name", text: d.short }), el("small", { class: "army-row__cost", text: "Noyau" }), el("div", { class: "stepper" }, [el("b", { text: String(n) })])]));
+          gr.appendChild(el("div", { class: "army-row", title: d.desc }, [el("span", { class: "army-row__ico" }, [UI.pic(id, null, d.icon)]), el("span", { class: "army-row__name", text: d.short }), el("small", { class: "army-row__cost", text: "Noyau" }), el("div", { class: "stepper" }, [el("b", { text: String(n) })])]));
           return;
         }
         const canPlus = !ready && n < d.max && used < L.slots;
         const canMinus = !ready && n > 0;
         const set = (delta) => { const next = {}; ORDER.forEach((k) => { if (PIECES[k].special) next[k] = counts[k] || 0; }); next[id] = n + delta; socket.emit("game:compose", { counts: next }); };
         gr.appendChild(el("div", { class: "army-row", title: d.desc }, [
-          el("span", { class: "army-row__ico", text: d.icon }),
+          el("span", { class: "army-row__ico" }, [UI.pic(id, null, d.icon)]),
           el("span", { class: "army-row__name", text: d.short }),
           el("small", { class: "army-row__cost", text: "Force " + d.rank }),
           el("div", { class: "stepper" }, [
@@ -543,7 +544,7 @@
       const canMinus = !ready && n > 0 && id !== "roi";
       const set = (delta) => { const next = Object.assign({}, counts); delete next.oeuf; next[id] = n + delta; socket.emit("game:compose", { counts: next }); };
       grid.appendChild(el("div", { class: "army-row", title: d.desc }, [
-        el("span", { class: "army-row__ico", text: d.icon }),
+        el("span", { class: "army-row__ico" }, [UI.pic(id, null, d.icon)]),
         el("span", { class: "army-row__name", text: d.short }),
         el("small", { class: "army-row__cost", text: (d.mobile ? "Force " + d.rank + " · " : "") + d.cost + " pts" }),
         el("div", { class: "stepper" }, [

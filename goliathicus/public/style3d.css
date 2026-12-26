@@ -1,0 +1,30 @@
+/* Plateau 3D de Goliathicus */
+body.is3d .board-zone { overflow: hidden; border-radius: 22px; background: radial-gradient(120% 90% at 50% 30%, #6b4a8f 0%, #3a2466 55%, #1d1038 100%); box-shadow: 0 10px 30px rgba(10, 4, 30, 0.55), inset 0 0 0 3px rgba(244, 197, 66, 0.55); }
+.b3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; -webkit-tap-highlight-color: transparent; }
+.b3d-canvas:active { cursor: grabbing; }
+body.is3d .board-zone > .duel-banner, body.is3d .board-zone > .chaos-banner, body.is3d .board-zone > .board-hint { z-index: 20; }
+body.is3d .board-zone.is-myturn::after { content: ""; position: absolute; inset: 0; border-radius: 22px; pointer-events: none; box-shadow: inset 0 0 38px 2px color-mix(in srgb, var(--turnc, #f4c542) 55%, transparent); animation: b3dTurn 2.2s ease-in-out infinite; }
+@keyframes b3dTurn { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.b3d-ctrl { position: absolute; right: 10px; bottom: 10px; z-index: 25; display: flex; flex-direction: column; gap: 6px; }
+.b3d-btn { width: 40px; height: 40px; border-radius: 12px; border: 2px solid rgba(244, 197, 66, 0.8); background: linear-gradient(180deg, rgba(74, 46, 112, 0.92), rgba(40, 22, 72, 0.92)); color: #fff; font-size: 1.15rem; line-height: 1; cursor: pointer; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4); transition: transform 0.12s, background 0.12s; }
+.b3d-btn:hover { transform: translateY(-2px); background: linear-gradient(180deg, rgba(110, 70, 160, 0.95), rgba(60, 34, 104, 0.95)); }
+.b3d-btn.is-on { background: linear-gradient(180deg, #f4c542, #d49a1a); }
+@media (max-width: 700px) { .b3d-btn { width: 36px; height: 36px; font-size: 1rem; } .b3d-ctrl { right: 6px; bottom: 6px; } }
+
+/* Accueil 3D */
+.home3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+body.home3d #screen-home .stars, body.home3d #screen-home .sun, body.home3d #screen-home .cloud, body.home3d #screen-home .floaters, body.home3d #screen-home .castle { display: none; }
+@media (min-width: 1000px) {
+  body.home3d .home-wrap { align-items: flex-start; padding-left: clamp(2rem, 8vw, 9rem); padding-right: 40vw; }
+  body.home3d .home-wrap .logo { align-self: flex-start; text-align: left; }
+}
+
+/* Vignettes 3D */
+.pic3d { width: 1.7em; height: 1.7em; object-fit: contain; vertical-align: middle; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(40, 20, 60, 0.35)); }
+.ladder__step .pic3d { width: 2.1em; height: 2.1em; }
+.comp-chip .pic3d { width: 1.9em; height: 1.9em; margin: -0.35em 0.1em -0.35em -0.3em; }
+.mini-token .pic3d { width: 100%; height: 100%; }
+.army-row__ico .pic3d { width: 2.2em; height: 2.2em; }
+.grave .pic3d { width: 1.9em; height: 1.9em; }
+.rule-piece__icon .pic3d { width: 3.2em; height: 3.2em; }
+.ftip .pic3d { width: 1.8em; height: 1.8em; margin: -0.3em 0; }

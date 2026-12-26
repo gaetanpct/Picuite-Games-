@@ -11,7 +11,7 @@
     const ids = ORDER.filter((id) => PIECES[id].mobile && !PIECES[id].special);
     ids.forEach((id, k) => {
       const d = PIECES[id];
-      box.appendChild(el("span", { class: "ladder__step", title: d.name + " (force " + d.rank + ")" }, [el("i", { text: d.icon }), el("b", { text: String(d.rank) })]));
+      box.appendChild(el("span", { class: "ladder__step", title: d.name + " (force " + d.rank + ")" }, [el("i", {}, [UI.pic(id, null, d.icon)]), el("b", { text: String(d.rank) })]));
       if (k < ids.length - 1) box.appendChild(el("span", { class: "ladder__sep", text: "›" }));
     });
     box.appendChild(el("p", { class: "muted small ladder__note", text: "Plus le chiffre est grand, plus la pièce est forte. Exception, le Rat (1) bat toujours le Roi (10), qu'il attaque ou qu'il se défende." }));

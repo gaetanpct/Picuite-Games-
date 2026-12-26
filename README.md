@@ -2498,3 +2498,45 @@ Cette mise à jour contient tout ce qu'il y avait dans la v86 et la v87, tu peux
 - Les fichiers du ZIP picuite-games-v88, en gardant leurs dossiers. Il contient aussi tout ce qui était dans la v86 et la v87.
 - Nouveau fichier depuis la v85, richissime/lib/exceptionnels_ref.js, avec prison.js, exceptionnels.js, exceptionnels_liste.js et exceptionnels_suites.js déjà ajoutés par la v86.
 - À supprimer dans GitHub, zoomalou/public/assets/cars/race-future.glb, zoomalou/public/assets/cars/truck.glb et zoomalou/public/assets/trucks/vehicle-truck-yellow.glb. Ces trois modèles ne servent plus. Les laisser ne casse rien.
+
+## Quatre-vingt-neuvième mise à jour, Goliathicus en 3D, la grande refonte
+
+Le plateau de Goliathicus n'est plus une grille plate avec des pastilles émoji. C'est maintenant un vrai diorama en 3D, dans le même esprit que Deadlight, fabriqué entièrement par le code avec la bibliothèque Three.js déjà présente dans le projet. Aucun fichier d'image ou de modèle n'est ajouté. Le moteur de règles, les robots et le serveur ne changent pas du tout.
+
+### Ce qui change pour le joueur
+- Le plateau est une île flottante de pierre et de bois, éclairée par un crépuscule chaud, avec un ciel dégradé, des nuages, un château au loin et des lucioles.
+- Les 26 pièces sont des figurines 3D aux couleurs des quatre maisons, posées sur un socle de leur couleur. Les pièces ennemies cachées sont des jetons scellés avec l'emblème de la maison.
+- Chaque pièce porte une petite pastille de force. Les états (endormie, secrète, déjà bougée) sont des pastilles flottantes au dessus de la figurine.
+- Les terrains sont en volume. Les lacs ont une eau animée, les forêts ont des arbres, les marais ont de la brume qui bouge, les collines sont des monticules, les ponts sont en planches avec des rambardes, les ruines, reliques et portails ont leur propre décor.
+- Les camps sont teintés à la couleur de la maison avec son emblème au sol, qui pulse quand c'est son tour.
+- La caméra est inclinée par défaut. Glisser pour tourner, molette ou pincement pour zoomer, double clic pour recentrer. Quatre boutons en bas à droite du plateau, recentrer, vue de dessus, quart de tour, qualité des graphismes.
+- Les déplacements sont animés avec un petit saut. Les téléportations par portail font un éclair violet.
+- Les duels se jouent en 3D. La caméra zoome, les deux figurines se rejoignent, se dévoilent, s'affrontent, puis le perdant disparaît à sa façon, éclaboussure pour la tarte, flammes pour le dragon et le phénix, éboulement pour le golem et le troll, fumée pour les fantômes, fonte pour l'escargot, tourbillon pour le bouffon, éclosion pour l'œuf, grosse explosion pour les bombes. Les bandeaux de résultat existants restent affichés.
+- Les pouvoirs et les événements du chaos ont leurs effets de lumière et de particules.
+- Le brouillard de guerre est un banc de nuages posé sur les cases non visibles.
+- L'accueil a maintenant une île 3D qui tourne doucement avec les figurines des quatre maisons.
+- Les émojis des pièces sont remplacés par de petites vignettes 3D dans l'échelle des forces, la composition de l'armée, le cimetière, les bulles de survol, les combats récents et les règles.
+
+### Prudence pour les petits ordinateurs
+- Les graphismes sont réglés automatiquement. Si l'ordinateur peine pendant les premières secondes, le jeu passe tout seul en qualité simple, sans ombres. Le bouton étoile permet de choisir Automatique, Élevée, Moyenne ou Simple, et le choix est gardé.
+- Si le navigateur ne sait pas faire de 3D, ou si la 3D plante au démarrage, l'ancien plateau en 2D prend le relais sans rien casser. On peut aussi forcer l'ancien plateau en ajoutant classic=1 à la fin de l'adresse.
+
+### Fichiers nouveaux ou modifiés, tous dans goliathicus/public
+- Nouveaux, js/figs.js (figurines), js/fx3.js (particules et étiquettes), js/world.js (décor, terrains, eau, brume, ciel), js/board3d.js (plateau 3D, caméra, duels), js/home3d.js (accueil), js/icons3d.js (vignettes), style3d.css.
+- Modifiés, index.html, js/app.js, js/game.js, js/rules-modal.js. L'ancien js/board.js n'est pas touché, il sert de repli.
+
+### Ce que j'ai testé
+- Une partie contre un robot dans un navigateur de test, avec placement, plus de soixante dix tours de déplacements et plusieurs combats, sans erreur dans la console.
+- Les plateaux à 2, 3 et 4 joueurs, le grand plateau, les portails, le brouillard et le terrain sauvage, en vérifiant l'image à l'écran.
+- Le repli vers l'ancien plateau quand la 3D est coupée, et l'accueil sur grand et petit écran.
+
+### Non vérifié
+- L'écran de fin de partie avec le plateau 3D derrière, je n'ai pas mené une partie jusqu'au bout.
+- La fluidité sur ton PC. Mes tests tournent en rendu logiciel sans carte graphique, donc je ne peux pas mesurer la vitesse réelle. Si le jeu saccade, change la qualité avec le bouton étoile.
+- Le rendu sur téléphone en vrai et le pincement à deux doigts. Le code est écrit mais je n'ai pas pu le tester sur un écran tactile.
+- Les figurines sont fabriquées à la main par le code avec des formes simples. Elles sont mignonnes et lisibles mais pas aussi détaillées que des modèles sculptés. Dis moi lesquelles tu veux retravailler.
+- La partie du texte de règles et des panneaux latéraux garde son style parchemin d'avant, je n'ai changé que les icônes.
+
+### Ce qu'il faut déposer sur GitHub
+- Les fichiers du ZIP picuite-games-v89, en gardant leurs dossiers. Il ne contient que Goliathicus, la v88 est déjà déposée.
+- Rien à supprimer.

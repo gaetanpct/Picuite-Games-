@@ -27,7 +27,7 @@
     ORDER.forEach((id) => {
       const d = PIECES[id];
       grid.appendChild(el("div", { class: "rule-piece" }, [
-        el("div", { class: "rule-piece__icon", text: d.icon }),
+        el("div", { class: "rule-piece__icon" }, [UI.pic(id, 0, d.icon)]),
         el("div", { class: "rule-piece__txt" }, [
           el("b", { text: d.name }),
           el("span", { class: "rule-piece__rank", text: d.bomb ? "Piège" : d.id === "oeuf" ? "Cible" : "Force " + d.rank }),
@@ -38,7 +38,7 @@
     const ladder = el("div", { class: "ladder" });
     ORDER.filter((id) => PIECES[id].mobile && !PIECES[id].special).forEach((id, k, arr) => {
       const d = PIECES[id];
-      ladder.appendChild(el("span", { class: "ladder__step", title: d.name }, [el("i", { text: d.icon }), el("b", { text: String(d.rank) })]));
+      ladder.appendChild(el("span", { class: "ladder__step", title: d.name }, [el("i", {}, [UI.pic(id, 0, d.icon)]), el("b", { text: String(d.rank) })]));
       if (k < arr.length - 1) ladder.appendChild(el("span", { class: "ladder__sep", text: "›" }));
     });
     body.appendChild(section("🧩 Les pièces", [p("Plus la force est grande, plus la pièce est puissante. Le 10 est le meilleur. Le chiffre est écrit sur chaque pièce quand tu la vois."), ladder, grid]));
