@@ -3138,3 +3138,41 @@ Les relations et les robots
 - Nouveaux fichiers, richissime/lib/recu.js, richissime/lib/pouvoir.js, richissime/lib/choices/60_forme_et_equilibre.js (venu de la v98), richissime/lib/choices/70_pouvoir_et_politique.js, richissime/lib/choices/71_carrieres_exception.js, richissime/lib/choices/72_ages_et_reactions.js.
 - Fichiers modifiés, tous les autres fichiers du ZIP, en les glissant au même endroit que dans le dépôt.
 - À SUPPRIMER sur GitHub, richissime/lib/tracks_voies.js. Il est déjà fusionné dans tracks_exceptionnelles.js. Si tu le gardes, rien ne casse, mais le dossier passe à 101 fichiers.
+
+## Centième mise à jour, Richissime Destiny, douze fichiers de moins pour retrouver de la place
+
+Cette mise à jour suppose que la v99 est déjà déposée. Elle ne touche que Richissime Destiny. Elle ne change rien au jeu, elle regroupe des petits fichiers pour que le dossier repasse de 100 à 88 fichiers sur 100.
+
+### Ce qui change
+- Aucune règle, aucun texte, aucun écran ne change. Les fichiers listés plus bas ont été collés dans un fichier voisin, un à la suite de l'autre, dans le même ordre de chargement qu'avant.
+- Scènes, dossier lib/content. Les proches (82) et les plans d'investissement (84) sont dans 80_echos.js. Les variantes d'événements (70) sont dans 60_carrieres_exceptionnelles.js. La liste du fichier index.js est mise à jour.
+- Actions entre joueurs, dossier lib/social_actions. Mises et défis (40) est dans 30_vendetta_couple_prison.js, et son index.js ne le charge plus.
+- Scènes collectives, dossier lib/group_events. Affaires et épreuves (10) et destins et vie sociale (20) sont dans index.js.
+- Métiers, dossier lib. tracks_extra.js et tracks_more.js sont dans tracks_exceptionnelles.js, avec le même ordre de priorité qu'avant, et rules.js ne charge plus qu'un seul fichier.
+- Choix de vie, dossier lib/choices. Forme et équilibre (60) est dans 50_variantes_et_projets.js, et son index.js ne le charge plus.
+- Écran du navigateur, dossier public/js. charts.js est dans util.js, review.js dans lobby.js, live.js dans mini.js. Les trois lignes script correspondantes sont retirées de index.html, l'ordre d'exécution est le même qu'avant.
+
+### Mesuré
+- Un inventaire du contenu chargé a été pris avant et après les regroupements. Il est identique, 1 002 scènes, 189 flashs, 725 choix de vie, 134 actions entre joueurs, 152 scènes collectives, 165 métiers et 679 échelons de métier, avec les mêmes listes d'identifiants.
+- Tous les fichiers passent le contrôle de syntaxe, et le contrôle des deux-points ne trouve rien.
+- Le serveur démarre et la vraie page se charge dans Chrome sans aucune erreur. Les fonctions qui viennent des trois scripts regroupés (courbe de fortune, écran de fin de vie, parties à deux, enchères en direct) existent bien dans la page.
+- Une partie solo lancée dans le vrai navigateur, par le vrai site. Elle passe de 8 à 9 ans, le bilan de fin d'année s'affiche avec le ticket de caisse, la fiche de décision et les puces, sans aucune erreur dans la console.
+- Simulations complètes de robots, 8 parties au rythme annuel (8 réussies, 0 échec, âge moyen de fin 85) et 6 au rythme de cinq ans (6 réussies, 0 échec, 87). Les 1 533 issues de tous les choix de vie, aucune erreur. Une série de robots de politique et de carrières exceptionnelles, aucune erreur.
+- Nombre de fichiers du dossier richissime, 88 sur 100.
+
+### Non vérifié
+- Je n'ai joué qu'une année dans le vrai navigateur. Les écrans de parties à deux, d'enchères en direct, de procès et de fin de vie (la notation) n'ont pas été affichés dans le navigateur. Ils sont dans des fichiers regroupés, leurs fonctions existent, mais je ne les ai pas vues à l'écran.
+- Le navigateur garde parfois d'anciens fichiers en mémoire. Si un écran ne s'affiche pas juste après le dépôt, rechargement forcé de la page (Ctrl et F5 sur ordinateur).
+- Je n'ai pas testé le site sur téléphone.
+
+### Libertés prises
+- Je n'ai pas touché au code des fichiers regroupés, seulement ajouté des accolades autour de chacun pour que leurs variables ne se mélangent pas, comme dans les regroupements précédents. J'ai retiré les lignes d'export de fin de fichier qui ne servaient à personne (scènes de variantes et d'échos).
+- Des noms de fichiers ne disent plus tout leur contenu (par exemple 80_echos.js contient aussi les proches et les plans, tracks_exceptionnelles.js contient tous les métiers). J'ai mis une phrase d'explication en tête de chaque fichier regroupé.
+- J'ai choisi de regrouper ces fichiers parce qu'ils étaient petits, voisins et sans export utile. Si tu préfères d'autres regroupements, dis le moi avant le prochain ajout.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v99 est déjà déposée.
+- Fichiers à déposer, README.md, richissime/lib/rules.js, richissime/lib/tracks_exceptionnelles.js, richissime/lib/content/index.js, richissime/lib/content/60_carrieres_exceptionnelles.js, richissime/lib/content/80_echos.js, richissime/lib/social_actions/index.js, richissime/lib/social_actions/30_vendetta_couple_prison.js, richissime/lib/group_events/index.js, richissime/lib/choices/index.js, richissime/lib/choices/50_variantes_et_projets.js, richissime/public/index.html, richissime/public/js/util.js, richissime/public/js/lobby.js, richissime/public/js/mini.js. Aucun fichier nouveau.
+- À SUPPRIMER sur GitHub, 12 fichiers. richissime/lib/content/70_variantes_evenements.js, richissime/lib/content/82_proches.js, richissime/lib/content/84_plans.js, richissime/lib/social_actions/40_mises_et_defis.js, richissime/lib/group_events/10_affaires_epreuves.js, richissime/lib/group_events/20_destins_vie_sociale.js, richissime/lib/tracks_extra.js, richissime/lib/tracks_more.js, richissime/lib/choices/60_forme_et_equilibre.js, richissime/public/js/charts.js, richissime/public/js/review.js, richissime/public/js/live.js.
+- Dépose d'abord les fichiers du ZIP, supprime ensuite les 12 fichiers. Si tu supprimes avant de déposer, le site casse le temps que Render redéploie.
+- Les scènes, choix et actions sont chargés par une liste, donc un ancien fichier oublié dans le dépôt ne casse rien, mais il compte dans les 100 fichiers. Pour les trois scripts de public/js et pour tracks_extra et tracks_more, un fichier oublié est simplement ignoré.

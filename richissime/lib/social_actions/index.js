@@ -1,7 +1,6 @@
 require("./10_ages_de_la_vie");
 require("./20_rivalites_conflits");
 require("./30_vendetta_couple_prison");
-require("./40_mises_et_defis");
 
 // Phrases affichées à la personne qui reçoit la proposition
 const { byId } = require("../socialkit");

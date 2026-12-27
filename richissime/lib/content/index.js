@@ -8,10 +8,7 @@ const FILES = [
   "40_crime_justice_casino.js",
   "50_amour_sante_monde_sagas.js",
   "60_carrieres_exceptionnelles.js",
-  "70_variantes_evenements.js",
   "80_echos.js",
-  "82_proches.js",
-  "84_plans.js",
 ];
 const kit = require("../kit");
 const { ev, flash, O, C, D } = kit;

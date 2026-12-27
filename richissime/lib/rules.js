@@ -85,9 +85,7 @@ const TRACKS = {
   crime: { l: "Milieu", ic: "🕶️", edu: 0, age: 16, stat: "courage", stress: 3, danger: 2, illicit: true, mature: true, variable: 1.0, levels: [["Pickpocket", 10000], ["Cambrioleur", 32000], ["Escroc", 62000], ["Chef de gang", 160000], ["Parrain", 520000]] },
 };
 
-Object.assign(TRACKS, require("./tracks_extra"));
-Object.assign(TRACKS, require("./tracks_more"));
-Object.assign(TRACKS, require("./tracks_exceptionnelles")); // carrières d'exception, puis métiers d'entrée des voies
+Object.assign(TRACKS, require("./tracks_exceptionnelles")); // métiers supplémentaires, carrières d'exception, puis métiers d'entrée des voies
 // Équilibre des carrières. Les métiers savants (médecin, ingénieur, financier, avocat) rapportent plus haut dans l'échelle,
 // et certains reçoivent des primes ou des honoraires variables, pour qu'ils bâtissent une belle fortune sans coup de chance.
 {
