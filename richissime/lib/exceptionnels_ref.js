@@ -32,10 +32,15 @@ function rnd(v) {
   return Math.round(v / step) * step;
 }
 // gain. f est la part de la moyenne du plateau, lo le plancher absolu, hi le plafond d'une partie moyenne
+// La référence est la moyenne de la table, mais un joueur déjà très riche voit les montants grandir avec sa propre fortune
+// (30 pour cent de son patrimoine), pour qu'un événement rare reste marquant quand on pèse dix millions à une table qui en pèse trois.
+// À l'inverse, un joueur pauvre ne touche jamais plus de douze fois le million de base ou de sa fortune, même si un milliardaire
+// fait grimper la moyenne de la table.
 function sum(p, f, lo, hi) {
-  const R = ref();
+  const R = Math.max(ref(), p ? 0.3 * Math.max(0, C.netWorth(p)) : 0);
   const fl = hi >= BIG ? Math.max(lo, BIG_FLOOR) : lo;
-  const cap = Math.max(hi, hi * R / REFECO, fl * 2);
+  let cap = Math.max(hi, hi * R / REFECO, fl * 2);
+  if (p) cap = Math.min(cap, Math.max(fl * 2, 12 * Math.max(1000000, C.netWorth(p))));
   return rnd(clamp(R * f, fl, cap));
 }
 // dépense ou coût. Proportionnel à la table, plafonné et jamais plus que ce que le joueur peut payer
@@ -58,7 +63,7 @@ function lossScale(rawTotal, availTotal) {
 }
 // gain tiré d'un avoir existant, avec un plancher absolu et un plafond qui suit la table
 function boost(v, hi, lo) {
-  const R = ref();
+  const R = Math.max(ref(), v / 3);
   const fl = lo || BIG_FLOOR;
   return rnd(clamp(v, fl, Math.max(hi, hi * R / REFECO, fl * 2)));
 }

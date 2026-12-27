@@ -91,11 +91,11 @@ function isEligible(g, p, pr) {
 }
 
 // Les choix de vie qui reviennent d'une année sur l'autre sont dévalués, pour que la liste tourne.
-function freshness(p, g, pr) {
+function freshness(p, g, pr, sansPassion) {
   let f = 1;
-  if (passion(p, pr)) return 1.6;
+  if (!sansPassion && passion(p, pr)) return 1.25;
   const seen = p.lifeSeen[pr.id];
-  if (seen !== undefined) { const gap = g.round - seen; f *= gap <= 1 ? 0.3 : gap === 2 ? 0.55 : gap === 3 ? 0.8 : 1; }
+  if (seen !== undefined) { const gap = g.round - seen; f *= gap <= 1 ? 0.15 : gap === 2 ? 0.4 : gap === 3 ? 0.7 : 1; }
   const done = p.lifeDone[pr.id];
   if (done !== undefined) { const gap = g.round - done; f *= gap <= 1 ? 0.2 : gap <= 3 ? 0.5 : 0.85; }
   return f;
@@ -106,7 +106,9 @@ function freshness(p, g, pr) {
 const frac = (seed, str) => { let h = seed | 0; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 2654435761); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return ((h >>> 0) % 10000) / 10000; };
 function tune(g, p, pr) {
   if (p.tasteSeed === undefined) p.tasteSeed = Math.floor(g.rng() * 1e9);
-  let m = (0.45 + frac(p.tasteSeed, pr.id) * 1.3) * (0.55 + frac(p.tasteSeed, "g" + pr.grp) * 1.2) * require("./gifts").pull(p, pr);
+  // le don de naissance oriente doucement, sans remplir toute la liste, et les goûts personnels pèsent moins qu'avant
+  const pl = require("./gifts").pull(p, pr);
+  let m = (0.6 + frac(p.tasteSeed, pr.id) * 0.9) * (0.7 + frac(p.tasteSeed, "g" + pr.grp) * 0.7) * (1 + (pl - 1) * 0.6);
   const cnt = (p.lifeCount && p.lifeCount[pr.id]) || 0;
   m /= 1 + 0.45 * cnt;
   if (p.lifeSeen[pr.id] === undefined) m *= 1.35;
@@ -142,6 +144,13 @@ function chosenRecently(p, g, pr) {
   return g.round - done <= cool && cool > 0;
 }
 
+// Les propositions qui aident à remonter la forme, la santé ou le moral. Elles sont ouvertes à tous, quel que soit le don ou la carrière.
+const RESTORE = {
+  sport: ["sport", "course_debuter", "salle_abonnement", "coach_sportif", "natation_matin", "marche_quotidienne", "randonnee_weekend", "equipe_amateur", "arts_martiaux_adulte", "escalade_salle", "tennis_dimanche", "velo_ville", "danse_adulte", "pilates", "reeducation", "retraite_marche_club", "yoga"],
+  sante: ["soigner", "check_up", "reeducation", "alimentation", "sommeil", "marche_quotidienne", "cure", "thermes", "thalasso", "pilates", "yoga", "retraite_marche_club", "sport"],
+  bonheur: ["voir_psy", "meditation", "detox_ecrans", "sommeil", "week_end_nature", "thalasso", "cours_cuisine", "soiree_jeux", "theatre_amateur", "voisinage_fete", "atelier_creatif", "photo_amateur"],
+};
+
 // Calcule la liste des choix de l'année pour un joueur (identifiants, dans l'ordre d'affichage).
 function offer(g, p) {
   const n = Math.max(2, Math.min(10, Number(g.settings.lifeChoices) || 5));
@@ -155,20 +164,57 @@ function offer(g, p) {
   sticky.slice(0, stickyMax).forEach((pr) => { picked.push(pr); used[pr.grp] = (used[pr.grp] || 0) + 1; });
   // 1 bis. la passion du moment est presque toujours proposée sous une forme ou une autre
   const tp = IN.top(p);
-  if (tp && tp.v >= 0.9 && rng() < Math.min(0.95, 0.4 + tp.v * 0.18)) {
+  if (tp && tp.v >= 0.9 && rng() < Math.min(0.6, 0.25 + tp.v * 0.1)) {
     const cands = pool.filter((pr) => !picked.includes(pr) && IN.domainsOfProject(pr).includes(tp.d) && !pr.prio);
-    if (cands.length) { const pr = cands[Math.floor(rng() * cands.length)]; picked.push(pr); used[pr.grp] = (used[pr.grp] || 0) + 1; }
+    if (cands.length) {
+      // on évite de reproposer chaque année le même projet de la passion, la fraîcheur compte ici aussi
+      const ws = cands.map((pr) => (pr.w === undefined ? 5 : pr.w) * freshness(p, g, pr, true) * (0.65 + rng() * 0.7));
+      const tot = ws.reduce((x, y) => x + y, 0); let r = rng() * tot, i = ws.length - 1; for (let k = 0; k < ws.length; k++) { r -= ws[k]; if (r <= 0) { i = k; break; } }
+      const pr = cands[i]; picked.push(pr); used[pr.grp] = (used[pr.grp] || 0) + 1;
+    }
   }
   // 1 ter. les occasions de jeu. Elles reviennent régulièrement pour qui a le goût du risque, l'argent ou l'habitude, et très souvent pour un croupier.
   const gamble = pool.filter((pr) => pr.grp === "casino" && !pr.prio && !picked.includes(pr));
   if (gamble.length && !picked.some((pr) => pr.grp === "casino") && picked.length < n) {
     const arcJ = (p.arcs && p.arcs.jeu) || 0;
-    let q = 0.05 + (p.traits.courage - 50) / 500 - (p.traits.prudent - 50) / 600 + (p.age >= 21 && p.age <= 55 ? 0.03 : 0) + Math.min(0.3, arcJ * 0.07) + (p.job && p.job.track === "casino" ? 0.35 : 0) + (tp && tp.d === "jeu" ? 0.2 : 0);
-    q = Math.max(0.02, Math.min(0.75, q)) * (p.cash < 150 ? 0.3 : p.cash < 1000 ? 0.7 : 1);
+    let q = 0.04 + (p.traits.courage - 50) / 500 - (p.traits.prudent - 50) / 600 + (p.age >= 21 && p.age <= 55 ? 0.02 : 0) + Math.min(0.2, arcJ * 0.05) + (p.job && p.job.track === "casino" ? 0.3 : 0) + (tp && tp.d === "jeu" ? 0.15 : 0);
+    // une occasion de jeu vue l'an dernier laisse sa place à autre chose
+    const vuRecemment = gamble.some((pr) => p.lifeSeen[pr.id] !== undefined && g.round - p.lifeSeen[pr.id] <= 1);
+    q = Math.max(0.02, Math.min(0.55, q)) * (p.cash < 150 ? 0.3 : p.cash < 1000 ? 0.7 : 1) * (vuRecemment ? 0.35 : 1);
     if (rng() < q) {
       const ws = gamble.map((pr) => (pr.w === undefined ? 5 : pr.w) * (pr.fit ? pr.fit(p, g) : 1) * freshness(p, g, pr) * (0.65 + rng() * 0.7));
       const tot = ws.reduce((x, y) => x + y, 0);
       if (tot > 0) { let r = rng() * tot, i = ws.length - 1; for (let k = 0; k < ws.length; k++) { r -= ws[k]; if (r <= 0) { i = k; break; } } picked.push(gamble[i]); used.casino = (used.casino || 0) + 1; }
+    }
+  }
+  // 1 quater. un besoin vital. Quand la forme, la santé ou le moral sont bas, une proposition qui aide à les remonter est presque toujours
+  // dans la liste, même si le don de naissance ou la carrière n'y poussent pas. Plus c'est bas, plus c'est sûr.
+  {
+    const urg = [["sport", 38], ["sante", 55], ["bonheur", 40]].map((x) => [x[0], p.stats[x[0]] < x[1] ? (x[1] - p.stats[x[0]]) / x[1] : 0]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1])[0];
+    if (urg && picked.length < n && !p.prison) {
+      const cands = pool.filter((pr) => RESTORE[urg[0]].includes(pr.id) && !picked.includes(pr) && !pr.prio);
+      if (cands.length && rng() < Math.min(0.92, 0.5 + urg[1] * 1.2)) {
+        const ws = cands.map((pr) => (pr.w === undefined ? 5 : pr.w) * (pr.fit ? pr.fit(p, g) : 1) * freshness(p, g, pr) * (0.65 + rng() * 0.7));
+        const tot = ws.reduce((x, y) => x + y, 0);
+        if (tot > 0) { let r = rng() * tot, i = ws.length - 1; for (let k = 0; k < ws.length; k++) { r -= ws[k]; if (r <= 0) { i = k; break; } } picked.push(cands[i]); used[cands[i].grp] = (used[cands[i].grp] || 0) + 1; }
+      }
+    }
+  }
+  // 1 quinquies. une réaction à ce qui vient de marquer la vie du joueur, un licenciement, un deuil, une rupture, une ruine, une naissance...
+  // Les choix qui portent react: [...] sont favorisés pendant deux ans, la plupart du temps un seul, parfois deux.
+  {
+    const kinds = require("./ledger").recentKinds(p, 2);
+    if (kinds.length && !p.prison) {
+      for (let k = 0; k < 2; k++) {
+        if (picked.length >= n || rng() >= (k === 0 ? 0.78 : 0.3)) break;
+        const cands = pool.filter((pr) => Array.isArray(pr.react) && pr.react.some((r) => kinds.includes(r)) && !picked.includes(pr) && !pr.prio && (used[pr.grp] || 0) < 2);
+        if (!cands.length) break;
+        const ws = cands.map((pr) => (pr.w === undefined ? 5 : pr.w) * (pr.fit ? pr.fit(p, g) : 1) * freshness(p, g, pr) * (0.65 + rng() * 0.7));
+        const tot = ws.reduce((x, y) => x + y, 0);
+        if (tot <= 0) break;
+        let r = rng() * tot, i = ws.length - 1; for (let q = 0; q < ws.length; q++) { r -= ws[q]; if (r <= 0) { i = q; break; } }
+        picked.push(cands[i]); used[cands[i].grp] = (used[cands[i].grp] || 0) + 1;
+      }
     }
   }
   // 2. le reste, tiré au sort selon la cohérence avec la vie du joueur
@@ -191,6 +237,22 @@ function offer(g, p) {
     for (let i = 0; i < ws.length; i++) { r -= ws[i]; if (r <= 0) { idx = i; break; } }
     const pr = rest.splice(idx, 1)[0];
     picked.push(pr); used[pr.grp] = (used[pr.grp] || 0) + 1;
+  }
+  // pas plus de deux propositions qui collent au don de naissance, pour que la liste ne tourne pas toujours autour du même thème
+  {
+    const GF = require("./gifts");
+    const favs = picked.filter((pr) => !pr.prio && GF.fits(p, pr) && !passion(p, pr));
+    if (favs.length > 2) {
+      const swap = pool.filter((pr) => !picked.includes(pr) && !pr.prio && !GF.fits(p, pr) && (used[pr.grp] || 0) < cap && (pr.fit ? pr.fit(p, g) : 1) > 0);
+      if (swap.length) {
+        const ws = swap.map((pr) => (pr.w === undefined ? 5 : pr.w) * (pr.fit ? pr.fit(p, g) : 1) * freshness(p, g, pr) * (0.65 + rng() * 0.7));
+        const tot = ws.reduce((x, y) => x + y, 0);
+        if (tot > 0) {
+          let r = rng() * tot, i = ws.length - 1; for (let k = 0; k < ws.length; k++) { r -= ws[k]; if (r <= 0) { i = k; break; } }
+          const out1 = favs[favs.length - 1]; picked[picked.indexOf(out1)] = swap[i]; used[out1.grp]--; used[swap[i].grp] = (used[swap[i].grp] || 0) + 1;
+        }
+      }
+    }
   }
   // une carte surprise, hors du lot habituel, une année sur deux. Une chose que ce joueur n'a encore jamais vue, de préférence
   if (!p.prison && picked.length >= 3 && rng() < 0.5) {

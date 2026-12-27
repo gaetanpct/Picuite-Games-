@@ -246,6 +246,7 @@ function applyFx(g, p, fx, x) {
       case "school": Object.assign(p.school, v); break;
       case "dipl": giveDiploma(p, v); require("./filieres").markDiploma(p); break;
       case "pub": g.news(p, C.render(v, p, x)); break;
+      case "run": break; // code déjà exécuté par val(), une fonction (p, x, g) qui change l'état de la partie
       case "badge": p.badges[v] = (p.badges[v] || 0) + 1; break;
       case "home": p.home = v; break;
       case "city": p.city = typeof v === "string" ? v : pick(rng, require("./pools").POOLS.villes); break;

@@ -100,6 +100,23 @@ function fxScore(g, p, fx) {
   let s = 0;
   for (const k of Object.keys(fx)) {
     if (k === "item" || k === "pub" || k === "next") continue;
+    // la fiche de carrière, compétence, réseau et réputation pèsent selon l'ambition, la pression se paie
+    if (k === "pro") {
+      const d = fx.pro; if (d && typeof d === "object") s += ps.power * 0.45 * ((d.skill || 0) + (d.net || 0) + (d.rep || 0)) / 10 - 0.25 * Math.max(0, d.heat || 0) / 10;
+      continue;
+    }
+    // un effet écrit en code peut annoncer ce qu'il fait avec run.hint, la popularité et le bilan d'un mandat, le poids des combines, la trace d'une faute
+    if (k === "run") {
+      const h = fx.run && fx.run.hint;
+      if (h) {
+        const r = ruthless(g, p);
+        s += ps.power * (0.12 * (h.legacy || 0) + 0.05 * (h.pop || 0));
+        s -= 0.12 * (h.sleaze || 0) * (2 - Math.min(2, r));
+        s -= 0.35 * (h.dark || 0) * (1.6 - clamp(r, 0, 1.5));
+        if (h.affaire) s -= 0.3 * h.affaire;
+      }
+      continue;
+    }
     const v = num(fx[k], p, g);
     if (!v) continue;
     switch (k) {

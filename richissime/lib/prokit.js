@@ -24,7 +24,7 @@ function chance(base, stat, w) {
   w = w || {};
   return (p) => {
     const pr = S(p);
-    return clamp(base + (stat ? (st(p, stat) - 50) / 220 : 0) + pr.skill * (w.skill === undefined ? 0.002 : w.skill) + pr.net * (w.net || 0) + pr.rep * (w.rep || 0) - pr.heat * (w.heat || 0), 0.05, 0.93);
+    return clamp(base + (stat ? (st(p, stat) - 50) / 220 : 0) + pr.skill * (w.skill === undefined ? 0.0028 : w.skill) + pr.net * (w.net === undefined ? 0.0012 : w.net) + pr.rep * (w.rep === undefined ? 0.0012 : w.rep) - pr.heat * (w.heat || 0), 0.05, 0.93);
   };
 }
 const fail = (ch) => (p) => 1 - ch(p);

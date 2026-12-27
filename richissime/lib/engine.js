@@ -27,6 +27,7 @@ const GF = require("./gifts");
 const PERSO = require("./persona");
 const BR = require("./cerveau");
 const PL = require("./placements");
+const RC = require("./recu");
 
 const HABITS = {
   sport: { key: "sport", stat: "sport", spill: { charme: 1, sante: 1, courage: 0.4 }, ic: "💪", flag: "athletique", milestone: ["Trois ans de régularité. Ton corps change, ton allure aussi, et les regards avec.", "Six ans à t'entretenir. Ta silhouette et ta confiance te précèdent dans toutes les pièces.", "Dix ans de discipline. Tu es devenu(e) quelqu'un qu'on remarque dès l'entrée."], click: "Un déclic à la salle. Tu repousses tes limites, et ton charme grimpe avec ta forme." },
@@ -295,7 +296,7 @@ class Game {
     this.alivePlayers().forEach((p) => {
       p.age = this.age;
       p.plan = null; p.draft = null; p.ready = false; p.scene = null; p.eventsDone = false; p.report = null;
-      p.yearLog = [];
+      RC.newYear(p);
       p.botAt = this.now() + 300 + Math.floor(this.rng() * 900) * this.timeScale;
       p.keyLeft = this.step > 1 ? this.keyCount : 0;
       this._rollFate(p);
@@ -656,7 +657,7 @@ class Game {
       this._startPlan(p);
     });
     if (this.step > 1) alive.forEach((p) => { if (p.plan) p.lastPick = { project: p.plan.project, pro: p.plan.pro }; });
-    social.resolveActions(this);
+    RC.socialWindow(this, () => social.resolveActions(this));
     // le courrier reçu pendant l'année accélérée arrive avec les propositions de cette année
     (this.mailbox || []).forEach((m) => { const f = this.players[m.from], t = this.players[m.to]; if (f && t && f.alive && t.alive) this.offers.push({ id: 1000 + this.offers.length, from: m.from, to: m.to, a: m.a, status: "pending", mail: true }); });
     this.mailbox = [];
@@ -673,14 +674,14 @@ class Game {
     let pr = life.byId[p.plan.project] || life.ROUTINE;
     const cost = life.ev(pr, "cost", p, this) || 0;
     const illL = this._isIll(pr);
-    if (cost) { if (JU.canPay(p, cost, illL)) JU.pay(p, cost, illL); else pr = life.ROUTINE; }
+    if (cost) { if (JU.canPay(p, cost, illL)) { JU.pay(p, cost, illL); RC.tk(p, "dec", "Coût, " + (life.ev(pr, "l", p, this) || "ton choix de vie"), -cost); } else pr = life.ROUTINE; }
     this._startProject(p, pr);
     // l'option professionnelle de l'année, payée à part
     let pp = p.plan.pro ? life.byId[p.plan.pro] : null;
     if (pp) {
       const c2 = life.ev(pp, "cost", p, this) || 0;
       const illP = this._isIll(pp);
-      if (c2) { if (JU.canPay(p, c2, illP)) JU.pay(p, c2, illP); else pp = null; }
+      if (c2) { if (JU.canPay(p, c2, illP)) { JU.pay(p, c2, illP); RC.tk(p, "dec", "Coût, " + (life.ev(pp, "l", p, this) || "ton option pro"), -c2); } else pp = null; }
     }
     p.projectPro = pp ? pp.id : null;
     if (pp) this._startProject(p, pp, true);
@@ -698,19 +699,21 @@ class Game {
   _afterRespond() {
     this.deadline = 0;
     LIVE.rollTable(this);
-    if (this.minigames.pending(this)) { this.minigames.open(this); return; }
+    if (this.minigames.pending(this)) { RC.winOpen(this, "Jeux à deux et mises entre joueurs"); this.minigames.open(this); return; }
     this._afterMini();
   }
 
   _afterMini() {
     this.deadline = 0;
-    if (LIVE.pending(this)) { LIVE.open(this); return; }
+    RC.winClose(this);
+    if (LIVE.pending(this)) { RC.winOpen(this, "Enchères et procès entre joueurs"); LIVE.open(this); return; }
     this._afterLive();
   }
 
   _afterLive() {
     this.deadline = 0;
-    if (social.planGroup(this)) { this.phase = "group"; return; }
+    RC.winClose(this);
+    if (social.planGroup(this)) { RC.winOpen(this, "Scène collective entre joueurs"); this.phase = "group"; return; }
     this._startEvents();
   }
 
@@ -810,6 +813,7 @@ class Game {
 
   // ---------- événements ----------
   _startEvents() {
+    RC.winClose(this);
     this.phase = "event";
     this.deadline = 0;
     this.alivePlayers().forEach((p) => {
@@ -1007,6 +1011,7 @@ class Game {
     const sc = p.scene; const x = sc.x; const rng = this.rng;
     const def = ch.def;
     const before = snapshot(p);
+    const n0 = C.netWorth(p); const prevCause = RC.cause(RC.sceneCat(sc));
     if (ch.cost) {
       if (p.cash >= ch.cost) p.cash -= ch.cost;
       else { const miss = ch.cost - Math.max(0, p.cash); p.cash = Math.max(0, p.cash - ch.cost); p.debt += miss; }
@@ -1018,7 +1023,12 @@ class Game {
     let r = rng() * (total || 1); let out = outs[outs.length - 1];
     for (let i = 0; i < outs.length; i++) { r -= wts[i]; if (r <= 0) { out = outs[i]; break; } }
     x.next = null; x.choiceLabel = ch.l;
-    FX.applyFx(this, p, out.fx, x);
+    let outFx = out.fx;
+    // un malheur fixe grandit avec la fortune, sauf au jeu où la mise décide de tout
+    if (outFx && typeof outFx.argent === "number" && outFx.argent < 0 && !/casino|jeu|pari|poker/.test((sc.tags || []).concat([sc.id]).join(" "))) {
+      outFx = Object.assign({}, outFx, { argent: C.scaledLoss(p, outFx.argent) });
+    }
+    FX.applyFx(this, p, outFx, x);
     const text = C.render(out.t, p, x);
     // ange gardien
     let saved = false;
@@ -1039,7 +1049,8 @@ class Game {
     p.botAt = this.now() + 300 + Math.floor(rng() * 700) * this.timeScale;
     if (x.next && !death) p.chainNext = { id: x.next, ctx: x };
     p.journal.push({ age: p.age, text, ic: sc.ic, tag: (sc.tags && sc.tags[0]) || null });
-    p.yearLog.push(text);
+    p.yearLog.push(text); RC.consume(p.yearLog);
+    RC.sceneCard(this, p, sc, text, chips, C.netWorth(p) - n0); RC.cause(prevCause);
     if (death) { p.chainNext = null; p.eventsLeft = 0; p.forced = []; }
   }
 
@@ -1108,7 +1119,7 @@ class Game {
       this._economy();
       const alive = this.alivePlayers();
       alive.forEach((p) => {
-        p.age = this.age; p.plan = null; p.draft = null; p.ready = false; p.scene = null; p.eventsDone = false; p.report = null; p.yearLog = [];
+        p.age = this.age; p.plan = null; p.draft = null; p.ready = false; p.scene = null; p.eventsDone = false; p.report = null; RC.newYear(p);
         this._rollFate(p);
         p.lifeOffer = life.offer(this, p);
         p.proOffer = life.offerPro(this, p);
@@ -1119,7 +1130,7 @@ class Game {
       this.offers = []; this.group = null; this.minis = []; this.miniHold = 0;
       alive.forEach((p) => { this._botAgenda(p, true); this._startPlan(p); });
       // les robots agissent aussi pendant l'année accélérée. Ce qui vise un humain attend dans son courrier, le reste se règle tout de suite
-      social.resolveActions(this);
+      RC.socialWindow(this, () => social.resolveActions(this));
       this.mailbox = this.mailbox || [];
       this.offers.filter((o) => o.status === "pending").forEach((o) => {
         const tp = this.players[o.to];
@@ -1176,7 +1187,9 @@ class Game {
   // ---------- bilan de fin d'année pour un joueur ----------
   _yearEnd(p) {
     const rng = this.rng;
-    const rep = { age: p.age, lines: p.yearLog.slice(), income: 0, expenses: 0, assetDelta: 0, flashes: [], netBefore: C.netWorth(p) };
+    const rep = { age: p.age, seat: p.seat, lines: RC.lines(p.yearLog), income: 0, expenses: 0, assetDelta: 0, flashes: [], netBefore: C.netWorth(p) };
+    this.curRep = rep;
+    RC.settle(p);
     const st0 = Object.assign({}, p.stats);
     const pr = life.byId[p.project] || life.ROUTINE;
     // projet de vie de l'année, puis option professionnelle
@@ -1184,22 +1197,30 @@ class Game {
     const ppr = p.projectPro ? life.byId[p.projectPro] : null;
     if (ppr) this._runProject(p, ppr, rep, true);
     p.projectPro = null;
-    require("./pro").tick(this, p, rep);
-    require("./experience").echo.tick(this, p, rep);
-    require("./lieux").sync(this, p, rep);
+    let end = RC.sec(p, "Évolution de ta carrière");
+    RC.cause("pro"); require("./pro").tick(this, p, rep); end();
+    end = RC.sec(p, "Souvenirs et expériences de l'année");
+    RC.cause("vie"); require("./experience").echo.tick(this, p, rep); end();
+    end = RC.sec(p, "Tes lieux et ta maison");
+    RC.cause("evt"); require("./lieux").sync(this, p, rep); end();
     // école
     this._schoolTick(p, rep);
     // vie professionnelle et argent
-    this._money(p, rep);
-    GF.yearly(this, p, rep);
+    RC.cause("pro"); this._money(p, rep);
+    end = RC.sec(p, "Vie de l'année");
+    RC.cause("vie"); GF.yearly(this, p, rep); end();
     // vieillissement
-    this._aging(p);
+    RC.cause("evt"); this._aging(p);
     // personnages secondaires
-    this._npcTick(p);
+    RC.cause("rel"); this._npcTick(p);
     // petite nouvelle de l'année
-    this._flashes(p, rep);
-    JU.yearly(this, p, rep);
-    require("./exceptionnels").yearly(this, p, rep);
+    end = RC.sec(p, "Nouvelles du monde");
+    RC.cause("monde"); this._flashes(p, rep); end();
+    end = RC.sec(p, "Justice et affaires");
+    RC.cause("evt"); JU.yearly(this, p, rep); end();
+    end = RC.sec(p, "Situations exceptionnelles de l'année");
+    RC.cause("exc"); require("./exceptionnels").yearly(this, p, rep); end();
+    RC.cause("evt");
     // fin de peine
     if (p.prison) JU.prisonYear(this, p, rep);
     if (p.prison) { p.prison.left--; if (p.prison.left <= 0) { JU.onRelease(this, p, rep); p.prison = null; rep.lines.push("🔓 Tu sors de prison. Il faut reprendre une vie normale."); p.journal.push({ age: p.age, text: "Libéré après sa peine.", ic: "🔓", tag: "justice" }); this.news(p, "🔓 " + p.name + " est sorti(e) de prison."); } }
@@ -1219,6 +1240,9 @@ class Game {
     Object.keys(p.stats).forEach((k) => { rep.stats[k] = { v: Math.round(p.stats[k]), d: Math.round(p.stats[k]) - Math.round(st0[k]) }; });
     p.wealthHistory.push({ age: p.age, net: rep.netAfter });
     p.life.income += rep.income || 0; p.life.expenses += rep.expenses || 0;
+    RC.finish(p, rep);
+    this.curRep = null;
+    RC.cause("auto");
     p.report = rep;
     p.yearsWorked += p.job ? 1 : 0;
     if (p.job) p.exp[p.job.track] = (p.exp[p.job.track] || 0) + 1;
@@ -1257,6 +1281,13 @@ class Game {
   }
 
   _runProject(p, pr, rep, second) {
+    const s0 = RC.open(p), l0 = rep.lines.length, cat = RC.causeOfProject(pr, second);
+    const prev = RC.cause(cat);
+    try { this._runProject0(p, pr, rep, second); } finally { RC.cause(prev); }
+    RC.card(this, p, rep, s0, l0, { cat, t: pr.l || "Une année tranquille", ic: pr.ic });
+  }
+
+  _runProject0(p, pr, rep, second) {
     if (pr.fx && Object.keys(pr.fx).length) FX.applyFx(this, p, pr.fx, null);
     this._basicBoost(p, pr, rep);
     this._habit(p, pr, rep);
@@ -1371,6 +1402,7 @@ class Game {
       const net = sal - incomeTax(sal);
       let dirtyPart = 0;
       if (T.illicit) dirtyPart = JU.earn(p, net, 0.7); else p.cash += net;
+      RC.tk(p, "rev", "Salaire net, " + p.job.title, net);
       rep.income += net; rep.tax = (rep.tax || 0) + (sal - net);
       p.lastNetSalary = net - dirtyPart;
       if (T.illicit && rng() < 0.08 + p.job.level * 0.03 - (p.flags.ville_achetee ? 0.05 : 0) - (p.stats.intel - 50) / 500 + require("./pro").state(p).heat / 700) {
@@ -1382,12 +1414,12 @@ class Game {
       }
     } else if (p.retired) {
       const pn = p.pension - Math.round(incomeTax(p.pension) * 0.5);
-      p.cash += pn; rep.income += pn; p.lastNetSalary = pn;
+      p.cash += pn; rep.income += pn; p.lastNetSalary = pn; RC.tk(p, "rev", "Pension de retraite", pn);
     } else if (C.studying(p) && !p.prison) {
-      const bourse = 2600; p.cash += bourse; rep.income += bourse; p.lastNetSalary = Math.round((p.lastNetSalary || 0) * 0.5);
+      const bourse = 2600; p.cash += bourse; rep.income += bourse; RC.tk(p, "rev", "Bourse d'études", bourse); p.lastNetSalary = Math.round((p.lastNetSalary || 0) * 0.5);
     } else if (p.age >= 18 && !p.job && !p.prison) {
       // aides minimales. Le niveau de vie suit le dernier salaire, il redescend quand on ne travaille plus
-      const aide = 4500; p.cash += aide; rep.income += aide; p.lastNetSalary = Math.round((p.lastNetSalary || 0) * 0.55);
+      const aide = 4500; p.cash += aide; rep.income += aide; RC.tk(p, "rev", "Aides sociales", aide); p.lastNetSalary = Math.round((p.lastNetSalary || 0) * 0.55);
     } else if (p.prison) p.lastNetSalary = Math.round((p.lastNetSalary || 0) * 0.5);
     // la mafia paie bien, jusqu'au jour de la chute
     if (!p.prison && (C.hasFlag(p, "mafia") || C.hasFlag(p, "parrain"))) {
@@ -1400,7 +1432,7 @@ class Game {
       const TAB = [[20000, 60000], [50000, 130000], [120000, 300000], [300000, 800000], [800000, 2500000], [2000000, 5000000]];
       const base = C.rint(rng, TAB[rk][0], TAB[rk][1]) * (boss ? 1 + cl * 1.1 : 1);
       const gain = Math.round(base * respect);
-      JU.earn(p, gain, 0.85); rep.income += gain;
+      JU.earn(p, gain, 0.85); rep.income += gain; RC.tk(p, "rev", "Revenus de la famille", gain);
       rep.lines.push("🕴️ La famille t'a rapporté " + C.fmt(gain) + " en liquide cette année.");
       if (rng() < (boss ? 0.05 + cl * 0.02 : 0.035 + rk * 0.004) - (p.stats.intel - 50) / 900 + PS.heat / 900 - PS.net / 2500) {
         const yrs = boss ? C.rint(rng, 12 + cl * 3, 30 + cl * 5) : C.rint(rng, 5, 14);
@@ -1414,13 +1446,18 @@ class Game {
         this.news(p, "🔫 " + p.name + " est retrouvé(e) sans vie, règlement de comptes.", "crime");
       }
     }
-    require("./monde").playerYear(this, p, rep);
-    require("./parcours").yearly(this, p, rep);
+    let sc = RC.sec(p, "Le monde autour de toi");
+    RC.cause("monde"); require("./monde").playerYear(this, p, rep); sc();
+    sc = RC.sec(p, "Carrière, mandats et grandes voies");
+    RC.cause("pro"); require("./parcours").yearly(this, p, rep); sc();
+    RC.cause("monde");
     // revenus et coûts des actifs
+    const endAs = RC.sec(p, "Parts de sociétés et autres biens, variation de valeur");
     let assetDelta = 0, taxGain = 0;
     if (this.market && p.assets.some((a) => MARKET_BETA[a.kind] && !a.partnerCompany)) rep.lines.push(this.bigCrash ? "💥 GRAND KRACH mondial. Presque tout s'effondre, même les biens les plus solides." : this.market < 0 ? "📉 Krach sur les marchés cette année. Les placements en bourse prennent cher." : "📈 Belle année sur les marchés, les placements en bourse en profitent.");
     p.assets.forEach((a) => {
       if (a.partnerCompany) return;
+      const tv0 = a.value, tc0 = p.cash, td0 = p.debt, tz0 = p.dirty || 0;
       const K = R.ASSET_KINDS[a.kind];
       // qui a appris à lire les marchés subit un peu moins les secousses et gagne un peu mieux sa vie
       const vv = p.flags.analyste && (K.risk || 0) >= 2 && (K.risk || 0) <= 4 ? K.v * 0.8 : K.v; const gg = p.flags.analyste && (K.risk || 0) >= 2 && (K.risk || 0) <= 4 ? K.g + 0.006 : K.g;
@@ -1469,10 +1506,12 @@ class Game {
       if (a.income) { p.cash += a.income; rep.income += a.income; }
       if (a.upkeep) { p.cash -= a.upkeep; rep.expenses += a.upkeep; }
       if (a.kind === "immo" && a.rent) { p.cash += a.rent; rep.income += a.rent; }
+      RC.tk(p, "plac", a.name, (a.value - tv0) + (p.cash - tc0) - (p.debt - td0) + ((p.dirty || 0) - tz0));
     });
     p.assets = p.assets.filter((a) => a.value > 0 || a.income || a.partnerCompany);
     if (taxGain > 0) { rep.tax = (rep.tax || 0) + taxGain; if (taxGain >= 2000) rep.lines.push("🧾 Impôt sur les plus-values de tes placements, " + C.fmt(taxGain) + " déjà retirés de leur valeur."); }
     PL.yearly(this, p, rep);
+    endAs();
     rep.assetDelta = assetDelta;
     // dépenses de vie
     let cost = 0;
@@ -1501,12 +1540,12 @@ class Game {
     } else if (p.age < 18) {
       // l'argent de poche
       const ap = p.flags.classe_aisee ? 400 : p.flags.classe_modeste ? 90 : 200;
-      if (p.age >= 8) { p.cash += ap; rep.income += ap; }
+      if (p.age >= 8) { p.cash += ap; rep.income += ap; RC.tk(p, "rev", "Argent de poche", ap); }
       cost = p.age >= 8 ? Math.round(ap * 0.8 * 1) : 0;
     }
-    p.cash -= cost; rep.expenses += cost;
+    p.cash -= cost; rep.expenses += cost; RC.tk(p, "dep", "Vie courante, logement, repas et sorties", -cost);
     // inflation sur l'argent qui dort, et charges des grandes fortunes
-    if (p.cash > 5000) { const infl = Math.round(p.cash * 0.015); p.cash -= infl; rep.expenses += infl; }
+    if (p.cash > 5000) { const infl = Math.round(p.cash * 0.015); p.cash -= infl; rep.expenses += infl; RC.tk(p, "dep", "Inflation sur l'argent qui dort", -infl); }
     const nw = C.netWorth(p);
     if (nw > 150000) {
       // charges d'une fortune, qui s'allègent chez les très grandes fortunes (elles s'organisent)
@@ -1515,7 +1554,7 @@ class Game {
       // le train de vie des grandes fortunes, résidences, personnel, voyages, gonfle avec la fortune
       wt += Math.round(Math.min(0.02 * nw, 0.004 * Math.max(0, nw - 2e6)));
       wt = Math.min(wt, Math.round(0.02 * nw + 0.3 * Math.max(0, rep.income)));
-      p.cash -= wt; rep.expenses += wt;
+      p.cash -= wt; rep.expenses += wt; RC.tk(p, "dep", "Impôts et charges liés à ta fortune", -wt);
       if (wt >= 5000) rep.lines.push("🏛️ Impôts et charges liés à ta fortune, " + C.fmt(wt) + " cette année.");
     }
     // bonheur selon le niveau de vie
@@ -1540,7 +1579,7 @@ class Game {
     if (p.cash < 0) { p.debt += Math.round(-p.cash); p.cash = 0; }
     if (p.debt > 0) {
       const interest = Math.round(p.debt * 0.055);
-      p.debt += interest; rep.expenses += interest;
+      p.debt += interest; rep.expenses += interest; RC.tk(p, "dep", "Intérêts de ta dette", -interest);
       // rembourse automatiquement quand il y a de l'argent
       const pay = Math.min(p.debt, Math.max(0, p.cash - 300));
       if (pay > 0 && p.age >= 18) { p.debt -= pay; p.cash -= pay; }
@@ -1789,6 +1828,7 @@ class Game {
 
 function gauss(rng) { let u = 0, v = 0; while (u === 0) u = rng(); while (v === 0) v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
+RC.use({ snapshot: (p) => snapshot(p), diffChips: (a, b, p) => diffChips(a, b, p) });
 function snapshot(p) {
   return {
     stats: Object.assign({}, p.stats), traits: Object.assign({}, p.traits), cash: p.cash, debt: p.debt, grade: p.school.grade,

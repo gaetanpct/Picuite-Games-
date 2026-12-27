@@ -170,6 +170,7 @@ function yearly(g, p, rep) {
   const rng = g.rng; const M = g.market || 0;
   p.assets.forEach((a) => {
     const v = a.venture; if (!v) return;
+    const tv0 = a.value, tc0 = p.cash, tz0 = p.dirty || 0;
     if (v.cat === "pret") { p.dirty = (p.dirty || 0) + a.value; a.value = 0; return; } // ancien prêt au noir, rendu en argent sale
     const line = (t) => rep.lines.push(a.ic + " " + t);
     const mg = MGR[v.mgr] || MGR.hon;
@@ -237,6 +238,7 @@ function yearly(g, p, rep) {
     v.lastProfit = profit;
     v.log.push(profit); if (v.log.length > 6) v.log.shift();
     a.upkeep = 0; a.income = 0;
+    require("./recu").tk(p, "plac", a.name, (a.value - tv0) + (p.cash - tc0) + ((p.dirty || 0) - tz0));
   });
   p.assets = p.assets.filter((a) => a.value > 0 || a.income || a.partnerCompany);
 }

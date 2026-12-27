@@ -102,29 +102,35 @@ const RECAP_THEMES = [
   { k: "travail", ic: "💼", l: "Travail et études", re: /^(💼|🎓|📚|🏁|🏃|📝|🏫|🛠️|🌟)/ },
   { k: "argent", ic: "💰", l: "Argent", re: /^(💰|📈|📉|💶|💸|💳|🪙|🏦|🏛️|📞|🦄|🥔|🚀|🥂|🚪|📸|💥)/ },
 ];
-function recapGroups(lines) {
+// les lignes qui n'ont pas de cause connue sont rangées d'après leur début
+const THEME_TO_CAUSE = { justice: "evt", sante: "evt", proches: "rel", jeux: "evt", travail: "pro", argent: "monde" };
+function recapGroups(lines, causes) {
+  const RC = require("./recu");
   const seen = new Set(); const buckets = {};
-  (lines || []).forEach((raw) => {
+  (lines || []).forEach((raw, i) => {
+    let k = (causes && causes[i]) || "auto";
+    if (k === "~") return;
     const l = String(raw || "").trim(); if (!l || seen.has(l)) return; seen.add(l);
-    let th = RECAP_THEMES.find((t) => t.re.test(l));
-    if (!th && /€|euros|dette|salaire|impôt/i.test(l)) th = RECAP_THEMES.find((t) => t.k === "argent");
-    const key = th ? th.k : "vie";
-    (buckets[key] = buckets[key] || []).push(l);
+    if (!RC.CAUSE_KEYS.includes(k)) {
+      let th = RECAP_THEMES.find((t) => t.re.test(l));
+      if (!th && /€|euros|dette|salaire|impôt/i.test(l)) th = RECAP_THEMES.find((t) => t.k === "argent");
+      k = th ? THEME_TO_CAUSE[th.k] : "evt";
+    }
+    (buckets[k] = buckets[k] || []).push(l);
   });
-  const order = ["vie"].concat(RECAP_THEMES.map((t) => t.k));
   const out = [];
-  // la vie en premier (ce qui s'est passé), puis les thèmes
-  order.forEach((k) => {
-    const arr = buckets[k]; if (!arr || !arr.length) return;
-    const th = RECAP_THEMES.find((t) => t.k === k) || { k: "vie", ic: "📖", l: "Ta vie cette année" };
-    // une ligne importante contient un montant, un chiffre clé ou un mot fort, les autres passent derrière « voir le détail »
-    const score = (l) => (/\d[\d\s.,]*\s?(€|euros|ans|pour cent)/.test(l) ? 2 : 0) + (/(prison|mort|naissance|mariage|divorce|licenci|promotion|héritage|faillite|arrêt|diplôme|gagné|perdu)/i.test(l) ? 2 : 0) + Math.min(1, l.length / 140);
-    const ranked = arr.map((l, i) => ({ l, i, s: score(l) })).sort((a, b) => b.s - a.s || a.i - b.i);
-    const keep = ranked.slice(0, 4).sort((a, b) => a.i - b.i).map((x) => x.l);
-    const more = arr.filter((l) => !keep.includes(l));
-    out.push({ k: th.k, ic: th.ic, l: th.l, lines: keep, more });
-  });
+  RC.CAUSES.forEach((c) => { if (buckets[c.k] && buckets[c.k].length) out.push({ k: c.k, ic: c.ic, l: c.l, lines: buckets[c.k] }); });
   return out;
+}
+// les fiches de décision et les lignes restantes, rangées par cause
+function recapSections(rep) {
+  const RC = require("./recu");
+  const groups = recapGroups(rep.lines, rep.lineCauses);
+  return RC.CAUSES.map((c) => {
+    const cards = (rep.cards || []).filter((x) => x.k === c.k);
+    const g = groups.find((x) => x.k === c.k);
+    return { k: c.k, ic: c.ic, l: c.l, cards, lines: g ? g.lines : [] };
+  }).filter((s) => s.cards.length || s.lines.length);
 }
 
 const PLC = require("./placements");
@@ -365,7 +371,7 @@ function getStateFor(g, seat, now) {
     if (p.report && g.phase === "recap") st.report = p.report;
   }
   if (g.phase === "recap") {
-    st.recap = { ready: !!p.ready, report: p.report ? Object.assign({}, p.report, { groups: recapGroups(p.report.lines) }) : null, death: p.death || null };
+    st.recap = { ready: !!p.ready, report: p.report ? Object.assign({}, p.report, { sections: recapSections(p.report) }) : null, death: p.death || null };
   }
   if (g.phase === "review") st.review = reviewView(g, seat);
   if (g.phase === "over") st.final = finalView(g);

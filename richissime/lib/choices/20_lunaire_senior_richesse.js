@@ -164,11 +164,24 @@ reg({ id: "racheter_club", grp: "argent", l: "Racheter un club de football", ic:
     out(0.25, "Le club descend de deux divisions. Les supporters organisent une manifestation, devant chez toi.", { item: { kind: "entreprise", name: "Club de football", value: 250000 }, repute: -6, bonheur: -6 }, true),
   ] });
 
-reg({ id: "election_nationale", grp: "social", l: "Te présenter à une élection nationale", ic: "🏛️", d: "Des meetings, des slogans et des poignées de main par milliers. Il faut des moyens, et des nerfs.",
-  need: Object.assign({ money: [150000, null], net: [800000, null], ages: [35, 80] }, { noprison: true, nostudy: true }), cost: 120000, cool: 6, w: 4, fit: (p) => (tier(p) >= 4 && p.stats.charme >= 50 ? 1.4 : tier(p) >= 4 ? 0.7 : 0),
+// ---------- les élections, avec un vrai poste à la clé ----------
+// Une victoire donne le mandat, avec son titre, son revenu et la ligne de la gazette qui va avec. Une défaite ne donne rien.
+// Maire et député sont ouverts à tout le monde, en plus du métier. Ministre et président deviennent l'activité principale.
+// Les durées, les réélections et les affaires sont gérées dans pouvoir.js.
+const PO = require("../pouvoir");
+const gameOf = (a, b) => (b && b.players ? b : a);
+reg({ id: "election_nationale", grp: "social", l: "Te présenter aux élections législatives", ic: "🏛️", d: "Une circonscription à gagner, des meetings, des slogans et des poignées de main par milliers. Une victoire te fait entrer à l'Assemblée comme député(e) pour cinq ans, en plus de ton métier.",
+  need: { money: [15000, null], ages: [28, 80], noprison: true, nostudy: true, fn: (p) => !p.flags.pol_4 && (!PO.office(p) || PO.office(p) === "maire") }, cost: 15000, cool: 5, w: 4, fit: (p) => (p.stats.repute >= 45 || p.flags.pol_2 ? 1.3 : 0.7),
   outs: [
-    out(0.3, "Tu es élu. Le fauteuil est confortable, les dossiers lourds, et ton nom apparaît partout.", { repute: 14, bonheur: 6, ambition: 4, pub: "🏛️ $nom est élu au niveau national." }, true),
-    out(0.7, "Tu perds, avec un score honorable. Les affiches sont déjà aux oubliettes.", { repute: 2, bonheur: -3, courage: 2 }),
+    out((p) => PO.chanceDepute(p), "Tu es élu(e) député(e). Tu entres à l'Assemblée, ton nom passe à la télévision et tu touches une indemnité chaque année pendant cinq ans. Le fauteuil est confortable, les dossiers lourds.", { repute: 12, bonheur: 6, ambition: 4, pro: { rep: 5, net: 5 }, run: (p, x, g) => PO.take(g, p, "depute"), pub: "🏛️ $nom est élu(e) député(e)." }, true),
+    out((p) => 1 - PO.chanceDepute(p), "Tu perds au second tour, avec un score honorable. Les affiches sont déjà aux oubliettes, mais ton nom est connu de la circonscription.", { repute: 2, bonheur: -3, courage: 2, pro: { net: 1, rep: -1 } }),
+  ] });
+
+reg({ id: "election_presidentielle", grp: "social", l: "Te présenter à l'élection présidentielle", ic: "👑", d: "Une campagne nationale, des débats à la télévision et un pays entier à convaincre. Pour un(e) député(e) ou un(e) ministre qui a les moyens de sa campagne. Il n'y a qu'un seul président à la fois, et le sortant se défend. Le mandat dure cinq ans.",
+  need: { money: [300000, null], ages: [38, 90], noprison: true, nostudy: true, noflag: ["president"], any: ["pol_3", "pol_4"] }, cost: 250000, cool: 6, w: 3, fit: (p) => (p.flags.pol_4 ? 2 : 1.2),
+  outs: [
+    out((p, a, b) => PO.chancePresidence(gameOf(a, b), p), "Tu es élu(e) président(e) de la République. Le pays t'a choisi(e), tu vis au palais et tes décisions comptent pour des millions de personnes. Si un autre joueur était en place, il perd la fonction.", { repute: 22, bonheur: 12, ambition: 5, pro: { rep: 8, net: 6 }, run: (p, x, g) => PO.take(g, p, "president"), pub: "🏛️ $nom est élu(e) président(e) de la République." }, true),
+    out((p, a, b) => 1 - PO.chancePresidence(gameOf(a, b), p), "Tu perds au second tour de la présidentielle. Le score est honorable, la campagne t'a coûté cher et tu restes une figure de la vie politique.", { repute: 3, bonheur: -6, courage: 2, pro: { rep: -2, net: 2 }, pub: "🗳️ $nom échoue au second tour de la présidentielle." }, true),
   ] });
 
 reg({ id: "holding_familiale", grp: "argent", l: "Mettre ta fortune dans une holding familiale", ic: "🗂️", d: "Un notaire, une pile de documents, et la promesse d'une fiscalité moins douloureuse.",

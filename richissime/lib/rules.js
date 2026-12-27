@@ -69,7 +69,7 @@ const TRACKS = {
   enseignement: { l: "Enseignement", ic: "🍎", edu: 3, age: 20, stat: "charme", stress: 2, levels: [["Surveillant", 18500], ["Instituteur", 29000], ["Professeur", 39000], ["Directeur d'école", 54000], ["Inspecteur d'académie", 68000]], gate: [3, 4, 4, 5, 5] },
   arts: { l: "Arts et spectacle", ic: "🎭", edu: 0, age: 16, stat: "creatif", stress: 2, variable: 0.7, levels: [["Artiste de rue", 9000], ["Musicien de bar", 15000], ["Comédien", 24000], ["Auteur reconnu", 52000], ["Star internationale", 280000]] },
   sportpro: { l: "Sport professionnel", ic: "🏅", edu: 0, age: 16, stat: "sport", stress: 2, danger: 1, maxAge: 40, levels: [["Sportif amateur", 11000], ["Pro de deuxième division", 42000], ["Pro de première division", 125000], ["Vedette nationale", 520000], ["Légende vivante", 1200000]], minStat: ["sport", 60] },
-  politique: { l: "Politique", ic: "🏛️", edu: 3, age: 21, stat: "charme", stress: 3, levels: [["Militant", 12000], ["Conseiller municipal", 29000], ["Maire", 48000], ["Député", 95000], ["Ministre", 170000]], gate: [3, 4, 4, 5, 5] },
+  politique: { l: "Politique", ic: "🏛️", edu: 3, age: 21, stat: "charme", stress: 3, levels: [["Militant", 12000], ["Conseiller municipal", 29000], ["Maire", 48000], ["Député", 95000], ["Ministre", 170000], ["Président de la République", 320000]], gate: [3, 4, 4, 5, 5, 5] },
   ordre: { l: "Sécurité", ic: "🚓", edu: 1, age: 18, stat: "courage", stress: 3, danger: 2, levels: [["Recrue", 21000], ["Gendarme", 28500], ["Officier", 43000], ["Commissaire", 66000], ["Général", 105000]] },
   science: { l: "Recherche", ic: "🔬", edu: 5, age: 24, stat: "intel", stress: 2, levels: [["Doctorant", 19000], ["Chercheur", 40000], ["Directeur de recherche", 68000], ["Académicien", 105000], ["Prix Nobel de la tarte", 160000]], gate: [5, 6, 6, 6, 6] },
   libre: { l: "Indépendant", ic: "🧰", edu: 0, age: 18, stat: "ambition", stress: 3, variable: 1.1, levels: [["Auto-entrepreneur", 13000], ["Freelance", 31000], ["Patron de PME", 74000], ["Grand patron", 190000], ["Magnat", 520000]] },
@@ -87,8 +87,7 @@ const TRACKS = {
 
 Object.assign(TRACKS, require("./tracks_extra"));
 Object.assign(TRACKS, require("./tracks_more"));
-Object.assign(TRACKS, require("./tracks_exceptionnelles"));
-Object.assign(TRACKS, require("./tracks_voies"));
+Object.assign(TRACKS, require("./tracks_exceptionnelles")); // carrières d'exception, puis métiers d'entrée des voies
 // Équilibre des carrières. Les métiers savants (médecin, ingénieur, financier, avocat) rapportent plus haut dans l'échelle,
 // et certains reçoivent des primes ou des honoraires variables, pour qu'ils bâtissent une belle fortune sans coup de chance.
 {

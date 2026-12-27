@@ -1430,10 +1430,13 @@ reg({ id: "r_grandeecole", grp: "carriere", l: "Tenter le concours d'une grande 
   outs: [
     out((p) => (p.stats.intel >= 72 ? 0.7 : 0), "Tu es reçu(e). Le nom de l'école changera la couleur de ton avenir.", { intel: 2, repute: 5, bonheur: 6, flag: "grande_ecole" }, true),
     out((p) => (p.stats.intel < 72 ? 1 : 0), "Le jury juge ton niveau trop juste. Pas assez brillant pour cette école, mais la vie ne s'arrête pas là.", { bonheur: -4, intel: 1 })] });
-reg({ id: "r_elections", grp: "carriere", l: "Se présenter à une élection locale", ic: "🗳️", d: "Des affiches, un mégaphone et un adversaire que tout le monde adore.", need: { ages: [25, 80], noprison: true }, cool: 4, w: 5, fit: (p) => (p.stats.repute >= 40 ? 1.2 : 0.5),
+// les mandats de maire et de député sont ouverts à tout le monde, en plus du métier (voir pouvoir.js)
+const PO = require("../pouvoir");
+reg({ id: "r_elections", grp: "carriere", l: "Se présenter à une élection locale", ic: "🗳️", d: "Des affiches, un mégaphone et un adversaire que tout le monde adore. Le mandat de maire dure six ans et se cumule avec ton métier.", need: { ages: [25, 80], noprison: true, nostudy: true, fn: (p) => !PO.office(p) && !p.flags.pol_3 }, cool: 4, w: 5, fit: (p) => (p.stats.repute >= 40 ? 1.2 : 0.6),
   outs: [
-    out((p) => (p.stats.repute >= 60 && (p.traits.sociable || 50) >= 50 ? 0.7 : 0), "Tu es élu(e), à une courte tête. Les mains que tu serres ont déjà des demandes.", { repute: 8, bonheur: 5, ambition: 2, flag: "elu_local" }, true),
-    out((p) => (p.stats.repute < 60 || (p.traits.sociable || 50) < 50 ? 1 : 0), "Les électeurs ne te connaissent pas assez, ou pas assez bien. Tu perds largement, mais tu as appris ce qu'il faut faire.", { repute: 1, bonheur: -3, ambition: 1 })] });
+    out((p) => PO.chanceMaire(p), "Tu es élu(e) maire, à une courte tête. Tu reçois l'écharpe tricolore, une indemnité chaque année pendant six ans, et les mains que tu serres ont déjà des demandes.", { repute: 8, bonheur: 5, ambition: 2, flag: "elu_local", pro: { rep: 4, net: 4 }, run: (p, x, g) => PO.take(g, p, "maire"), pub: "🗳️ $nom est élu(e) maire de $ville." }, true),
+    out((p) => (1 - PO.chanceMaire(p)) * (p.stats.repute < 55 ? 0.8 : 0.35), "Les électeurs ne te connaissent pas assez, ou pas assez bien. Tu perds largement, mais tu as appris ce qu'il faut faire.", { repute: 1, bonheur: -3, ambition: 1, pro: { rep: -2, net: 1 } }),
+    out((p) => (1 - PO.chanceMaire(p)) * (p.stats.repute < 55 ? 0.2 : 0.65), "Tu perds de quelques dizaines de voix face au maire sortant, très aimé. Le score est excellent, et tu sais déjà ce qu'il faudra corriger la prochaine fois.", { repute: 2, bonheur: -2, ambition: 1, pro: { net: 2 } })] });
 reg({ id: "r_standup", grp: "carriere", l: "Monter sur scène pour du stand-up", ic: "🎤", d: "Cinq minutes, un micro et une salle qui ne rit pas par politesse.", need: { ages: [16, 60], noprison: true }, cool: 3, w: 5, fit: (p) => ((p.traits.sociable || 50) >= 45 ? 1 : 0.5),
   outs: [
     out((p) => (p.stats.charme >= 55 && (p.traits.creatif || 50) >= 50 ? 0.65 : 0), "La salle rit vraiment, y compris ceux qui boudaient. Un patron de club te propose une résidence.", { repute: 6, bonheur: 7, argent: 1500, flag: "standup" }, true),

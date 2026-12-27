@@ -665,3 +665,24 @@ html { background: #f3e9cf; }
 .resumetag{position:fixed;left:6px;bottom:6px;z-index:30;font:700 .66rem/1 var(--font-body,inherit);letter-spacing:.14em;padding:4px 7px;border-radius:8px;border:1px solid rgba(20,33,61,.35);background:rgba(255,250,235,.86);color:#14213d;opacity:.72;cursor:pointer}
 .resumetag:hover{opacity:1}
 @media (max-width:1080px){.resumetag{bottom:62px}}
+
+/* Le ticket de caisse de l'année et les fiches de décision */
+.ticket { margin: 10px 0 6px; background: #fffdf6; border: 1px dashed rgba(20,33,61,.45); border-radius: 12px; padding: 10px 12px 8px; font-variant-numeric: tabular-nums; }
+.ticket .tk-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; font-size: .92rem; margin-bottom: 4px; }
+.ticket .tk-sub { font-weight: 500; font-size: .74rem; opacity: .6; }
+.ticket .tk-sec { margin-top: 8px; }
+.ticket .tk-t { display: flex; justify-content: space-between; gap: 8px; font-weight: 800; font-size: .84rem; border-bottom: 1px solid rgba(20,33,61,.25); padding-bottom: 2px; }
+.ticket .tk-l { display: flex; align-items: baseline; gap: 6px; font-size: .84rem; padding: 2px 0; }
+.ticket .tk-n { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ticket .tk-dots { flex: 1 1 12px; border-bottom: 1px dotted rgba(20,33,61,.35); transform: translateY(-3px); min-width: 12px; }
+.ticket b.pos { color: var(--good); } .ticket b.neg { color: var(--bad); }
+.ticket .tk-total { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 6px; border-top: 2px solid rgba(20,33,61,.6); font-weight: 900; }
+.rsecs { margin-top: 12px; display: grid; gap: 12px; }
+.rsec .rsh { font-weight: 800; font-size: .88rem; letter-spacing: .02em; opacity: .85; margin-bottom: 4px; }
+.dcard { background: rgba(255,255,255,.7); border: 1px solid rgba(20,33,61,.15); border-radius: 12px; padding: 8px 10px; margin: 6px 0; }
+.dcard.bad { border-color: rgba(190,40,40,.4); }
+.dcard .dc-t { font-weight: 800; font-size: .92rem; }
+.dcard .dc-k { font-weight: 600; opacity: .65; }
+.dcard .dc-c { font-size: .82rem; opacity: .75; margin-top: 2px; }
+.dcard .dc-x { margin-top: 4px; font-size: .9rem; line-height: 1.35; }
+.dcard .chips { margin-top: 6px; }

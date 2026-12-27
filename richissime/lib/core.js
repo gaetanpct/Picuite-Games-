@@ -187,4 +187,19 @@ function check(p, need, g, x) {
 
 function hasFlag(p, f) { const v = p.flags[f]; return v !== undefined && v !== 0; }
 
-module.exports = { de, lerp, clamp, rint, fmt, assetsValue, netWorth, wealthTier, addNpc, findNpc, hasRel, getOrMakeNpc, relMatch, render, check, inSchool, studying, hasFlag, NPC_TAGS, FAMILY_KINDS, NPC_ALIAS };
+// Les malheurs ne pèsent pas pareil quand on a dix mille euros ou dix millions. Coefficient appliqué aux pertes fixes d'une scène.
+// Il vaut 1 jusqu'à environ 40 000 de patrimoine, puis grandit doucement, sans jamais dépasser 60.
+function lossMul(p) {
+  const n = netWorth(p);
+  if (n <= 40000) return 1;
+  return Math.min(60, Math.pow(n / 40000, 0.7));
+}
+// perte d'une scène remise à l'échelle, plafonnée à une part du patrimoine pour ne jamais ruiner d'un coup
+function scaledLoss(p, amount) {
+  const m = lossMul(p);
+  if (m <= 1.05 || amount >= 0) return amount;
+  const cap = Math.max(-amount, Math.round(netWorth(p) * 0.12));
+  return -Math.min(cap, Math.round(-amount * m / 10) * 10);
+}
+
+module.exports = { lossMul, scaledLoss, de, lerp, clamp, rint, fmt, assetsValue, netWorth, wealthTier, addNpc, findNpc, hasRel, getOrMakeNpc, relMatch, render, check, inSchool, studying, hasFlag, NPC_TAGS, FAMILY_KINDS, NPC_ALIAS };

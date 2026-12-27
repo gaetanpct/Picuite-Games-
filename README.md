@@ -2903,3 +2903,238 @@ Le plateau de Goliathicus n'est plus une grille plate avec des pastilles émoji.
 - goliathicus/public/style3d.css, modifié.
 - README.md, modifié.
 - Rien à supprimer.
+
+## Quatre-vingt-dix-septième mise à jour, la Pagaille en profondeur
+
+### Ce qui change
+La Pagaille Party (les 16 mini-jeux). Zoomalou et Goliathicus ne bougent pas dans cette mise à jour. Il n'y a aucune nouvelle arène, tout est fait sur les jeux qui existent déjà.
+
+Équité et rythme
+- Dans les jeux où l'on tombe (Pont de verre, Choc au sommet, Vole la couronne, Couleur cible, Territoires, Sol en miettes, Le Tourniquet), la place de départ de chacun est tirée au hasard à chaque manche. L'ordre de traitement des joueurs l'est aussi, pour que les égalités ne favorisent pas toujours la même personne. Bombe en voiture et Sumo glissant tirent aussi leurs places au hasard.
+- Territoires peut de nouveau tomber quand des robots jouent. Avant, il était exclu dès qu'un robot était dans le groupe.
+- Sumo glissant. La plateforme est un peu plus grande, elle rétrécit moins vite, et les chocs entre joueurs sont un peu moins violents. Les manches durent un peu plus longtemps, sans arriver à la durée prévue.
+- Sol en miettes. Les dalles commencent à craquer un peu plus tard et un peu moins vite.
+- Quand on est éliminé dans le Pont de verre ou le Sol en miettes, la caméra suit un joueur encore en jeu au lieu de rester figée. Espace passe au joueur suivant.
+
+Graphismes 3D, tous les jeux en 3D
+- Les dalles qui vont tomber se fissurent, rougeoient et s'inclinent. Les dalles de verre se fissurent avant de casser.
+- Des décors vivants pour chaque jeu. Torches, volcans et rochers pour les jeux de lave, icebergs et bouées pour les jeux de glace et d'eau, poteaux néon pour les jeux de nuit, piliers et bannières à Territoires.
+- Des particules dans l'air. Braises, neige, lucioles, étincelles ou étoiles selon le jeu. L'eau fait des rides et la lave fait des bulles.
+- Nouveaux effets. Poussière et débris quand le sol s'effondre, éclats de verre et de glace, météore visible qui tombe du ciel dans Sumo glissant et Choc au sommet.
+- Un gros plan avec ralenti des particules sur les chutes et les explosions. Ce n'est pas un vrai ralenti du jeu, c'est un zoom de caméra avec des particules ralenties, et il ne se déclenche pas plus d'une fois toutes les trois secondes.
+- Les figurines ont un visage qui bouge. Yeux qui clignent, sourcils, bouche qui change selon l'humeur, content, triste, surpris, en colère ou qui a mal.
+- Bombe en voiture. La bombe est plus grosse, avec une mèche qui brûle et rétrécit, une lueur rouge et des étincelles.
+- Vole la couronne. La couronne est maintenant une vraie couronne en 3D avec un faisceau de lumière quand elle est libre. Les points du porteur s'affichent au dessus de lui.
+- Lasers invisibles. Les lasers révélés ont un halo, un cœur blanc et un émetteur.
+- Pont de verre. Le mur laser est fait de cinq faisceaux entre deux poteaux néon.
+- Le Tourniquet. Les barres actives brillent, et un halo annonce la deuxième barre avant son départ.
+- Territoires. Les cases ont une lueur à la couleur de l'équipe et des éclaboussures de peinture quand on les repeint.
+
+Cinq jeux à plat refaits
+- Cagnotte qui grimpe, Chrono aveugle, Le bon compte, Suite logique et Course des cases ont un nouveau dessin. Panneaux arrondis, cartes qui se retournent, pions qui sautent, barres de temps lisses, confettis et sons.
+- Course des cases. Le tour se révèle en plusieurs temps. Les cartes se retournent, les joueurs qui visent la même case se percutent, puis les pions avancent case par case, avec un plateau en serpent et des cases spéciales qui ont chacune leur animation. Les règles ne changent pas. Un tour dure environ une seconde de plus qu'avant.
+- Suite logique. Le dessin est un peu plus haut pour que les panneaux des joueurs ne soient plus coupés en bas.
+- Cagnotte qui grimpe. Le BOUM était posé sur les colonnes des joueurs, il est remonté.
+
+Course des fous
+- Quatre nouveaux tronçons, un toboggan qui glisse, des ressorts qui font bondir, un mur avec des trous, et des hélices tournantes.
+- Quatre décors tirés au hasard à chaque course, le classique, les nuages, le volcan et les bonbons.
+- Nouveaux sols, la glace qui fait glisser et les ressorts. La prédiction du jeu côté joueur les connaît.
+- Une arrivée en fête, avec confettis et son.
+- Nouveaux sons, ressort, glissade, hourra, pop, caisse, tambour, tada, buzzer, ding et swipe.
+- Correction d'un bug en mode démo. La prédiction restait bloquée dans la Course des fous quand on regardait une démo.
+
+### Tests faits
+- Simulation avec des robots sur les 16 jeux, à 3 joueurs et à 6 joueurs, 40 parties chacun. Aucune partie bloquée, aucune erreur, toutes les parties se terminent dans la durée maximale du jeu.
+- Équité de Bombe en voiture sur 300 parties de robots. À 3 joueurs, 97, 107 et 96 victoires. À 6 joueurs, entre 36 et 57 victoires par place, contre entre 35 et 76 avant la mise à jour. La première place reste un peu en dessous, je n'ai pas cherché plus loin.
+- Les 16 jeux lancés dans un navigateur de test (partie de démonstration, plusieurs images prises à des moments différents). Aucune erreur dans la console. J'ai regardé les images des 16 jeux.
+- Suite logique. 2800 suites générées, aucune ambiguë, toutes avec un trou lisible. L'ancienne version passait aussi ce contrôle, donc je n'ai pas mesuré de gain là dessus.
+
+### Ce que je n'ai pas pu vérifier
+- La fluidité sur ton PC. Mes tests tournent sans carte graphique et les nouveaux effets 3D (particules, lueurs, fissures) ajoutent du travail. Si ça rame, dis le moi, je peux alléger.
+- La sensation à la manette ou au clavier, et le pincement sur téléphone.
+- Les nouveaux visages sur les huit chapeaux, je les ai vus sur quelques uns seulement.
+- Le réglage du gros plan, des fissures et des lueurs, c'est à juger à l'œil sur ton écran.
+- Sumo glissant et Bombe en voiture finissent toujours bien avant la durée prévue (environ 25 à 40 secondes en simulation, contre 90 à 100 prévues). C'était déjà le cas avant, je n'ai pas allongé ces deux jeux.
+
+### Libertés prises
+- Territoires peut tomber avec des robots, ce que tu n'avais pas demandé explicitement.
+- J'ai tiré au hasard les places de départ et l'ordre des joueurs, pour l'équité.
+- J'ai réglé Sumo glissant et Sol en miettes, plateforme, vitesse de rétrécissement, chocs et rythme des fissures, à l'œil et par simulation.
+- J'ai ajouté la caméra spectateur quand on est éliminé.
+- Le décor classique de la Course des fous reste, c'est le quatrième décor possible, tiré au hasard avec les trois nouveaux.
+- Deux variables de test (PG_SECT et PG_THEME) permettent de forcer un tronçon ou un décor dans la Course des fous. Elles ne servent à rien en jeu normal.
+- La Course des cases dure un peu plus longtemps qu'avant à cause de la révélation en plusieurs temps.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v96 est déjà déposée.
+- pagaille/pg-engine.js, modifié.
+- pagaille/pg-surv.js, modifié.
+- pagaille/games/bridge.js, modifié.
+- pagaille/games/bumper.js, modifié.
+- pagaille/games/cagnotte.js, modifié.
+- pagaille/games/cases.js, modifié.
+- pagaille/games/chrono.js, modifié.
+- pagaille/games/compte.js, modifié.
+- pagaille/games/couronne.js, modifié.
+- pagaille/games/lasers.js, modifié.
+- pagaille/games/parcours.js, modifié.
+- pagaille/games/suite.js, modifié.
+- pagaille/games/sumo.js, modifié.
+- pagaille/games/switch.js, modifié.
+- pagaille/games/territoires.js, modifié.
+- pagaille/games/tiles.js, modifié.
+- pagaille/games/tnt.js, modifié.
+- pagaille/games/tourniquet.js, modifié.
+- pagaille/public/game/plat.js, modifié.
+- pagaille/public/js/client.js, modifié.
+- pagaille/public/js/pred.js, modifié.
+- pagaille/public/js/render.js, modifié.
+- pagaille/public/js/render3d.js, modifié.
+- pagaille/public/js/sound.js, modifié.
+- README.md, modifié.
+- Rien à supprimer.
+
+## Quatre-vingt-dix-huitième mise à jour, Richissime Destiny, des exceptionnels qui pètent, des élections qui comptent, des choix de vie qui tournent
+
+Cette mise à jour suppose que la v97 est déjà déposée. Elle ne touche que Richissime Destiny.
+
+### Ce qui change
+Les situations exceptionnelles
+- La start-up rachetée vend maintenant vraiment l'entreprise. Avant, le texte disait « vend son entreprise à un géant » mais l'entreprise restait dans le patrimoine et le prix n'avait aucun rapport avec elle (12 pour cent de la fortune moyenne de la table, plancher 400 000, c'est ce qui t'a donné environ 400 000 pour une entreprise de 10 millions). Le prix est maintenant la valeur de l'entreprise multipliée par 2 à 4,5 (un peu plus si la réputation est haute), avec un plancher d'un million. Si tu n'as qu'une part de start-up dans tes placements, c'est elle qui est vendue. L'entreprise ou la part disparaît du patrimoine et l'argent arrive en liquide.
+- Les situations dont le titre promet un gros coup rapportent beaucoup plus. Le gros lot, le trésor retrouvé, le brevet miracle, l'héritage d'un inconnu, le tableau du grenier, le contrat du siècle, la marque de légende, le tube planétaire, le casse de la cellule 12, le parrain des parrains, le hacker du siècle et le casting de la vie passent d'une fraction de la fortune moyenne de la table à une ou plusieurs fois cette fortune, avec un plafond qui suit la richesse de la table.
+- Les situations de niveau moyen montent un peu (Cercle de Davos, chasseur de têtes du siècle, conseiller de l'ombre, sponsor providentiel, spectacle à guichets fermés, table étoilée, prix Nobel, découverte du siècle, financement record, idée géniale et quelques autres). Les petites gardent leurs réglages (talent repéré, mécène de l'école, héros du direct, mariage éclair, jumeau retrouvé, sélection nationale, tour du monde, Everest), mais comme tous les gains suivent maintenant aussi la fortune du joueur, elles montent un peu pour un joueur déjà riche.
+- Le gisement sous tes pieds multiplie la valeur de la concession par 3,5 à 7 au lieu de 2,5 au plus. Le contrat du siècle fait grimper la valeur de ton entreprise de 60 pour cent au lieu de 25.
+- Appelé au gouvernement donne maintenant un vrai poste de ministre, avec le titre affiché et le revenu annuel de la voie politique. Avant, il ne posait qu'un drapeau sans effet visible.
+- La référence des montants est la moyenne de la table, mais un joueur déjà très riche voit les gains grandir avec sa propre fortune (30 pour cent de son patrimoine). À l'inverse, un joueur pauvre ne touche jamais plus de douze fois son patrimoine ou un million, même quand un milliardaire fait monter la moyenne de la table.
+- Les malheurs ne changent pas.
+- Ordres de grandeur mesurés avec un joueur de test, une table à 5 millions et une entreprise de 10 millions. Start-up rachetée 24 millions. Gros lot 18 millions. Héritage 9,6 millions. Brevet miracle 9,3 millions. Trésor 8 millions. Tube planétaire 7,5 millions. Marque de légende 6 millions. Hacker 5,6 millions. Contrat du siècle 4,4 millions. À table de 300 000, le gros lot donne 5 millions. À table de 30 millions, le gros lot donne 92 millions.
+
+Les élections
+- Te présenter à une élection nationale ne donnait aucun poste. La gazette disait « élu au niveau national » et il ne se passait rien d'autre. C'était la cause de ce que tu as vu.
+- Les élections législatives (le même choix de vie qu'avant, renommé). Il faut avoir au moins 30 ans, 400 000 euros de patrimoine et 90 000 en liquide, la campagne coûte 80 000. La chance va de 10 à 60 pour cent selon la réputation, le charme, l'intelligence, la sociabilité et les mandats déjà tenus. Une victoire fait de toi député(e), avec le titre affiché, le revenu annuel de la voie politique et la ligne « est élu(e) député(e) » dans la gazette. Le choix n'est plus proposé à un député, un ministre ou un président.
+- L'élection présidentielle est un nouveau choix de vie. Il est ouvert aux députés et aux ministres, d'au moins 38 ans, avec 300 000 euros en liquide, la campagne coûte 250 000. Chance autour de 12 pour cent pour un député et 22 pour cent pour un ministre avec un bon profil, réduite d'un tiers face à un président sortant. Une victoire te fait président(e) de la République, avec le titre, le revenu et les décisions de président dans le menu Monde (plan de relance, impôt exceptionnel, grâce). Il n'y a qu'un président à la fois, le sortant perd la fonction et son journal l'annonce. Une défaite donne la ligne « échoue au second tour » dans la gazette.
+- L'étape « Briguer la présidence de la République » de la voie politique remplace elle aussi le président sortant, et la gazette dit maintenant « président(e) de la République ».
+- L'élection locale donne le poste de maire, avec le titre, le revenu et la ligne « est élu(e) maire de » suivie de la ville. Elle n'est plus proposée à qui est déjà maire ou plus. Un candidat solide n'est plus sûr de gagner (environ 70 pour cent), un candidat faible a une petite chance.
+- La saga de la mairie donnait un métier de maire que les voies de vie pouvaient refuser en silence. Si le métier est refusé, le poste est maintenant donné par le titre et le revenu de la voie politique.
+
+Les choix de vie
+- 31 nouveaux choix, ouverts à tout le monde quel que soit le don de naissance (nouveau fichier lib/choices/60_forme_et_equilibre.js). Pour la forme, course à pied, salle de sport, coach, natation, marche, randonnée, équipe amateur, dojo, escalade, tennis, vélo, danse, pilates, rééducation. Pour la santé et le moral, alimentation, sommeil, méditation, semaine sans écran, psychologue, thalasso, club de marche pour seniors. Pour la vie de tous les jours, cours de cuisine, club de lecture, théâtre amateur, photo, atelier de poterie, soirée jeux, grand tri de la maison, bricolage, fête des voisins, week-end au vert.
+- Quand la forme (moins de 38), la santé (moins de 55) ou le moral (moins de 40) sont bas, une proposition qui aide à les remonter est presque toujours dans la liste, entre 50 et 92 pour cent des années selon la gravité, que le joueur ait fait du sport ou non. Les choix de rééducation et de psychologue apparaissent surtout quand la santé ou le moral sont vraiment bas.
+- Le don de naissance oriente moins. Son poids est réduit de 40 pour cent, les goûts personnels tirés au hasard sont moins extrêmes, et il y a au plus deux propositions par année qui collent au don (hors passion).
+- La passion du moment est proposée moins souvent (au plus 60 pour cent des années au lieu de 95) et ce n'est plus toujours le même projet.
+- Les choix qui reviennent d'une année sur l'autre s'usent plus vite.
+- Les occasions de casino sont moins fréquentes, et presque jamais deux années de suite.
+
+Les gazettes et les effets
+- Un audit automatique a cherché dans tous les choix de vie et toutes les scènes les textes qui annoncent un résultat (élu, vend son entreprise, condamné, licencié, promu, divorce, mariage, libéré, héritage) sans l'effet correspondant. Les cas réels trouvés sont ceux corrigés ci-dessus (élection nationale, élection locale, saga de la mairie, Appelé au gouvernement). Les autres résultats de l'audit étaient des faux positifs que j'ai relus à la main.
+
+### Mesuré
+- Les 74 situations exceptionnelles exécutées une à une sur un joueur de test à plusieurs niveaux de richesse de la table. Aucune erreur sauf quand une condition manquait au joueur de test (parrain sans organisation, gisement sans concession, divorce sans conjoint, casse à plusieurs sans complice), ce qui est normal.
+- Dans 24 parties complètes de robots au réglage de fréquence le plus haut, 180 situations jouées, dont 14 gains au dessus de 5 millions, 24 entre 1 et 5 millions, 49 en dessous d'un million et 53 pertes. Les gains vont de quelques dizaines de milliers à 30 millions selon la richesse de la table, qui monte parfois à plusieurs dizaines de millions en fin de partie.
+- Les 1 082 issues de tous les choix de vie appliquées une à une à des joueurs de test, aucune erreur.
+- Simulations complètes de robots, 8 parties au rythme annuel et 6 au rythme de cinq ans, relancées après les dernières modifications, aucune erreur.
+- Les élections jouées 3 000 fois dans le moteur réel, avec l'historique d'expérience remis à zéro à chaque essai. Législatives 56 pour cent de victoire pour un profil solide, présidentielle 12 pour cent pour un député et 22 pour cent pour un ministre, 14 pour cent contre un sortant, locale 71 pour cent. Sur 4 000 essais face à un sortant, chaque fois que le challenger gagne (563 fois), le sortant perd bien la fonction, il n'y a jamais deux présidents.
+- Tirage des choix de vie sur 8 parties de six joueurs avec des dons différents (athlète, génie, baron, étoile, oreille, mains), environ 2 000 années d'adultes. Le choix le plus proposé, « Écrire un livre », passe de 324 à 161 apparitions. 74 pour cent des adultes à la forme basse reçoivent une proposition pour la remonter, y compris ceux qui n'ont pas le don d'athlète. Les propositions qui collent au don valent de 0,03 à 0,63 par année selon le don. 30 des 31 nouveaux choix sont apparus.
+- Le site démarre avec Richissime.
+
+### Non vérifié
+- Je n'ai pas joué une partie à la main. Les élections, la revente de start-up et les nouveaux choix ont été testés par le moteur et par des joueurs de test, pas dans l'interface.
+- Le texte exact affiché pour les nouveaux choix et les deux lignes de gazette n'a pas été vu à l'écran.
+- Les chiffres des élections varient d'un test à l'autre de quelques points, car chaque test tire une nouvelle partie.
+- Les montants des situations exceptionnelles sont réglés d'après des parties de robots. Les vraies parties de ta table peuvent être plus riches ou plus pauvres. Si un montant te paraît encore trop petit ou trop grand pour son titre, dis moi lequel.
+- Le choix « Consulter un psychologue » n'est jamais apparu dans mes simulations, parce que le moral des robots descend rarement assez bas. Il existe et passe l'essai d'exécution, mais je ne l'ai pas vu proposé.
+- Je n'ai pas mesuré la fréquence du casino avant ma modification, je ne peux donc pas donner l'écart. Après, elle est d'environ une année sur cinq dans mes simulations, avec des joueurs qui ont tous les dons, y compris les plus joueurs.
+- La chance de victoire d'un candidat solide à l'élection locale reste proche de 70 pour cent. À toi de dire si c'est trop.
+- Les situations exceptionnelles entre joueurs, les malheurs et les suites n'ont pas été retouchés. Leurs montants n'ont pas été relus avec la même grille.
+
+### Libertés prises
+- J'ai fait dépendre le gain des exceptionnels de la fortune du joueur autant que de la table, ce que tu n'avais pas demandé en ces termes. C'est la seule façon d'avoir un gain cohérent avec une entreprise de 10 millions dans une table qui en pèse trois.
+- J'ai ajouté l'élection présidentielle comme choix de vie à part, et j'ai gardé les législatives sous l'ancien identifiant.
+- J'ai fait de l'élection locale une vraie élection de maire, avec un risque de perdre pour tous.
+- Appelé au gouvernement donne un poste de ministre, ce qui n'était pas dit dans ta remarque mais découle de la même incohérence.
+- J'ai ajouté 31 choix de vie plutôt que seulement quelques uns, pour que la rotation se voie vraiment.
+- J'ai ajouté la clé d'effet « run » (une fonction exécutée à la fin du choix) dans lib/fx.js, utilisée seulement par les élections et la saga de la mairie.
+- Le dossier richissime passe à 96 fichiers sur 100.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v97 est déjà déposée.
+- Nouveau fichier, richissime/lib/choices/60_forme_et_equilibre.js.
+- Fichiers modifiés, README.md, richissime/lib/cerveau.js, richissime/lib/fx.js, richissime/lib/life.js, richissime/lib/parcours.js, richissime/lib/exceptionnels_liste.js, richissime/lib/exceptionnels_ref.js, richissime/lib/choices/index.js, richissime/lib/choices/20_lunaire_senior_richesse.js, richissime/lib/choices/40_options_professionnelles.js, richissime/lib/content/50_amour_sante_monde_sagas.js.
+- Rien à supprimer.
+
+## Quatre-vingt-dix-neuvième mise à jour, Richissime Destiny, un bilan de fin d'année en ticket de caisse, des mandats qui durent, des carrières exceptionnelles qui ont leur propre vie
+
+Cette mise à jour suppose que la v97 est déjà déposée. Les fichiers de la v98 sont dans le ZIP de la v99, il suffit donc de déposer la v99. Elle ne touche que Richissime Destiny.
+
+### Ce qui change
+Le bilan de fin d'année
+- Un grand chiffre en haut, le gain ou la perte de l'année (+x ou moins x), puis un ticket de caisse dessous. Chaque ligne a son nom précis. Si tu gagnes sur ta crypto et perds sur ton club, tu vois deux lignes, une par placement, pas un total de placements. Le ticket est rangé en cinq blocs, Revenus, Placements et biens, Décisions et événements, Dépenses de vie, Autres mouvements.
+- Sous le ticket, le détail est rangé par cause, ton choix de vie, ton métier, tes relations, les autres joueurs, le monde, les situations exceptionnelles. Chaque décision a sa fiche, avec ce que tu as choisi, le texte du résultat et les puces d'effet (salaire, réseau, compétence, réputation, argent). Une demande d'augmentation acceptée montre donc la phrase, le salaire en plus et les jauges qui bougent, au même endroit.
+- Ce qui se joue entre joueurs (duels, enchères, procès, scènes collectives, échanges) a ses propres lignes sur le ticket. Avant, ces mouvements tombaient dans « Autres mouvements ». Les parts de sociétés, les ventes et les achats faits en cours d'année, les coûts des choix de vie et chaque grande étape du bilan ont aussi leur ligne.
+- Dans une partie de robots sans ces lignes, le reste inexpliqué atteignait 19 pour cent du total des variations. Après, il est de 0,2 à 0,8 pour cent dans mes deux dernières mesures.
+
+Les mandats et la politique
+- Le maire puis le député peuvent maintenant être proposés à n'importe quel joueur, en activité secondaire. Ministre et président deviennent l'activité principale, avec le revenu de la voie politique.
+- Un mandat a une durée. Maire six ans, député cinq ans, ministre deux à cinq ans, président cinq ans. À la fin, soit le mandat s'achève, soit tu es battu(e) dans les urnes, soit tu es renvoyé(e) pour un ministre. Le texte dit laquelle des trois.
+- Un choix de réélection est proposé. Il y a une cote de popularité qui monte et qui baisse selon tes actes, un héritage, une odeur de scandale, un rapport aux médias, des affaires et des procès. Il n'y a qu'un président à la fois, le précédent devient « Ancien président de la République ».
+- 43 choix de politique (nouveau fichier lib/choices/70_pouvoir_et_politique.js). Pour le président, de vraies réformes (retraites, hôpital, école, climat, fiscalité, travail, sécurité, traité européen, grand chantier), la dissolution, la cohabitation, le référendum, le sommet international, le remaniement, le discours à la nation, la moralisation de la vie publique. Et la voie sombre, détournement de fonds, marché truqué, népotisme, caisse noire, mainmise sur les médias, écoutes, révision de la constitution, grâce à un ami. Quand une affaire éclate, quatre réponses (étouffer, assumer, contre-attaquer, démissionner). Pour les ministres six actions, pour les élus huit.
+- Les choix sombres laissent une trace qui grandit si tu recommences et qui s'efface de 18 pour cent par an sinon. Le risque de chute dépend de la trace, de l'intelligence et du réseau. La chute a son texte et son effet.
+
+Les carrières exceptionnelles
+- Environ 80 choix de vie à eux (nouveau fichier lib/choices/71_carrieres_exception.js). Acteur (casting, film d'auteur, blockbuster, festival, théâtre, produire, publicité, soirée). Musique (album, tournée, featuring, label, plagiat, festival, excès). Sport en commun (préparation, blessure et retour, sponsor, équipe nationale, polémique, dopage, match arrangé, reconversion), puis par discipline (foot, tennis, F1, boxe, cyclisme, olympiques, rugby, golf). Streamers (marathon, sponsor, collaboration, caritatif, achat d'abonnés, clash). Les sommets (armée, finance, médias, tech, fédération, espace, science, couronne, culte), trois à quatre actions chacun, dont des actions illégales.
+- Les choix illégaux (dopage, scandale de star, délit d'initié, fausses informations, données vendues, corruption, match truqué, armement illégal, données truquées, scandale royal, fraude de culte) laissent la même sorte de trace que la politique, avec une chute possible dans les années qui suivent.
+- Ces choix apparaissent seulement pour les gens qui sont dans la bonne carrière.
+
+Les âges et les réactions
+- 65 nouveaux choix de vie (nouveau fichier lib/choices/72_ages_et_reactions.js). Une partie par tranche d'âge (ado, jeunesse, adulte, milieu de vie, senior, retraite) pour que les âges ne se ressemblent pas. Une partie qui réagit à ce qui vient d'arriver, un licenciement, une rupture, un deuil, une ruine, une naissance, une promotion, une maladie, un gros gain, un scandale, une sortie de prison.
+- Le moteur garde la trace des événements récents. Une place est réservée pour une réaction dans les deux années qui suivent (78 pour cent pour la première, 30 pour cent pour une deuxième).
+
+Les jauges de carrière
+- Compétence, réseau et réputation pèsent plus. Les gains sont multipliés par 1,35 et les pertes par 1,6, donc elles montent plus vite et retombent plus vite quand tes actions ne marchent pas. La chance de promotion monte jusqu'à 34 pour cent (20 avant) et dépend de ces trois jauges.
+- Les actions de métier qui réussissent donnent plus de compétence, de réseau et de réputation.
+
+Les malheurs
+- Un malheur qui coûte un montant fixe grandit avec ta fortune, au lieu de rester ridicule pour un riche. Une perte de 2 000 devient 3 800 à 100 000 de patrimoine, 19 040 à un million, 95 410 à dix millions et 120 000 à cent millions. Le plafond est le montant de départ ou 12 pour cent du patrimoine, le plus grand des deux. Les scènes de casino, de jeu et de pari ne sont pas touchées.
+- La chance de réussir une occasion (start-up rachetée, contrat du siècle, société sauvée) dépend de la valeur de ton entreprise et de ton réseau.
+
+Les relations et les robots
+- Audit des choix de relations. Quatre défauts réels corrigés, dont « Faire tes valises » qui annonçait un départ sans retirer le conjoint, « Mener ta propre enquête » qui annonçait une rupture sans l'effet, un choix de copains dont l'effet de relation ne correspondait pas au texte, et un effet d'animal sans raison dans la saga de la licorne.
+- Audit des robots. Les effets « run » (mandats, affaires) et « pro » (jauges de carrière) sont maintenant notés par le cerveau des robots selon leur personnalité. Un requin, un parrain ou un flambeur préfère les actions sombres (détournement, marché truqué, délit d'initié, dopage). Un sage, une loyale, un rêveur ou un comptable les note négatives et préfère l'hôpital, la moralisation ou la publication scientifique.
+
+### Mesuré
+- Choix de politique, 43 choix et 99 issues exécutés un à un, aucune erreur. Prise de poste, fin de poste, un seul président à la fois, président qui devient ancien président, défaite contre fin de mandat, tout se comporte comme prévu. Procès sur 200 essais à trace 6 et niveau 3, 119 condamnations.
+- Choix d'étoiles et de sommets, 80 choix et 220 issues, aucune erreur. Les 11 chutes ont un texte. Avec une trace de 3, une chute arrive dans les six ans dans 19 à 27 cas sur 30.
+- Choix d'âge et de réaction, 65 choix et 154 issues, aucune erreur. Dans 6 parties simulées, 17 réactions différentes ont été choisies.
+- Les 1 533 issues de tous les choix de vie appliquées une à une à des joueurs de test, aucune erreur.
+- Simulations de robots. 3 séries de 2 parties à 4 joueurs jusqu'à 75 ans, aucune erreur, 22 mandats de maire, 17 de député, 8 de ministre et 4 de président au total. La dernière série, 9 mandats de maire et 4 de député.
+- Simulations complètes après toutes les modifications, 8 parties au rythme annuel, 8 réussies, 0 échec, âge moyen de fin 85, et 6 parties au rythme de cinq ans, 6 réussies, 0 échec, âge moyen de fin 81.
+- Le bilan a été affiché dans un vrai navigateur (Chrome sans écran) sur un état de partie simulé, version ordinateur, avec le ticket, les sections par cause et les fiches de décision.
+- Contrôle automatique des deux-points sur tous les textes du jeu, aucun.
+- Nombre de fichiers du dossier richissime après dépôt, 100 sur 100.
+
+### Non vérifié
+- Je n'ai pas joué une partie à la main. Rien n'a été testé par le vrai site avec de vrais joueurs sur le réseau.
+- La version téléphone du bilan a été photographiée mais je ne l'ai pas regardée.
+- Le président reste rare chez les robots (4 en trois séries) et je n'ai jamais vu de cohabitation dans mes simulations, alors que le choix existe et passe l'essai d'exécution.
+- Le choix des nouvelles actions par les robots n'est mesuré que sur quelques parties.
+- Le reste inexpliqué du bilan n'est pas à zéro. Il est de 0,2 à 0,8 pour cent dans mes deux dernières mesures, mais une partie plus riche peut en avoir plus. Il apparaît alors sur la ligne « Autres mouvements de l'année ».
+- L'augmentation des malheurs ne touche que les scènes dont l'effet est un montant fixe négatif. Les coûts des choix de vie et des occasions ne sont pas augmentés.
+- Il n'y a pas de scène de suite programmée pour les choix sombres. La conséquence passe par la trace et la chute annuelle, pas par une scène écrite.
+- Les montants des gains politiques et des carrières exceptionnelles ont été réglés sur des robots, pas sur une vraie table.
+
+### Libertés prises
+- J'ai ajouté une propriété « hint » aux choix de politique et de carrière pour que les robots les jugent. Elle ne change rien pour un joueur humain.
+- J'ai fusionné deux fichiers pour tenir les 100 fichiers. tracks_voies.js est maintenant dans tracks_exceptionnelles.js (à supprimer sur GitHub), et les voies sombres sont dans pouvoir.js.
+- J'ai créé de nouveaux groupes de choix (ado, jeunesse, rebond) pour la rotation par âge.
+- J'ai ajouté une propriété « react » aux choix de vie pour qu'ils sachent à quel événement ils répondent.
+- J'ai réglé les jauges de carrière avec les multiplicateurs 1,35 et 1,6 et le plafond de promotion de 34 pour cent. Ce sont mes chiffres, à toi de dire s'ils sont trop forts.
+- J'ai plafonné les malheurs augmentés à 12 pour cent du patrimoine.
+- J'ai ajouté des voies sombres que tu n'avais pas citées (match truqué, armement illégal, données truquées, scandale royal, fraude de culte).
+- J'ai rangé les mouvements d'argent sans ligne dans des lignes de section nommées (par exemple « Justice et affaires », « Situations exceptionnelles de l'année »), pour que le ticket ne soit jamais un trou.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v97 est déjà déposée. Les fichiers de la v98 sont dans ce ZIP, déposer seulement la v99.
+- Nouveaux fichiers, richissime/lib/recu.js, richissime/lib/pouvoir.js, richissime/lib/choices/60_forme_et_equilibre.js (venu de la v98), richissime/lib/choices/70_pouvoir_et_politique.js, richissime/lib/choices/71_carrieres_exception.js, richissime/lib/choices/72_ages_et_reactions.js.
+- Fichiers modifiés, tous les autres fichiers du ZIP, en les glissant au même endroit que dans le dépôt.
+- À SUPPRIMER sur GitHub, richissime/lib/tracks_voies.js. Il est déjà fusionné dans tracks_exceptionnelles.js. Si tu le gardes, rien ne casse, mais le dossier passe à 101 fichiers.

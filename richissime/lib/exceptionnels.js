@@ -160,6 +160,7 @@ const effectsLine = (list) => list.map((e) => "Bilan de " + e.name + ", " + e.pa
 function trigger(g, p, rep, e, forced) {
   REF.use(g);
   const x = e.x;
+  const RCm = require("./recu"); const rs0 = RCm.open(p); const rprev = RCm.cause("exc");
   const before = snapAll(g);
   let res;
   if (x.find) {
@@ -188,6 +189,7 @@ function trigger(g, p, rep, e, forced) {
   if (mine) res.me += " Bilan, " + mine.parts.join(", ") + ".";
   const line = (bad ? "💥 " : "🌟 ") + x.t + ". " + res.me;
   p.yearLog.push(line); if (rep && rep.lines) rep.lines.push(line);
+  RCm.excCard(g, p, rs0, { t: x.t, ic: x.ic, bad, text: res.me }, rep); RCm.cause(rprev);
   p.journal.push({ age: p.age, text: x.t + ". " + res.me, ic: x.ic, tag: "monde" });
   g.exc = g.exc || [];
   g.exc.push({ round: g.round, seat: p.seat, name: p.name, ic: x.ic, title: x.t, text: res.banner, bad, fx: eff });

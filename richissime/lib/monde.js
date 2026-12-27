@@ -66,12 +66,12 @@ const EFFECTS = {
   arm_coup(g, p) {
     const pres = presidentOf(g);
     const w = W(g);
+    const PO = require("./pouvoir");
     if (pres && pres !== p) {
-      ["president", "pol_4", "pol_3"].forEach((f) => { delete pres.flags[f]; });
-      pres.stats.repute = C.clamp(pres.stats.repute - 25, 0, 100); pres.stats.bonheur = C.clamp(pres.stats.bonheur - 15, 0, 100);
+      PO.leave(g, pres, "chute");
       tell(pres, "🪖 " + p.name + " a pris le pouvoir par la force. Tu perds ta fonction et ton prestige.", "🪖");
     }
-    p.flags.president = 1; p.flags.pol_4 = 1; p.flags.pol_3 = 1; p.flags.pol_2 = 1; p.flags.pol_1 = 1;
+    PO.take(g, p, "president", { coup: true });
     p.stats.repute = C.clamp(p.stats.repute - 6, 0, 100);
     w.pending.market = (w.pending.market || 0) - 0.08;
     g.news(null, "🪖 COUP D'ÉTAT. " + p.name + " prend le pouvoir à la tête de l'armée.", "monde");

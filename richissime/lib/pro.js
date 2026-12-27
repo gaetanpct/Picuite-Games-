@@ -29,6 +29,23 @@ const CONTEXTS = {
   sport: { l: "Métier du sport et de l'aventure", ic: "🏅" },
   libre: { l: "Travail en indépendant", ic: "🧰" },
   patron: { l: "Chef d'entreprise", ic: "🏭" },
+  // les carrières d'exception ont chacune leurs propres actions (voir choices/70 à 73)
+  president: { l: "Président de la République", ic: "👑" },
+  ministre: { l: "Membre du gouvernement", ic: "📂" },
+  elu: { l: "Élu local ou national", ic: "🏛️" },
+  acteur: { l: "Cinéma et théâtre", ic: "🎬" },
+  musique: { l: "Musique et scène", ic: "🎤" },
+  athlete: { l: "Sport de haut niveau", ic: "🏆" },
+  streamer: { l: "Streaming et réseaux", ic: "🎮" },
+  armee: { l: "Haut commandement", ic: "🎖️" },
+  finance_top: { l: "Sommet de la finance", ic: "🏦" },
+  medias_top: { l: "Empire de presse et de télévision", ic: "📺" },
+  tech_top: { l: "Direction d'un géant du numérique", ic: "🌐" },
+  federation: { l: "Dirigeant du sport mondial", ic: "🏅" },
+  espace: { l: "Conquête spatiale", ic: "🚀" },
+  science_top: { l: "Recherche de haut niveau", ic: "🔬" },
+  couronne: { l: "Famille royale", ic: "👑" },
+  culte_top: { l: "Chef spirituel", ic: "🙏" },
   ombre: { l: "Activité dans l'ombre", ic: "🕶️" },
   mafia: { l: "Organisation criminelle", ic: "🕴️" },
   etudes: { l: "Études et débuts", ic: "🎓" },
@@ -56,6 +73,25 @@ function state(p) {
   return p.pro;
 }
 
+// Les carrières d'exception, chacune avec ses propres actions
+const STAR_TRACKS = {
+  acteur: ["acteur", "cinema"],
+  musique: ["chanteur", "dj", "producteur_musical", "chef_orchestre"],
+  athlete: ["sportpro", "foot", "tennis", "rugby", "cyclisme", "boxe", "f1", "ski", "natation", "pilote_course", "golf_pro"],
+  streamer: ["streamer_esport", "createur"],
+};
+const TOP_FLAGS = { armee: "arm_3", finance_top: "ban_3", medias_top: "med_3", tech_top: "tec_3", federation: "spo_2", espace: "esp_2", science_top: "sci_2", couronne: "roy_2", culte_top: "culte_2" };
+function specialContexts(p) {
+  const out = [];
+  const o = p.pol && p.pol.office;
+  if (o === "president") out.push("president"); else if (o === "ministre") out.push("ministre"); else if (o === "maire" || o === "depute") out.push("elu");
+  if (p.job && !p.retired) {
+    Object.keys(STAR_TRACKS).forEach((k) => { if (STAR_TRACKS[k].includes(p.job.track) && p.job.level >= 1) out.push(k); });
+  }
+  Object.keys(TOP_FLAGS).forEach((k) => { if (p.flags && p.flags[TOP_FLAGS[k]]) out.push(k); });
+  return out;
+}
+
 // Les contextes qui s'appliquent à ce joueur à ce moment
 function contexts(p) {
   const out = [];
@@ -72,7 +108,7 @@ function contexts(p) {
   if (p.assets && p.assets.some((a) => a.kind === "entreprise" && !a.partnerCompany)) out.push("patron");
   if (C.hasFlag(p, "mafia") || C.hasFlag(p, "parrain")) out.push("mafia");
   out.push("tous");
-  return out;
+  return specialContexts(p).concat(out);
 }
 
 function mainContext(p) {
@@ -83,9 +119,17 @@ function mainContext(p) {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Variation de la fiche de carrière
+// Une réussite pèse plus qu'avant et un échec coûte plus cher. Les jauges montent et descendent plus vite, selon ce qui marche ou non.
+const GAIN = 1.35, LOSS = 1.6;
 function bump(p, d) {
   const S = state(p);
-  ["skill", "net", "rep", "heat"].forEach((k) => { if (d && d[k]) S[k] = clamp(S[k] + (k === "heat" && d[k] > 0 ? d[k] * (1 - require("./gifts").mod(p, "heat")) : d[k]), 0, 100); });
+  ["skill", "net", "rep", "heat"].forEach((k) => {
+    if (!d || !d[k]) return;
+    let v = d[k];
+    if (k === "heat") { if (v > 0) v *= 1 - require("./gifts").mod(p, "heat"); }
+    else v = v > 0 ? v * GAIN : v * LOSS;
+    S[k] = clamp(S[k] + v, 0, 100);
+  });
   if (d && (d.skill || d.net || d.rep)) S.done++;
 }
 
@@ -125,9 +169,10 @@ function tick(g, p, rep) {
   const nl = p.job.level + 1;
   if (nl >= T.levels.length || (T.gate && T.gate[nl] > p.school.edu)) return;
   const yrs = p.age - p.job.since;
-  let ch = (S.skill - 22) / 420 + (p.job.perf - 62) / 520 + S.rep / 800 + (S.net - 20) / 1400 + (p.stats.repute - 50) / 700;
+  // compétence, réseau et réputation pèsent lourd, et une carrière bien huilée monte vraiment vite
+  let ch = (S.skill - 20) / 300 + (p.job.perf - 62) / 480 + S.rep / 600 + (S.net - 15) / 900 + (p.stats.repute - 50) / 650;
   if (yrs < 2) ch *= 0.25;
-  ch = clamp(ch, 0, 0.2);
+  ch = clamp(ch, 0, 0.34);
   if (rng() < ch) {
     const FX = require("./fx");
     const before = p.job.title;

@@ -8,6 +8,8 @@
 // ============================================================
 const C = require("./core");
 const JU = require("./justice");
+const RC = require("./recu");
+const PO = require("./pouvoir");
 
 const PATHS = [];
 
@@ -50,7 +52,7 @@ const POLITIQUE = {
     { id: "pol_ministre", l: "Entrer au gouvernement", ic: "📂", d: "Un ministère, des dossiers lourds et les yeux de tout le pays rivés sur toi.", req: "pol_3", set: "pol_4", ages: [32, 85], cool: 5, win: 0.32, flat: 0.45,
       ok: "Tu deviens ministre. Les caméras te suivent partout et les journaux t'appellent par ton prénom.", nul: "On te promet un poste, mais le remaniement te laisse sur le côté.", ko: "Un scandale éclate au sein de ton cabinet et tu dois présenter des excuses publiques.", fxWin: { repute: 8 }, fxKo: { repute: -12 } },
     { id: "pol_presidence", l: "Briguer la présidence de la République", ic: "👑", d: "Le plus grand défi d'une vie politique. Des mois de campagne, des débats, et un pays à convaincre.", req: "pol_4", set: "president", ages: [35, 90], cool: 6, win: 0.16, flat: 0.5,
-      ok: "Tu es élu président de la République. Tu diriges le pays et tes décisions comptent pour des millions de personnes.", nul: "Tu échoues au second tour avec un score honorable. Tu restes une figure majeure.", ko: "Ta campagne s'effondre après un faux pas fatal. La défaite est cinglante.", fxWin: { repute: 25, bonheur: 15, pub: "🏛️ $nom est élu(e) à la tête du pays." }, fxKo: { repute: -12, bonheur: -8, unflag: ["pol_4"] } },
+      ok: "Tu es élu président de la République. Tu diriges le pays et tes décisions comptent pour des millions de personnes.", nul: "Tu échoues au second tour avec un score honorable. Tu restes une figure majeure.", ko: "Ta campagne s'effondre après un faux pas fatal. La défaite est cinglante.", fxWin: { repute: 25, bonheur: 15, run: (p, x, g) => crown(g, p), pub: "🏛️ $nom est élu(e) président(e) de la République." }, fxKo: { repute: -12, bonheur: -8, unflag: ["pol_4"] } },
   ],
 };
 
@@ -103,6 +105,8 @@ const ROYAUTE = {
 PATHS.push(CULTE, POLITIQUE, ESPACE, NOBEL, ROYAUTE);
 PATHS.push.apply(PATHS, require("./monde").LADDERS);
 
+// les étapes politiques qui donnent un mandat, avec sa durée
+const TAKE = { pol_maire: "maire", pol_depute: "depute", pol_ministre: "ministre", pol_presidence: "president" };
 function register(lk) {
   const { reg, out } = lk;
   PATHS.forEach((P) => {
@@ -110,14 +114,19 @@ function register(lk) {
       const need = Object.assign({ ages: S.ages || [22, 85], noprison: true, nostudy: true }, S.need || {});
       if (S.req) need.flag = S.req;
       need.noflag = S.set;
-      if (P.voie) { const f0 = need.fn; const VO = require("./voies"); need.fn = (p, g, x) => VO.has(p, P.voie) && (!f0 || f0(p, g, x)); }
+      if (P.voie && !(P.id === "pol" && ["pol_ministre", "pol_presidence"].includes(S.id))) { const f0 = need.fn; const VO = require("./voies"); need.fn = (p, g, x) => VO.has(p, P.voie) && (!f0 || f0(p, g, x)); }
+      const fxWin = Object.assign({ flag: S.set }, S.fxWin || {});
+      if (TAKE[S.id]) fxWin.run = (p, x, g) => PO.take(g, p, TAKE[S.id]);
+      // les trois jauges du métier, compétence, réseau et réputation, pèsent sur la chance de passer l'échelon
+      const winF = (p) => Math.min(0.92, S.win * PO.gaugeFactor(p));
+      const koF = Math.max(0.02, 1 - S.win - S.flat);
       const spec = {
         id: S.id, grp: "parcours", l: S.l, ic: S.ic, d: S.d, need, cool: S.cool || 3, w: S.w || 9, j: true, prio: S.prio === undefined ? 1 : S.prio,
         fit: S.fit || (() => 1.5),
         outs: [
-          out(S.win, S.ok, Object.assign({ flag: S.set }, S.fxWin || {}), true),
-          out(S.flat, S.nul, {}),
-          out(Math.max(0.02, 1 - S.win - S.flat), S.ko, S.fxKo || {}, true),
+          out(winF, S.ok, Object.assign({}, fxWin, { pro: { skill: 3, net: 3, rep: 3 } }), true),
+          out(S.flat, S.nul, { pro: { skill: 1 } }),
+          out((p) => Math.max(0.02, koF * (1.5 - PO.gaugeFactor(p) * 0.5)), S.ko, Object.assign({ pro: { rep: -3, net: -1 } }, S.fxKo || {}), true),
         ],
       };
       if (P.tag) spec.tag = P.tag;
@@ -134,7 +143,10 @@ function level(p, P) { return stage(p.flags, P.order); }
 function yearly(g, p, rep) {
   if (p.prison || !p.alive) return;
   const rng = g.rng;
+  PO.yearly(g, p, rep);
+  PO.darkYearly(g, p, rep);
   PATHS.forEach((P) => {
+    if (P.id === "pol") return; // les élus sont payés par leur mandat ou leur poste, voir pouvoir.js
     const i = level(p, P);
     if (i < 0) return;
     const [lo, hi] = P.income[i];
@@ -142,7 +154,7 @@ function yearly(g, p, rep) {
       const gain = C.rint(rng, lo, hi);
       if (gain > 0) {
         if (P.id === "culte") JU.earn(p, gain, 0.4); else p.cash += gain;
-        rep.income += gain;
+        rep.income += gain; RC.tk(p, "rev", "Revenus de ta voie, " + P.label[i].toLowerCase(), gain);
         rep.lines.push((P.line ? P.line : P.id === "culte" ? "🙏 Tes fidèles t'ont apporté " : P.id === "pol" ? "🏛️ Ta fonction t'a rapporté " : P.id === "esp" ? "🚀 Ta carrière spatiale t'a rapporté " : P.id === "sci" ? "🔬 Tes recherches et tes brevets t'ont rapporté " : "👑 Ton rang t'a rapporté ") + C.fmt(gain) + " cette année. Statut actuel, " + P.label[i].toLowerCase() + ".");
       }
     }
@@ -188,8 +200,13 @@ function immortal(p) { return !!(p.flags && p.flags.dieu); }
 // libellé affiché à côté du nom (null si aucune voie)
 function title(p) {
   let best = null;
-  PATHS.forEach((P) => { const i = level(p, P); if (i >= 1 && (!best || P.income[i][1] > best.v)) best = { v: P.income[i][1], t: P.label[i] }; });
+  PATHS.forEach((P) => { if (P.id === "pol") return; const i = level(p, P); if (i >= 1 && (!best || P.income[i][1] > best.v)) best = { v: P.income[i][1], t: P.label[i] }; });
+  const pl = PO.label(p);
+  if (pl) { const o = PO.office(p); const v = o ? POLITIQUE.income[PO.ORDER.indexOf(o) + 1][1] : 90000; if (!best || v > best.v) best = { v, t: pl }; }
   return best ? best.t : null;
 }
 
-module.exports = { register, yearly, immortal, title, PATHS };
+// Il n'y a qu'un seul président à la fois. Un nouvel élu prend la fonction, l'ancien la perd et garde son passé de ministre.
+function crown(g, p) { return PO.take(g, p, "president"); }
+
+module.exports = { register, yearly, immortal, title, PATHS, crown };

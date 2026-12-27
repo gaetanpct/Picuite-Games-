@@ -34,6 +34,9 @@ function snap(p) {
     dipl: (p.school.diplomas || []).length, edu: p.school.edu,
     net: C.netWorth(p), debt: p.debt, sante: p.stats.sante, flags: Object.keys(p.flags),
     exes: p.npcs.filter((n) => n.kind === "ex").length,
+    parentsDead: p.npcs.filter((n) => (n.kind === "mere" || n.kind === "pere") && !n.alive).length,
+    cos: p.assets.filter((a) => a.kind === "entreprise" && !a.partnerCompany && !a.empire).length,
+    repute: p.stats.repute, retired: !!p.retired,
   };
 }
 
@@ -95,6 +98,42 @@ function scan(g, p) {
   now.flags.forEach((f) => { if (!old.flags.includes(f) && FLAGS[f]) mark(p, age, FLAGS[f][0], FLAGS[f][1], FLAGS[f][2], "carriere"); });
   // séparations d'une longue histoire
   if (now.exes > old.exes && !old.partner && now.partner === old.partner) { /* déjà traité */ }
+  noteRecent(p, old, now);
+}
+
+// ---------- ce qui vient de marquer la vie, pour que les propositions suivantes y réagissent ----------
+// p.mem.recent garde les derniers événements forts, avec l'âge. Les choix de vie qui portent react: [...] sont alors favorisés.
+function noteRecent(p, old, now) {
+  const m = p.mem; m.recent = m.recent || [];
+  const age = p.age; const add = (k) => { m.recent = m.recent.filter((e) => e.k !== k); m.recent.push({ k, age }); };
+  if (old.job && !now.job) { const last = p.jobHistory[p.jobHistory.length - 1]; if (last && last.why === "licencié") add("licenciement"); }
+  if (!now.job && old.job && p.retired && !old.retired) add("retraite");
+  if (now.job && !old.job) add("embauche");
+  if (now.track && now.track === old.track && now.level > old.level && old.level >= 0) add("promotion");
+  if (!now.partner && old.partner) {
+    if (now.spouseDead > old.spouseDead) add("deuil");
+    else add(/^marie/.test(old.partner) ? "divorce" : "rupture");
+  }
+  if (now.partner && now.partner !== old.partner) add(/^marie/.test(now.partner) ? "mariage" : "amour");
+  if (now.kids > old.kids) add("naissance");
+  if (now.kidsDead > old.kidsDead || now.parentsDead > old.parentsDead) add("deuil");
+  if ((old.net > 100000 && now.net < old.net * 0.45) || (now.net < -20000 && old.net >= -20000)) add("ruine");
+  if (!now.hasPrison && old.hasPrison) add("sortie_prison");
+  if (old.sante - now.sante >= 25) add("maladie");
+  if (now.net - old.net >= 60000 && now.net >= old.net * 1.7) add("gros_gain");
+  if (now.dipl > old.dipl) add("diplome");
+  if (now.cos < old.cos && old.cos > 0 && now.net < old.net) add("faillite");
+  if (old.repute !== undefined && old.repute - now.repute >= 18) add("scandale");
+  if (m.recent.length > 14) m.recent = m.recent.slice(-14);
+}
+// l'événement k est-il arrivé dans les n dernières années
+function recent(p, k, years) {
+  const r = p.mem && p.mem.recent; if (!r) return false;
+  return r.some((e) => e.k === k && p.age - e.age <= (years === undefined ? 3 : years));
+}
+function recentKinds(p, years) {
+  const r = p.mem && p.mem.recent; if (!r) return [];
+  return r.filter((e) => p.age - e.age <= (years === undefined ? 2 : years)).map((e) => e.k);
 }
 
 // Poids de chaque rubrique pour choisir les moments clés d'une vie
@@ -121,4 +160,4 @@ function keyMoments(p, journal, max) {
   return pick.sort((a, b) => a.age - b.age || b.w - a.w);
 }
 
-module.exports = { scan, mark, keyMoments, snap };
+module.exports = { scan, mark, keyMoments, snap, recent, recentKinds };

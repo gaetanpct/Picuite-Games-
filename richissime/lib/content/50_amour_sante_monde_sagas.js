@@ -1458,7 +1458,7 @@ ev("saga_mairie_vote", {
   chainOnly: true, tags: ["saga"], ic: "🗳️🎉",
   t: "Le soir du scrutin, les résultats sont serrés. La salle des fêtes bruisse. Le maire sortant tient le micro, un papier tremblant à la main.",
   c: [
-    C("Attendre les résultats", "⏳", [O(0.5, "Élu{|e} maire ! Tu reçois l'écharpe tricolore sous les acclamations.", { job: "politique:2", repute: 10, bonheur: 8, ambition: 3, pub: "🗳️ $nom est élu(e) maire de $ville." }), O(0.5, "Battu{|e} de quelques voix. Tu salues avec élégance.", { repute: 3, bonheur: -2, courage: 2 })]),
+    C("Attendre les résultats", "⏳", [O(0.5, "Élu{|e} maire ! Tu reçois l'écharpe tricolore sous les acclamations.", { run: (p, x, g) => require("../pouvoir").take(g, p, "maire"), repute: 10, bonheur: 8, ambition: 3, pub: "🗳️ $nom est élu(e) maire de $ville." }), O(0.5, "Battu{|e} de quelques voix. Tu salues avec élégance.", { repute: 3, bonheur: -2, courage: 2 })]),
   ],
 });
 
@@ -1515,7 +1515,7 @@ ev("saga_licorne_voleur", {
   chainOnly: true, tags: ["saga", "loufoque"], ic: "🦄🥷",
   t: "Un collectionneur véreux a repéré ta licorne. Une nuit, tu surprends un homme en cape qui tente de l'emmener par la fenêtre.",
   c: [
-    C("Défendre ta licorne", "🥊", [O(0.6, "Tu fais fuir le voleur. La licorne te lèche le visage.", { courage: 4, bonheur: 6, rel: { animal: 10 } }), O(0.4, "Le voleur s'enfuit avec la licorne.", { loseItem: "loufoque", bonheur: -7, courage: 2 })], { risk: 2 }),
+    C("Défendre ta licorne", "🥊", [O(0.6, "Tu fais fuir le voleur. La licorne te lèche le visage.", { courage: 4, bonheur: 6 }), O(0.4, "Le voleur s'enfuit avec la licorne.", { loseItem: "loufoque", bonheur: -7, courage: 2 })], { risk: 2 }),
     D("Appeler la police", "📞", "La police arrive, interloquée. Le voleur est cueilli.", { prudent: 2, bonheur: 3 }),
     D("Lui vendre la licorne", "💰", "Il paie une fortune. Tu as honte, un peu.", { sell: "loufoque", argent: 14000, bonte: -4, honnete: -3, bonheur: -2 }),
   ],

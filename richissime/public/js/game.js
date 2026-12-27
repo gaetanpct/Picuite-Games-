@@ -285,30 +285,37 @@
     const rp = R.report;
     const stats = Object.keys(rp.stats).map((k) => ({ k, v: rp.stats[k] })).filter((s) => s.v.d !== 0);
     const meta = S().meta.stats;
-    const delta = rp.netAfter - rp.netBefore;
-    const hl = [];
-    (rp.groups || []).forEach((g) => { if (g.lines && g.lines.length) hl.push(g.ic + " " + g.lines[0]); });
-    (rp.flashes || []).slice(0, 1).forEach((f) => hl.push(f.ic + " " + f.t));
-    const top = hl.slice(0, 3);
+    const delta = rp.total !== undefined ? rp.total : rp.netAfter - rp.netBefore;
+    const sgn = (v) => (v >= 0 ? "+ " : "− ") + RD.money(Math.abs(v));
+    // le ticket de caisse, chaque ligne a son nom
+    const ticket = rp.tk && rp.tk.length ? h("div.ticket",
+      h("div.tk-head", h("span", "Le détail de l'année"), h("span.tk-sub", "comme un ticket de caisse")),
+      rp.tk.map((sec) => h("div.tk-sec",
+        h("div.tk-t", h("span", sec.l), h("b" + (sec.v >= 0 ? ".pos" : ".neg"), sgn(sec.v))),
+        sec.lines.slice(0, 9).map((l) => h("div.tk-l", h("span.tk-n", l.l), h("span.tk-dots"), h("b" + (l.v >= 0 ? ".pos" : ".neg"), sgn(l.v)))),
+        sec.lines.length > 9 ? h("details.acc", h("summary", "Voir " + (sec.lines.length - 9) + " ligne" + (sec.lines.length - 9 > 1 ? "s" : "") + " de plus", h("span", "▾")),
+          h("div.in", sec.lines.slice(9).map((l) => h("div.tk-l", h("span.tk-n", l.l), h("span.tk-dots"), h("b" + (l.v >= 0 ? ".pos" : ".neg"), sgn(l.v)))))) : null)),
+      h("div.tk-total", h("span", "Variation de ton patrimoine"), h("b" + (delta >= 0 ? ".pos" : ".neg"), sgn(delta)))) : null;
+    // une fiche par décision, avec ce qui a changé
+    const cardView = (c) => h("div.dcard" + (c.bad ? ".bad" : ""),
+      h("div.dc-t", c.ic + " ", c.kind === "choix" ? h("span.dc-k", "Ton choix · ") : null, c.t),
+      c.choice ? h("div.dc-c", "Tu as choisi · " + c.choice) : null,
+      (c.x || []).map((t) => h("div.dc-x", t)),
+      c.chips && c.chips.length ? h("div.chips", c.chips.map(chip)) : null);
+    const sections = (rp.sections || []).map((sec) => h("div.rsec", h("div.rsh", sec.ic + " " + sec.l),
+      sec.cards.map(cardView), sec.lines.map((l) => h("div.rep-line", l))));
     const detail = h("div",
       rp.cycle && rp.cycle.length ? h("div.cycle", h("h4", "Les années en bref"),
         rp.cycle.map((y) => h("details.acc", { open: false }, h("summary", y.age + " ans, patrimoine " + RD.money(y.net) + " (" + (y.d >= 0 ? "+ " : "− ") + RD.money(Math.abs(y.d)) + ")" + (y.dead ? ", fin de vie" : ""), h("span", "▾")),
           h("div.in", y.lines.length ? y.lines.map((l) => h("div.rep-line", l)) : h("div.rep-line.muted", "Une année sans histoire."))))) : null,
-      rp.groups && rp.groups.length ? h("div.recap-groups", rp.groups.map((g) => h("div.rg", h("div.rgh", g.ic + " " + g.l),
-        g.lines.map((l) => h("div.rep-line", l)), g.more.map((l) => h("div.rep-line", l))))) : null,
       rp.flashes.length ? h("div", { style: { marginTop: "8px" } }, h("h4", "Dans les journaux"), rp.flashes.map((f) => h("div.rep-line", f.ic + " " + f.t))) : null);
     return h("div.card.recapcard",
       h("div.kicker", "Bilan"), h("h2", "Tes " + rp.age + " ans"),
-      h("div.recap-hero", h("div.rh-l", h("span.small", "Patrimoine"), h("b", RD.money(rp.netAfter))), h("div.rh-r" + (delta >= 0 ? ".pos" : ".neg"), (delta >= 0 ? "+ " : "− ") + RD.money(Math.abs(delta)))),
-      h("div.rep-nums.main", [
-        ["Revenus", "+ " + RD.money(rp.income), ".pos", "Salaires, loyers et gains de l'année, impôts déjà retirés."],
-        ["Dépenses", "− " + RD.money(rp.expenses), ".neg", "Vie courante, loyers, frais et sorties."],
-        ["Impôts déjà retirés", "− " + RD.money(rp.tax || 0), "", "Ce qui a déjà été prélevé sur tes revenus. Il n'y a rien à payer en plus."],
-        ["Placements", (rp.assetDelta >= 0 ? "+ " : "− ") + RD.money(Math.abs(rp.assetDelta)), rp.assetDelta >= 0 ? ".pos" : ".neg", "Ce que tes placements et tes biens ont gagné ou perdu en valeur."],
-      ].map(([l, v, c, d]) => h("div.num" + c, { title: d }, h("span.small", l), h("b", v)))),
+      h("div.recap-hero", h("div.rh-l", h("span.small", "Patrimoine"), h("b", RD.money(rp.netAfter))), h("div.rh-r" + (delta >= 0 ? ".pos" : ".neg"), sgn(delta))),
+      ticket,
       stats.length ? h("div.chips", { style: { marginTop: "10px" } }, stats.map((s) => h("span.chip." + (s.v.d > 0 ? "up" : "down"), meta[s.k].ic + " " + RD.signed(s.v.d)))) : null,
-      top.length ? h("div.highlights", top.map((t) => h("div.hl", t))) : h("p.muted", "Une année sans histoire."),
-      openDetails("rc" + rp.age, "Tout le détail de l'année", detail, false),
+      sections.length ? h("div.rsecs", sections) : h("p.muted", "Une année sans histoire."),
+      openDetails("rc" + rp.age, "Les années en bref et les journaux", detail, false),
       st.deadline ? RD.timerBar(st.deadline, 20000) : null,
       h("div", { style: { marginTop: "14px", textAlign: "center" } }, m.alive ? h("button.btn.big", { disabled: R.ready, on: { click: () => { RD.play("year"); emit("game:recapReady"); } } }, R.ready ? "En attente des autres" : "Année suivante") : null));
   }

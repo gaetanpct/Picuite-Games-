@@ -1383,8 +1383,8 @@ ev("n_double_vie", {
   t: "Un soir, tu découvres que ton conjoint a une double vie. Un autre appartement, un autre chat, un autre prénom pour lui, et une collection complète de cravates qu'il ne t'a jamais montrées. Il rentre dans trois minutes.",
   c: [
     D("L'attendre et exiger des explications", "🪑", "Une discussion épique de quatre heures. Le chat sort vainqueur.", { courage: 3, bonheur: -4, honnete: 2, flag: "rupture_trahison" }),
-    D("Faire tes valises sans rien dire", "🧳", "Tu pars à l'aube, en laissant un mot digne d'un opéra. Un poids tombe de tes épaules.", { bonheur: -2, courage: 2, drop: [] }),
-    C("Mener ta propre enquête", "🕵️", [O(0.5, "Tu découvres la vérité complète, bien plus drôle que prévu. Vous vous séparez en riant, ou presque.", { intel: 2, bonheur: 1, honnete: 1 }), O(0.5, "Tu t'enfonces dans une toile de mensonges. L'affaire finit dans le journal local.", { bonheur: -6, repute: -3, argent: -400 })], { risk: 2 }),
+    D("Faire tes valises sans rien dire", "🧳", "Tu pars à l'aube, en laissant un mot digne d'un opéra. Un poids tombe de tes épaules.", { bonheur: -2, courage: 2, drop: ["partner"] }),
+    C("Mener ta propre enquête", "🕵️", [O(0.5, "Tu découvres la vérité complète, bien plus drôle que prévu. Vous vous séparez en riant, ou presque.", { intel: 2, bonheur: 1, honnete: 1, drop: ["partner"] }), O(0.5, "Tu t'enfonces dans une toile de mensonges. L'affaire finit dans le journal local.", { bonheur: -6, repute: -3, argent: -400 })], { risk: 2 }),
   ],
 });
 
