@@ -102,6 +102,8 @@ function contexts(p) {
   if (p.retired) out.push("retraite");
   if (p.job && !p.retired) {
     const f = trackFamily(p.job.track);
+    // chaque métier a son propre contexte, pour les choix écrits pour lui seul
+    out.push("t:" + p.job.track);
     if (f) out.push(f);
     if (R.TRACKS[p.job.track] && R.TRACKS[p.job.track].illicit && !out.includes("ombre")) out.push("ombre");
   } else if (!p.retired && !out.includes("etudes") && p.age >= 16) out.push("chomage");
@@ -112,7 +114,8 @@ function contexts(p) {
 }
 
 function mainContext(p) {
-  const c = contexts(p).filter((x) => x !== "tous");
+  // le contexte propre au métier ne compte pas ici, la famille du métier reste le contexte principal
+  const c = contexts(p).filter((x) => x !== "tous" && !x.startsWith("t:"));
   return c[0] || "tous";
 }
 

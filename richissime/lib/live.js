@@ -29,6 +29,13 @@ const TABLE_LOTS = [
 const KIND_IC = { immo: "🏠", art: "🖼️", entreprise: "🏭", loufoque: "🦄" };
 
 const nice = (v) => STK.nice(Math.max(10, v));
+// chance qu'un robot monte plus fort que d'habitude sur une mise. Elle dépend de la personnalité, du courage, de l'ambition et de la prudence.
+const BOLD = { chaos: 0.2, flambeur: 0.2, requin: 0.15, parrain: 0.14, bagarreur: 0.14, vengeur: 0.12, opportuniste: 0.1, seductrice: 0.1, reveur: 0.08, loyale: 0.06, comptable: 0.04, sage: 0.04 };
+function boldChance(p) {
+  const base = BOLD[p.persona && p.persona.id] !== undefined ? BOLD[p.persona.id] : 0.09;
+  const t = p.traits || {};
+  return Math.max(0.02, Math.min(0.35, base + ((t.courage || 50) - 50) / 700 + ((t.ambition || 50) - 50) / 800 - ((t.prudent || 50) - 50) / 900));
+}
 // fourchette publique autour de la valeur vraie. Les bornes sont tirées chacune de leur côté, jamais centrées.
 // Le nom de l'estimation vient de la largeur réelle, bas contre haut.
 function fourchette(rng, value) {
@@ -49,10 +56,19 @@ const lives = (g) => (g.lives = g.lives || []);
 const nextId = (g) => (g.liveSeq = (g.liveSeq || 0) + 1);
 
 // ---------- ce qui peut être mis aux enchères ----------
+// la part mise aux enchères est tirée au hasard entre 1 et 99 pour cent de la fortune finale, et la fortune est affichée
 function queueEstate(g, p, net) {
-  const share = Math.floor(Math.max(0, net) * 0.25);
-  if (share < MIN_LOT) return;
-  queue(g).push({ type: "estate", name: "25 % de l'héritage de " + p.name, ic: "🪦", desc: "Un quart du patrimoine final de " + p.name + ". La somme que tu mises est perdue pour tout le monde, seul l'héritage compte.", value: share, deceased: p.seat });
+  const fortune = Math.floor(Math.max(0, net));
+  let pct = 1 + Math.floor(g.rng() * 99);
+  let share = Math.floor(fortune * pct / 100);
+  if (share < MIN_LOT) {
+    // une enchère commence à 50 000. Si la part tirée est trop mince, on prend la plus petite part qui atteint ce seuil.
+    if (Math.floor(fortune * 0.99) < MIN_LOT) return;
+    pct = Math.min(99, Math.ceil(MIN_LOT * 100 / fortune));
+    share = Math.floor(fortune * pct / 100);
+    if (share < MIN_LOT) return;
+  }
+  queue(g).push({ type: "estate", name: pct + " % de l'héritage de " + p.name, ic: "🪦", desc: "Fortune finale de " + p.name + ", " + C.fmt(fortune) + ". Le lot est de " + pct + " % de cette fortune, soit " + C.fmt(share) + ". La somme que tu mises est perdue pour tout le monde, seul l'héritage compte.", value: share, deceased: p.seat, exact: true, fortune, pct });
 }
 function queueAsset(g, p, asset) {
   if (asset.value < MIN_LOT) return false;
@@ -84,9 +100,10 @@ function bidders(g, lot) {
 function build(g, q) {
   // une enchère n'a de sens que s'il y a au moins un acheteur possible
   const value = Math.max(MIN_LOT, q.value);
-  const fr = fourchette(g.rng, value);
+  // pour un héritage, la fortune et la part sont affichées, la valeur est donc connue de tous
+  const fr = q.exact ? { lo: value, hi: value, label: "Valeur connue" } : fourchette(g.rng, value);
   const start = nice(fr.lo * 0.4);
-  const a = { id: nextId(g), kind: "auction", state: "live", type: q.type, name: q.name, ic: q.ic, desc: q.desc, value, lo: fr.lo, hi: fr.hi, label: fr.label, start, price: 0, leader: null, history: [],
+  const a = { id: nextId(g), kind: "auction", state: "live", type: q.type, name: q.name, ic: q.ic, desc: q.desc, value, lo: fr.lo, hi: fr.hi, label: fr.label, exact: !!q.exact, start, price: 0, leader: null, history: [],
     seller: q.seller === undefined ? null : q.seller, deceased: q.deceased === undefined ? null : q.deceased, assetId: q.assetId, co: q.co, akind: q.kind, bots: {}, result: null };
   const bs = bidders(g, a);
   if (!bs.length || !bs.some((p) => STK.liquidity(p) >= start)) return null;
@@ -116,7 +133,7 @@ function open(g) {
   q.forEach((it) => {
     if (it.type === "trial") { const t = buildTrial(g, it); if (t) lives(g).push(t); return; }
     const a = build(g, it);
-    if (a) lives(g).push(a); else if (it.type === "estate") g.news(null, "🪦 Personne n'a pu enchérir sur l'héritage, le quart de la fortune se perd.", "money");
+    if (a) lives(g).push(a); else if (it.type === "estate") g.news(null, "🪦 Personne n'a pu enchérir sur " + (it.pct ? it.pct + " % de l'héritage" : "l'héritage") + ", cette part de la fortune se perd.", "money");
   });
 }
 
@@ -177,7 +194,9 @@ function stepBots(g, a, t, force) {
     const need = minNext(a);
     if (need > best.b.max) { best.b.out = true; a.log.push({ seat: best.seat, fold: true }); changed = true; if (force && !Object.values(a.bots).some((b) => !b.out)) break; continue; }
     if (g.rng() < 0.1) { best.b.next = at + (1500 + g.rng() * 3500) * best.b.tempo * g.timeScale; continue; }
-    const step = Math.max(minStep(a), nice(Math.max(a.price, a.start) * (0.04 + g.rng() * 0.11)));
+    // de temps en temps, selon son caractère, le robot monte plus fort que les 4 à 15 % habituels. Il reste dans son plafond.
+    const bold = g.rng() < boldChance(g.players[best.seat]);
+    const step = Math.max(minStep(a), nice(Math.max(a.price, a.start) * (bold ? 0.18 + g.rng() * 0.22 : 0.04 + g.rng() * 0.11)));
     const amt = Math.min(best.b.max, a.price > 0 ? a.price + step : a.start + Math.round(step * g.rng()));
     placeBid(g, a, best.seat, Math.max(amt, need), at);
     best.b.next = Infinity; changed = true;
@@ -357,7 +376,7 @@ function viewFor(g, seat) {
   }
   const nm = (s) => (s === null || s === undefined ? null : { seat: s, name: g.players[s].name });
   const liq = p && p.alive ? STK.liquidity(p) : 0;
-  return { done, cur: { kind: "auction", id: cur.id, state: cur.state, ic: cur.ic, name: cur.name, desc: cur.desc, lo: cur.lo, hi: cur.hi, label: cur.label, start: cur.start, price: cur.price, leader: nm(cur.leader), seller: nm(cur.seller),
+  return { done, cur: { kind: "auction", id: cur.id, state: cur.state, ic: cur.ic, name: cur.name, desc: cur.desc, lo: cur.lo, hi: cur.hi, label: cur.label, exact: !!cur.exact, start: cur.start, price: cur.price, leader: nm(cur.leader), seller: nm(cur.seller),
     history: cur.log.slice(-8).map((h) => ({ name: g.players[h.seat].name, amount: h.amount || 0, fold: !!h.fold, you: h.seat === seat })).reverse(), endAt: cur.endAt, minNext: minNext(cur), minStep: minStep(cur), liquidity: liq,
     canBid: cur.state === "live" && !!p && p.alive && !p.prison && cur.seller !== seat && cur.leader !== seat && !cur.folded[seat], iLead: cur.leader === seat, folded: !!cur.folded[seat], canFold: cur.state === "live" && !!p && p.alive && !p.prison && cur.seller !== seat && cur.leader !== seat && !cur.folded[seat], result: cur.result, span: FIRST_MS * g.timeScale,
     bidders: bidders(g, cur).map((q) => ({ name: q.name, you: q.seat === seat, out: !!cur.folded[q.seat] || !!(cur.bots[q.seat] && cur.bots[q.seat].out) })) } };

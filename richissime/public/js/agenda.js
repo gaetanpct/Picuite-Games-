@@ -249,8 +249,8 @@
     vents.forEach((a) => {
       const V = a.venture, ge = GEST.find((x) => x.asset === a.id), last = V.last === null || V.last === undefined ? "pas encore de bilan" : (V.last >= 0 ? "bénéfice " : "perte ") + RD.money(Math.abs(V.last));
       const lines = [V.catL + (V.city ? " à " + V.city : "") + ", acheté à " + V.since + " ans.", "Valeur actuelle " + RD.money(a.value) + " pour " + RD.money(a.cost) + " investis.", "Dernière année, " + last + "."];
-      if (V.canDrill) lines.push(V.producing ? "Cette concession produit déjà." : "Une campagne de forage coûte 25 % de la valeur, dont 30 % payés tout de suite et le reste emprunté. Environ une chance sur cinq de trouver de quoi produire, sinon la dette reste à ta charge. Une campagne tous les trois ans au plus.");
-      const dr = V.canDrill && !V.producing ? h("button.btn.small", { type: "button", on: { click: () => { const cost = Math.round(a.value * 0.25), down = Math.round(cost * 0.3); if (confirm("Lancer une campagne ? Coût " + RD.money(cost) + ", dont " + RD.money(down) + " payés maintenant et " + RD.money(cost - down) + " empruntés. Environ une chance sur cinq de réussir.")) { RD.play("coin"); emit("game:finance", { op: "drill", id: a.id }); } } } }, "Forage") : null;
+      if (V.canDrill) lines.push(V.producing ? "Cette concession produit déjà." : "Une campagne de forage coûte 25 % de la valeur. Si tu as assez d'argent disponible, elle est payée comptant, sans aucune dette. Sinon, 30 % sont payés tout de suite et le reste est emprunté. Environ une chance sur cinq de trouver de quoi produire, sinon la dépense est perdue et la dette éventuelle reste à ta charge. Une campagne tous les trois ans au plus.");
+      const dr = V.canDrill && !V.producing ? h("button.btn.small", { type: "button", on: { click: () => { const cost = Math.round(a.value * 0.25), comptant = m.cash >= cost, down = comptant ? cost : Math.round(cost * 0.3); if (confirm("Lancer une campagne ? Coût " + RD.money(cost) + (comptant ? ", payés comptant sur ton argent disponible, sans emprunt." : ", dont " + RD.money(down) + " payés maintenant et " + RD.money(cost - down) + " empruntés.") + " Environ une chance sur cinq de réussir.")) { RD.play("coin"); emit("game:finance", { op: "drill", id: a.id }); } } } }, "Forage") : null;
       const gOn = gestPick[a.id] && ge && ge.acts.some((x) => x.id === gestPick[a.id]);
       body.appendChild(h("div.own", h("span.oi", a.ic), h("div.on", h("b", a.name, infoBtn(a.name, V.info || "", lines)), h("span.os", RD.money(a.value) + " · " + last)), dr,
         ge ? h("button.btn.small" + (S().ui.gestOpen === a.id ? "" : ".light"), { type: "button", title: "Quatre idées pour gérer ce bien cette année, aucune ne marche à coup sûr", on: { click: () => { RD.play("click"); S().ui.gestOpen = S().ui.gestOpen === a.id ? null : a.id; RD.render(); } } }, "⚙ Gérer" + (gOn ? " ✓" : "")) : null,
@@ -284,7 +284,7 @@
     }
     if (m.debt > 0) {
       body.appendChild(h("h4.sec", "Rembourser une dette"));
-      body.appendChild(h("div.row", h("div.grow", numInput("fin.repay", String(Math.min(Math.floor(m.cash), m.debt)), { min: 1, step: 100 })), h("button.btn.small", { type: "button", on: { click: () => { RD.play("coin"); emit("game:finance", { op: "repay", amount: Number(val("fin.repay", 0)) || 0 }); } } }, "Rembourser")));
+      body.appendChild(h("div.row", h("div.grow", numInput("fin.repay", String(Math.min(Math.floor(m.cash), m.debt)), { min: 1, step: 100 })), h("button.btn.small", { type: "button", on: { click: () => { RD.play("coin"); emit("game:finance", { op: "repay", amount: Number(val("fin.repay", Math.min(Math.floor(m.cash), m.debt))) || 0 }); } } }, "Rembourser")));
     }
     const others = st.players.filter((p) => p.alive && !p.you);
     if (F.canInherit && others.length) {

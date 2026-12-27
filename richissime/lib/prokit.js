@@ -49,7 +49,55 @@ function P(id, ctx, ic, l, d, o) {
   return reg(spec);
 }
 
+// ---------- les choix propres à un métier ----------
+// M("foot") rend une fonction t(...) qui déclare un choix visible seulement pour ce métier.
+//  t(id, icône, libellé, description, niveaux, chance, ok, moyen, raté, extra)
+//  niveaux   un nombre (niveau minimum) ou [minimum, maximum], le niveau 0 est le premier échelon du métier
+//  chance    [base, qualité] ou [base, qualité, poids de la fiche]
+//  ok, moyen, raté   [texte, effets], le moyen peut valoir null pour n'avoir que deux issues
+//  effets    $ argent (un nombre, "s0.3" pour 30 pour cent du salaire, "-s0.1" pour une perte, "w0.02" pour 2 pour cent du patrimoine)
+//            P [compétence, réseau, réputation, pression], flag {nom: années}, et toutes les clés habituelles (repute, bonheur, sante...)
+//  extra     req (drapeau exigé), nof (drapeau interdit), w, cool, once, fn (condition en plus)
+function money(v) {
+  if (typeof v === "number") return v;
+  const m = /^(-?)([sw])([0-9.]+)$/.exec(String(v));
+  if (!m) throw new Error("montant illisible " + v);
+  const f = parseFloat(m[3]), neg = m[1] === "-";
+  if (m[2] === "s") return neg ? (p) => -sal(p, f) : (p) => sal(p, f);
+  return neg ? (p) => -scale(p, f, 200, 50000000) : (p) => scale(p, f, 200, 50000000);
+}
+function fxOf(o) {
+  const r = {};
+  Object.keys(o || {}).forEach((key) => {
+    const v = o[key];
+    if (key === "$") r.argent = money(v);
+    else if (key === "P") r.pro = { skill: v[0] || 0, net: v[1] || 0, rep: v[2] || 0, heat: v[3] || 0 };
+    else r[key] = v;
+  });
+  return r;
+}
+function M(track) {
+  const levelsOf = () => { const T = require("./rules").TRACKS[track]; return T ? T.levels.length : 5; };
+  return function t(id, ic, l, d, lv, ch, ok, mid, ko, extra) {
+    if (ko !== undefined && !Array.isArray(ko)) { extra = ko; ko = undefined; }
+    if (!ko && mid) { ko = mid; mid = null; }
+    extra = extra || {};
+    const lo = Array.isArray(lv) ? lv[0] : lv || 0;
+    const hi = Array.isArray(lv) ? lv[1] : 9;
+    const cf = chance(ch[0], ch[1], ch[2] || {});
+    const nd = Object.assign({ job: true, noprison: true, nostudy: true }, extra.req ? { flag: extra.req } : {}, extra.nof ? { noflag: extra.nof } : {});
+    const fullId = "m_" + track + "_" + id;
+    nd.fn = (p, g, x) => !!p.job && p.job.track === track && p.job.level >= lo && p.job.level <= hi && (!extra.once || !(p.lifeDone && p.lifeDone[fullId] !== undefined)) && (!extra.fn || extra.fn(p, g, x));
+    const outs = [out(cf, ok[0], fxOf(ok[1]), true)];
+    if (mid) { outs.push(out((p) => (1 - cf(p)) * 0.55, mid[0], fxOf(mid[1]))); outs.push(out((p) => (1 - cf(p)) * 0.45, ko[0], fxOf(ko[1]), true)); }
+    else outs.push(out((p) => 1 - cf(p), ko[0], fxOf(ko[1]), true));
+    const spec = { need: nd, cool: extra.cool || 4, w: extra.w || 6, grp: "pro_" + track, outs };
+    if (extra.tag) spec.tag = extra.tag;
+    return P(fullId, "t:" + track, ic, l, d, spec);
+  };
+}
+
 const adult = { nostudy: true, noprison: true };
 const job = (extra) => Object.assign({ job: true }, adult, extra || {});
 
-module.exports = { P, out, chance, fail, S, st, sal, salOf, scale, clamp, adult, job, tier, net, C, DOM };
+module.exports = { M, P, out, chance, fail, S, st, sal, salOf, scale, clamp, adult, job, tier, net, C, DOM };

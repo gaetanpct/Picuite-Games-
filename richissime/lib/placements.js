@@ -62,7 +62,7 @@ const COLLECTIONS = [
   { id: "timbres", l: "des timbres rares", ic: "📮", cost: [5000, 400000], g: 0.03, v: 0.1, kind: "collection", d: "Une valeur discrète et très stable." },
 ];
 const RESOURCES = [
-  { id: "cuivre", l: "une concession de cuivre au Chili", ic: "⛏️", cost: [3000000, 25000000], kind: "ressource", d: "Une mine à ciel ouvert, à lancer avec un emprunt de forage." },
+  { id: "cuivre", l: "une concession de cuivre au Chili", ic: "⛏️", cost: [3000000, 25000000], kind: "ressource", d: "Une mine à ciel ouvert, à lancer avec une campagne de forage, payée comptant ou à crédit." },
   { id: "lithium", l: "un gisement de lithium en Bolivie", ic: "🔋", cost: [4000000, 35000000], kind: "ressource", d: "La ruée vers les batteries bat son plein." },
   { id: "or_mine", l: "une mine d'or en Afrique de l'Ouest", ic: "🥇", cost: [3000000, 30000000], kind: "ressource", d: "L'or fait rêver, les mines font trembler." },
   { id: "petrole", l: "un champ pétrolier en mer du Nord", ic: "🛢️", cost: [8000000, 80000000], kind: "ressource", d: "Un forage est un coup de dés à plusieurs millions." },
@@ -138,23 +138,25 @@ function buy(g, p, op) {
 
 function setManager() { return { ok: false, error: "La gestion est automatique." }; }
 
-// forage ou prospection financé par un emprunt. Rare, mesuré, et jamais deux années de suite
+// forage ou prospection. Payé comptant sur l'argent disponible quand il y en a assez, sans aucune dette.
+// Sinon, 30 % d'apport et le reste emprunté. Rare, mesuré, et jamais deux années de suite
 function drill(g, p, op) {
   const a = p.assets.find((x) => x.id === op.id && x.venture && x.venture.cat === "ressource");
   if (!a) return { ok: false, error: "Concession introuvable." };
   if (a.venture.producing) return { ok: false, error: "Cette concession produit déjà." };
   if (a.venture.drilledAge !== undefined && p.age - a.venture.drilledAge < 3) return { ok: false, error: "Une campagne tous les trois ans au plus." };
   const cost = Math.round(a.value * 0.25);
-  const down = Math.round(cost * 0.3);
+  const comptant = p.cash >= cost;
+  const down = comptant ? cost : Math.round(cost * 0.3);
   if (p.cash < down) return { ok: false, error: "Il faut au moins " + C.fmt(down) + " en apport." };
   p.cash -= down; p.debt += cost - down; a.venture.drilled = g.round; a.venture.drilledAge = p.age; a.venture.drill = (a.venture.drill || 0) + 1;
   const rng = g.rng;
-  const paid = "Coût " + C.fmt(cost) + ", dont " + C.fmt(down) + " payés et " + C.fmt(cost - down) + " empruntés.";
+  const paid = comptant ? "Coût " + C.fmt(cost) + ", payés comptant, sans emprunt." : "Coût " + C.fmt(cost) + ", dont " + C.fmt(down) + " payés et " + C.fmt(cost - down) + " empruntés.";
   if (rng() < 0.22) {
     const m = 2 + rng() * 2; a.value = Math.round(a.value * m); a.venture.producing = true;
     p.yearLog.push("🛢️ La campagne sur " + a.name + " trouve de quoi produire, la valeur est multipliée par " + m.toFixed(1).replace(".", ",") + ". " + paid);
   } else if (rng() < 0.5) { a.value = Math.round(a.value * 0.6); p.yearLog.push("🕳️ La campagne sur " + a.name + " tombe à vide et la concession perd 40 % de sa valeur. " + paid); }
-  else p.yearLog.push("🕳️ La campagne sur " + a.name + " ne donne rien. " + paid + " La dette reste à ta charge.");
+  else p.yearLog.push("🕳️ La campagne sur " + a.name + " ne donne rien. " + paid + (comptant ? "" : " La dette reste à ta charge."));
   return { ok: true };
 }
 

@@ -2599,6 +2599,9 @@ Le plateau de Goliathicus n'est plus une grille plate avec des pastilles émoji.
 - Les anciens salons qui avaient coché Neige, Dunes, Jungle ou Orage retombent sur les six décors restants.
 
 ### Libertés prises
+- La fortune finale du joueur mort est affichée en euros exacts dans l'enchère, même si le réglage d'affichage des fortunes cache les montants.
+- Si la part tirée est sous 50 000 €, elle est remontée à la plus petite part qui atteint ce seuil, 99 pour cent au maximum. Sans cela, beaucoup d'héritages n'auraient plus été mis en vente.
+- Les hausses plus fortes des robots restent dans leur plafond habituel. Elles ne les font jamais payer plus que ce qu'ils étaient prêts à mettre.
 - J'ai réduit les éléments du Néon et assoupli les obstacles sans que tu le demandes décor par décor, pour rester dans l'esprit de la demande.
 - J'ai recalé les statistiques des quatre voitures, pas seulement celles que tu avais citées, pour qu'aucune ne gagne partout.
 
@@ -3219,3 +3222,66 @@ Cette mise à jour suppose que la v100 est déjà déposée. Elle ne touche que 
 - Cette mise à jour suppose que la v100 est déjà déposée.
 - Fichiers modifiés, README.md, richissime/lib/core.js, richissime/lib/engine.js, richissime/lib/pouvoir.js, richissime/lib/proche.js, richissime/lib/content/10_vie_et_chocs.js, richissime/lib/content/30_adulte_senior_metiers.js, richissime/lib/content/40_crime_justice_casino.js.
 - Aucun fichier nouveau, rien à supprimer. Le dossier richissime reste à 88 fichiers sur 100.
+
+## Cent deuxième mise à jour, Richissime Destiny, des choix de vie propres à chacun des 165 métiers, et des enchères d'héritage revues
+
+### Ce qui change
+- Chacun des 165 métiers a maintenant ses propres choix de vie, écrits pour lui. Il y en a 1 626 au total, soit 8 à 11 par métier, 9,9 en moyenne. Un fromager affine des meules, une apicultrice affronte le varroa, un agent de sécurité surprend un intrus, un cascadeur traverse un mur de feu.
+- Je n'ai pas écrit 80 choix par métier comme le président en a 43 de politique. Ça aurait fait environ 13 200 textes, et je préfère te dire franchement que ce lot en contient 1 626. Le reste peut venir par lots suivants.
+- Chaque métier suit le même plan. Un geste du quotidien, un coup d'éclat risqué à trois issues, une rencontre, un dilemme moral qui laisse une trace, un coup d'argent, une crise ou un accident, une promotion ou un tournant, un moment de gloire, et une ou deux suites qui n'apparaissent que si un choix précédent du même métier a laissé sa trace.
+- Les suites utilisent des drapeaux qui durent de 4 à 10 ans. Exemple, le libraire qui a défendu un roman peut voir ce roman gagner un prix, mais seulement si le choix de conseil a été fait avant.
+- Les nouveaux choix s'ajoutent aux anciens choix génériques de métier, qui restent tous en place. Ils entrent dans le même tirage, avec le même bonus de 1,5 que les choix de la famille du métier.
+- Les 165 métiers sont rangés dans cinq nouveaux fichiers, scène (32 métiers), sport (18), bureau (47), terrain (59) et ombre avec indépendant (9).
+- Le métier de politique n'a que 8 choix et pas de promotion, parce que les mandats de maire, député, ministre et président passent déjà par leurs propres règles.
+- Enchère de l'héritage d'un joueur mort. La part mise en vente est tirée au hasard entre 1 et 99 pour cent de sa fortune finale, au lieu de 25 pour cent fixes. La description du lot donne la fortune finale et la part en euros, par exemple fortune finale de 4 000 000 €, lot de 37 %, soit 1 480 000 €.
+- Comme la fortune et la part sont affichées, la valeur du lot est connue de tous. Pour ces lots, la fourchette d'estimation est remplacée par la mention valeur connue et le montant exact. Les autres enchères gardent leur fourchette.
+- Les trois boutons de surenchère passent à plus 10, plus 25 et plus 40 pour cent. Ils étaient à 5, 10 et 25. Ça vaut pour toutes les enchères.
+- Les robots surenchérissent parfois plus fort que d'habitude. En général ils montent de 4 à 15 pour cent à chaque mise. De temps en temps, ils montent de 18 à 40 pour cent d'un coup, toujours dans leur plafond. Rien n'est écrit ni signalé à l'écran, les ventes vont juste un peu plus vite et rapportent un peu plus. La chance dépend de la personnalité et du courage, de l'ambition et de la prudence du robot. Électron libre, flambeur, requin, parrain et bagarreur le font le plus, comptable et sage presque jamais.
+
+- Forage sur les mines et autres concessions. Si ton argent disponible couvre le coût de la campagne (25 pour cent de la valeur), elle est maintenant payée directement dessus, sans créer aucune dette. Si tu n'as pas assez de liquide, le forage à crédit existe toujours, comme avant. 30 pour cent du coût sont payés tout de suite, le reste est emprunté, et il faut avoir au moins cet apport. Le texte du bouton, la fenêtre de confirmation et le message de fin d'année disent si la campagne a été payée comptant ou à crédit.
+- Bouton rembourser des dettes. Le champ du montant affichait déjà une valeur par défaut (le plus petit entre ton argent disponible et ta dette), mais le bouton lisait le champ comme vide tant qu'on n'y avait pas touché, donc il envoyait un remboursement de zéro. C'est pour ça qu'il fallait bouger un peu le curseur. Le bouton envoie maintenant le montant affiché, même sans toucher au champ. Le serveur n'a pas changé.
+
+### Mesuré
+- Les 6 310 issues de tous les choix de vie, anciens et nouveaux, s'appliquent sans aucune erreur.
+- Contrôle automatique des 1 626 choix, 0 problème. Aucun niveau hors de la carrière du métier, aucun identifiant en double, aucune suite qui demande un drapeau que personne ne pose, les 165 métiers sont couverts.
+- Contrôle des deux-points dans les textes du jeu, aucun.
+- Simulations de vies complètes, 8 parties au rythme annuel et 6 au rythme de cinq ans, aucun échec.
+- Audit de 12 parties, un seul défaut relevé, un ministre ou président sans métier (2 relevés), qui existait déjà avant ce lot. Un premier audit, lancé avant la correction décrite plus bas, montrait ce défaut en plus d'un métier avant 16 ans, les deux déjà présents avant ce lot. Aucun défaut nouveau.
+- Fréquence réelle, 12 parties de 4 robots, soit 48 vies. Une vie compte en moyenne 13,8 choix propres à son métier (médiane 15, maximum 33), avec 8 choix différents au milieu de la série. Ils font 29,2 pour cent des choix de métier. 57 métiers différents sont apparus dans ces 48 vies. Au moins une vie n'en a vu aucun, je n'ai pas cherché pourquoi.
+- Le serveur démarre et répond 200 sur l'accueil et sur Richissime. La page se charge dans un vrai Chrome sans aucune erreur ni fichier manquant.
+- Le dossier richissime passe de 88 à 93 fichiers sur 100.
+- Héritages aux enchères, 510 héritages simulés. La part tirée va de 1 à 99 pour cent, médiane 51, moyenne 52,3, répartie à peu près à égalité par tranche de 20 points (72, 107, 137, 97 et 97). 90 morts n'ont donné aucun lot parce que la fortune est trop petite pour atteindre 50 000 € de part, comme avant.
+- Hausses plus fortes des robots, 800 héritages simulés avec et sans cette règle, sur les mêmes situations. Avec la règle, une vente compte 7,3 mises en moyenne contre 8,6 sans elle, donc elle va environ 15 pour cent plus vite. Le prix payé monte de 94,0 à 96,6 pour cent de la vraie valeur du lot. 10,5 pour cent des hausses font 18 pour cent ou plus. L'électron libre le fait 21 pour cent du temps, le comptable 4 et le sage 2. Aucune erreur, et le prix payé est toujours celui de la dernière mise.
+- Six parties complètes de 4 robots, 15 héritages mis aux enchères avec le nouveau texte. Les simulations de vies complètes, 8 au rythme annuel et 6 au rythme de cinq ans, ont été relancées après cette modification.
+- L'écran de vente a été chargé dans un vrai Chrome avec une vente fictive. Les boutons plus 10, plus 25 et plus 40 pour cent et la mention valeur connue s'affichent, sans erreur.
+
+- Forage, essai sur un joueur de test avec une concession de 4 000 000 €. Avec 5 000 000 € disponibles, il paie 1 000 000 € comptant, il lui reste 4 000 000 € et sa dette est de 0. Avec exactement 1 000 000 €, il lui reste 0 et la dette est de 0. Avec 500 000 €, il paie 300 000 € d'apport, il lui reste 200 000 € et la dette est de 700 000 €. Avec 200 000 €, le forage est refusé avec le message de l'apport minimum. Une deuxième campagne tout de suite est toujours refusée (une campagne tous les trois ans au plus).
+- Bouton rembourser, essayé dans un vrai Chrome sur l'onglet argent, sans toucher au champ. Avec 5 000 000 € disponibles et 300 000 € de dettes, le champ affiche 300000 et le clic envoie un remboursement de 300000. Avec 120 000 € disponibles et 900 000 € de dettes, le champ affiche 120000 et le clic envoie 120000. Aucune erreur dans la page.
+- Après ces deux corrections, relance des simulations de vies complètes, 8 parties au rythme annuel et 6 au rythme de cinq ans, aucun échec. Contrôle des deux-points, aucun. Le serveur répond 200 sur l'accueil et sur Richissime. Nouvel audit de 12 parties, un seul défaut, un personnage amoureux sans partenaire, qui existait déjà avant cette mise à jour.
+
+### Non vérifié
+- Je n'ai pas relu un par un les 1 626 textes. Des contrôles automatiques ont trouvé et corrigé une quinzaine de fautes de conjugaison, mais des accords, des tournures lourdes ou un mot de travers ont pu m'échapper.
+- L'équilibre des montants et des jauges n'est pas réglé métier par métier. Je n'ai fait aucune comparaison chiffrée des fortunes avant et après. Un choix peut rapporter un peu trop ou pas assez pour un métier précis.
+- Les suites par drapeau sont contrôlées par un script, pas jouées. Je n'ai pas vérifié en simulation que chacune des suites apparaît dans une vie.
+- Sur 48 vies, 57 métiers sur 165 sont sortis. Les 108 autres métiers n'ont pas été vus en action dans mes simulations, ils sont seulement contrôlés par script.
+- Rien n'a été joué à la main dans l'interface pour cette mise à jour, seulement le chargement de la page.
+- Les mesures de fréquence bougent de quelques points d'un lancement à l'autre.
+- Les enchères n'ont pas été jouées à la main avec un humain en direct. Je n'ai pas non plus étudié l'équilibre. Dans les exemples vus, les robots gagnent souvent un héritage bien en dessous de sa vraie valeur, parce que leur budget est limité, ce qui rend l'affaire facile pour un joueur qui a de l'argent.
+- La fréquence des hausses plus fortes, environ une hausse sur dix, est un réglage de ma part. Dis moi si c'est trop ou pas assez.
+
+- Le forage payé comptant et le bouton rembourser n'ont pas été joués à la main dans une vraie partie. Le forage est essayé par script sur un joueur de test, et le bouton sur l'onglet argent avec des données factices, pas sur une vraie partie en ligne.
+- Quand tu paies un forage comptant, tout ton argent disponible peut y passer, et il n'y a pas de seuil de sécurité. Je n'ai rien ajouté de plus, tu ne l'avais pas demandé.
+- Les robots qui forent utilisent la même règle, ils paient comptant quand ils ont l'argent. Je n'ai pas mesuré ce que ça change sur leurs fortunes.
+
+### Libertés prises
+- J'ai ajouté un contexte propre au métier dans lib/pro.js, pour qu'un choix puisse viser un métier précis. J'ai ajouté dans lib/prokit.js un outil qui fabrique ces choix, et lib/choices/index.js charge les cinq nouveaux fichiers. Les identifiants des nouveaux choix commencent par m_.
+- Mon premier montage de ce contexte avait un défaut, il changeait le métier principal du joueur et bloquait tous les choix réservés aux salariés, comme demander une augmentation. Je l'ai vu dans mes propres tests et je l'ai corrigé dans lib/pro.js et lib/life.js. Le métier principal reste la famille du métier comme avant, et seul le bonus de 1,5 tient compte du métier précis. Un test montre que ces choix de salarié sont de nouveau proposés, je n'ai pas comparé leur fréquence exacte avec avant le lot.
+- Les métiers sensibles (nuit, casino, créateur de contenu adulte, milieu, piratage, braquage, faux d'art, mercenariat, recouvrement, chasse de primes) sont écrits comme des récits de destin, sans scène explicite et sans aucun détail pratique pour faire quoi que ce soit. Si tu veux plus sombre ou plus doux, dis le moi.
+- Certains résultats peuvent faire perdre le poste (pot de vin d'un agent de sécurité) ou envoyer en prison (fuite de données, coup raté). C'est dans l'esprit des anciens choix, mais tu ne l'avais pas demandé en ces termes.
+- Tous les textes sont à la deuxième personne, sans deux-points, y compris pour les citations et les listes.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v101 est déjà déposée.
+- Fichiers nouveaux, richissime/lib/choices/80_metiers_scene.js, richissime/lib/choices/81_metiers_sport.js, richissime/lib/choices/82_metiers_bureau.js, richissime/lib/choices/83_metiers_terrain.js, richissime/lib/choices/84_metiers_ombre.js.
+- Fichiers modifiés, README.md, richissime/lib/choices/index.js, richissime/lib/life.js, richissime/lib/live.js, richissime/lib/pro.js, richissime/lib/prokit.js, richissime/lib/placements.js, richissime/public/js/mini.js, richissime/public/js/agenda.js.
+- Rien à supprimer. Le dossier richissime passe à 93 fichiers sur 100.
