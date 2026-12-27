@@ -3285,3 +3285,44 @@ Cette mise à jour suppose que la v100 est déjà déposée. Elle ne touche que 
 - Fichiers nouveaux, richissime/lib/choices/80_metiers_scene.js, richissime/lib/choices/81_metiers_sport.js, richissime/lib/choices/82_metiers_bureau.js, richissime/lib/choices/83_metiers_terrain.js, richissime/lib/choices/84_metiers_ombre.js.
 - Fichiers modifiés, README.md, richissime/lib/choices/index.js, richissime/lib/life.js, richissime/lib/live.js, richissime/lib/pro.js, richissime/lib/prokit.js, richissime/lib/placements.js, richissime/public/js/mini.js, richissime/public/js/agenda.js.
 - Rien à supprimer. Le dossier richissime passe à 93 fichiers sur 100.
+
+## Cent troisième mise à jour, Goliathicus, tout le plateau à l'écran et des puissances bien plus lisibles
+
+### Ce qui change
+- Cadrage du plateau. Avant, la distance de la caméra était estimée avec une formule approximative qui laissait beaucoup de vide autour du plateau. Maintenant le jeu projette les vrais coins de toutes les cases dans la vue, avec la hauteur des figurines, et prend la distance la plus courte qui garde tout le plateau à l'écran avec une petite marge. Ça marche pour 2, 3 ou 4 joueurs, pour les trois tailles de plateau, pour la vue de dessus et pour toute taille de fenêtre. Le plateau est aussi recentré en hauteur, parce que la perspective le pousse vers le bas.
+- Résultat sur une fenêtre de 1366 sur 650. Le plateau normal à quatre joueurs passe d'environ 635 à environ 830 pixels de large sur mes captures, donc environ 30 pour cent plus gros, et il reste entier. En duel à deux, la caméra est 28 pour cent plus proche qu'avant, ce qui donne un plateau environ 40 pour cent plus gros.
+- Les trois cadrages du bouton télescope gardent leur rôle. Serré colle au plateau. Normal laisse un peu d'air, c'est le choix par défaut. Large laisse de la marge tout autour. Ton choix déjà gardé dans le navigateur est conservé.
+- Pastilles de puissance. Nouveau dessin, fond violet très sombre, gros chiffre blanc cerclé de noir, anneau à la couleur de la maison, donc on voit toujours à qui est la pièce. Avant, c'était un rond pâle de la couleur de la maison avec un petit chiffre blanc. Le rendu du jeu éclaircissait et grisait ces ronds, ce qui les rendait très peu lisibles. Ils ne sont plus délavés.
+- Taille des pastilles à l'écran. Elle vaut un peu moins que la moitié d'une case, mais jamais moins de 26 pixels ni plus de 46. Quand tu vois tout le plateau, les chiffres ne rétrécissent donc plus avec la distance. Sur un petit écran comme un téléphone, la pastille ne dépasse jamais la taille d'une case, pour ne pas se chevaucher. La pastille se place dans le coin avant droit de sa case.
+- Le zoom des duels, la limite de dézoom à la molette et la brume sont calculés comme avant, avec l'ancien calcul de cadrage que j'ai gardé pour ça.
+- Rien d'autre ne change. Les règles, les robots, les figurines et les boutons sont les mêmes.
+
+### Mesuré
+- Parties lancées dans un vrai Chrome sans carte graphique, avec des robots. Quatre joueurs en 1366 sur 650, 1366 sur 768, 1920 sur 940 et 1000 sur 900, quatre joueurs sur un écran de téléphone en 390 sur 780, trois joueurs, deux joueurs, plateaux Express et Grand à quatre joueurs. Dans tous les cas le plateau est entier à l'écran et les chiffres se lisent, vérifié sur les captures.
+- Vue de dessus, trois cadrages du bouton télescope, rotation d'un quart de tour, bouton de recentrage et changement de taille de la fenêtre en cours de partie, le plateau reste entier dans la vue. Mon premier montage décalait la cible de la caméra, ce qui faisait sortir le plateau de l'écran après une rotation. Je l'ai vu sur une capture et je l'ai remplacé par un décalage de l'image.
+- Le clic sur une pièce la sélectionne bien, la molette dézoome et zoome à fond sans problème.
+- Un combat fabriqué à la main pour tester le zoom de duel. La caméra se rapproche à 0,70 fois l'ancien cadrage, comme avant, puis revient à sa place. Aucune erreur.
+- Une partie de 150 secondes à trois joueurs avec des clics sur les pièces, aucune erreur dans la console.
+
+### Non vérifié
+- Rien n'a tourné sur ton PC ni avec une carte graphique. Mon navigateur de test n'en a pas, le jeu y a même baissé tout seul la qualité des graphismes. Les couleurs des pastilles peuvent varier un peu chez toi.
+- Je n'ai pas joué de vrai combat entre deux joueurs, seulement un combat fabriqué.
+- Le pincement à deux doigts et le rendu sur un vrai téléphone ne sont pas testés.
+- Je ne connais pas la taille exacte de ta fenêtre. J'ai essayé les tailles les plus courantes, mais pas la tienne.
+- Il reste une marge d'environ 5 pour cent à droite et à gauche pour ne pas passer sous les boutons de la vue. Dis moi si tu veux le plateau encore plus gros.
+- Les pièces adverses encore cachées n'ont toujours pas de chiffre, ça n'a pas changé.
+- L'ancien plateau à plat, qui sert de secours quand la 3D ne marche pas, n'est pas touché.
+
+### Libertés prises
+- Le cadrage par défaut est plus serré qu'avant. Pour retrouver plus d'air, choisis Large avec le bouton télescope.
+- Les rochers sous les cases les plus proches sont un peu plus coupés en bas de l'écran qu'avant, pour gagner de la place sur le plateau.
+- J'ai changé les couleurs de la pastille de puissance, fond sombre au lieu de la couleur de la maison, la maison est rappelée par l'anneau.
+- Je n'ai ajouté aucun bouton ni aucune option.
+- Zoomalou n'est pas touché.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour ne dépend d'aucune autre pour fonctionner. Elle suit la v102 pour les notes du README.
+- goliathicus/public/js/board3d.js, modifié.
+- goliathicus/public/js/fx3.js, modifié.
+- README.md, modifié.
+- Rien à supprimer.

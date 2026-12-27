@@ -85,13 +85,14 @@ void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vCol.r
   const labelCache = {};
   function labelMaterial(text, opts) {
     opts = opts || {};
-    const key = text + "|" + (opts.bg || "") + "|" + (opts.fg || "") + "|" + (opts.font || "");
+    const key = text + "|" + (opts.bg || "") + "|" + (opts.fg || "") + "|" + (opts.font || "") + "|" + (opts.flat ? "f" : "");
     if (labelCache[key]) return labelCache[key];
     const S = 128, cv = document.createElement("canvas"); cv.width = cv.height = S; const g = cv.getContext("2d");
     if (opts.bg) {
       const gr = g.createRadialGradient(S / 2, S / 2 - 8, 6, S / 2, S / 2, S / 2); gr.addColorStop(0, opts.bg2 || opts.bg); gr.addColorStop(1, opts.bg);
       g.fillStyle = gr; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, Math.PI * 2); g.fill();
-      g.lineWidth = 8; g.strokeStyle = opts.ring || "#fff7d6"; g.stroke();
+      g.lineWidth = opts.ring2 ? 14 : 8; g.strokeStyle = opts.ring2 || opts.ring || "#fff7d6"; g.stroke();
+      if (opts.ring2) { g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 15, 0, Math.PI * 2); g.lineWidth = 4; g.strokeStyle = opts.ring || "#fff7d6"; g.stroke(); }
     }
     g.textAlign = "center"; g.textBaseline = "middle";
     g.font = opts.font || "78px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
@@ -99,7 +100,7 @@ void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vCol.r
     if (opts.stroke) { g.lineWidth = 9; g.strokeStyle = opts.stroke; g.strokeText(text, S / 2, S / 2 + 6); }
     g.fillText(text, S / 2, S / 2 + (opts.bg ? 6 : 8));
     const tx = new T.CanvasTexture(cv); if (T.SRGBColorSpace) tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 2;
-    const m = new T.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, depthTest: opts.depthTest !== false, fog: false });
+    const m = new T.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, depthTest: opts.depthTest !== false, fog: false, toneMapped: !opts.flat });
     return (labelCache[key] = m);
   }
   function label(text, size, opts) { const s = new T.Sprite(labelMaterial(text, opts)); s.scale.set(size, size, 1); return s; }

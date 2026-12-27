@@ -27,8 +27,8 @@
   let qualityPref = "auto"; try { qualityPref = localStorage.getItem("goliath.quality") || "auto"; } catch (e) { /* stockage refusé */ }
   let qualityNow = qualityPref === "auto" ? "mid" : qualityPref;
   let autoStep = 0;
-  // cadrage du plateau au départ. Serré est l'ancien cadrage, Normal est un peu plus large, Large laisse de la marge tout autour
-  const FRAMES = { serre: 1, normal: 1.12, large: 1.3 };
+  // cadrage du plateau au départ. Le calcul de base fait tenir toutes les cases du plateau à l'écran avec une petite marge. Serré colle au plateau, Normal laisse un peu d'air, Large laisse de la marge tout autour
+  const FRAMES = { serre: 1, normal: 1.06, large: 1.3 };
   const FNAMES = { serre: "Serré", normal: "Normal", large: "Large" };
   let framingPref = "normal"; try { const f = localStorage.getItem("goliath.framing"); if (f && FRAMES[f]) framingPref = f; } catch (e) { /* stockage refusé */ }
   const frameK = () => FRAMES[framingPref] || 1;
@@ -95,6 +95,35 @@
     computeFit();
   }
 
+  // Cadrage. On projette les vrais coins de toutes les cases (et la hauteur des figurines) dans la vue, puis on cherche la distance la plus courte qui garde tout le plateau à l'écran. Ça marche pour toute taille de fenêtre, tout nombre de joueurs et les deux vues
+  const fitCam = new T.PerspectiveCamera(34, 1, 0.1, 700), fitV = new T.Vector3();
+  function boardPoints() {
+    const pts = [];
+    Object.keys(board.cell).forEach((k) => {
+      const c = board.cell[k], h = board.heights[k] || 0;
+      for (let i = 0; i < 4; i++) { const x = c.x + (i & 1 ? 0.5 : -0.5), z = c.z + (i & 2 ? 0.5 : -0.5); pts.push(x, h - 0.35, z, x, h + 1.25, z); }
+    });
+    return pts;
+  }
+  function fitView(phi, w, h, k) {
+    const pts = boardPoints(); fitCam.fov = camera.fov; fitCam.aspect = camera.aspect; fitCam.updateProjectionMatrix();
+    const sp = Math.sin(phi), cp = Math.cos(phi);
+    const px = Math.max(10, Math.min(58, w * 0.05)), py = 12;
+    const sx = 1 - (2 * px) / w, sy = 1 - (2 * py) / h;
+    const ext = (d) => {
+      fitCam.position.set(0, cp * d + 0.2, sp * d); fitCam.lookAt(0, 0.1, 0); fitCam.updateMatrixWorld(true);
+      let xm = 0, y0 = 1e9, y1 = -1e9;
+      for (let i = 0; i < pts.length; i += 3) { fitV.set(pts[i], pts[i + 1], pts[i + 2]).project(fitCam); const ax = Math.abs(fitV.x); if (ax > xm) xm = ax; if (fitV.y < y0) y0 = fitV.y; if (fitV.y > y1) y1 = fitV.y; }
+      return { xm, y0, y1 };
+    };
+    // le plateau est recentré en hauteur par un simple décalage de l'image, donc seule sa hauteur compte
+    const ok = (d) => { const e = ext(d); return e.xm <= sx && (e.y1 - e.y0) / 2 <= sy; };
+    let lo = 3, hi = 160;
+    for (let it = 0; it < 22; it++) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+    const e = ext(hi * k); const shift = ((e.y0 + e.y1) / 2) * h / 2;
+    return { d: hi, shift: Math.max(-h * 0.25, Math.min(h * 0.25, shift)) };
+  }
+
   function computeFit() {
     if (!board) return;
     const half = Math.max(board.cols, board.rows) / 2;
@@ -103,9 +132,16 @@
     const dh = ((board.cols + 1.6) / 2) / Math.tan(hf / 2);
     const tilt = Math.cos(cam.topView ? 0.1 : 1.05);
     const dv = ((board.rows * (0.35 + 0.65 * (1 - tilt * 0.4)) + 2.2) / 2) / Math.tan(fov / 2);
-    cam.fit = Math.max(dh * 0.93, dv * 0.9, half * 1.1);
+    // ancien calcul, gardé pour le zoom des duels et la limite de dézoom
+    cam.fitOld = Math.max(dh * 0.93, dv * 0.9, half * 1.1);
+    const w = zone ? zone.clientWidth : 0, h = zone ? zone.clientHeight : 0;
+    if (w >= 10 && h >= 10) {
+      const r = fitView(cam.topView ? 0.12 : 1.05, w, h, frameK()); cam.fit = r.d;
+      // décalage vertical de l'image, qui laisse le plateau tourner autour de son vrai centre
+      camera.setViewOffset(w, h, 0, -Math.round(r.shift), w, h);
+    } else { cam.fit = cam.fitOld; camera.clearViewOffset(); }
     if (!cam.user) cam.g.dist = cam.fit * frameK();
-    cam.minD = Math.max(3.5, half * 0.55); cam.maxD = cam.fit * 3.2;
+    cam.minD = Math.max(3.5, half * 0.55); cam.maxD = Math.max(cam.fit, cam.fitOld) * 3.2;
   }
 
   // ---------- plateau ----------
@@ -121,7 +157,7 @@
     inv = {};
     for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) { if (b.terrain[r][c] === "void") continue; const v = vt.map(r, c); inv[K(v.r, v.c)] = { r, c }; }
     if (P.shadow > 0) lights.fit(Math.max(5, Math.max(vt.rows, vt.cols) * 0.62), P.shadow);
-    cam.user = false; cam.g.theta = 0; cam.g.phi = cam.topView ? 0.12 : 1.05; computeFit(); cam.g.dist = cam.fit * frameK(); cam.g.tx = cam.g.tz = 0; cam.g.ty = 0;
+    cam.user = false; cam.g.theta = 0; cam.g.phi = cam.topView ? 0.12 : 1.05; computeFit(); cam.g.dist = cam.fit * frameK(); cam.g.tx = cam.g.tz = cam.g.ty = 0;
     if (!cam.inited) { cam.inited = true; cam.theta = cam.g.theta; cam.phi = cam.g.phi; cam.dist = cam.g.dist * 1.25; cam.theta = 0.5; }
     pieces.forEach((r) => { scene.remove(r.anchor); }); pieces.clear();
   }
@@ -145,11 +181,28 @@
   // ---------- pièces ----------
   function isMineP(p, state) { return state.players[p.owner].team === state.players[state.you].team; }
 
+  // Pastille de puissance. Fond sombre, gros chiffre blanc très contrasté, anneau à la couleur de la maison. Sa taille à l'écran reste lisible même quand on voit tout le plateau (voir sizeRank)
   function rankLabel(type, grow, house) {
     const d = PIECES[type]; if (!d || d.id === "oeuf") return null;
     const H = HOUSES[house % HOUSES.length];
-    if (d.bomb) return Fx.label("💣", 0.34, { depthTest: false });
-    return Fx.label(String(d.rank + (grow || 0)), 0.34, { bg: H.color, bg2: H.light, ring: "#fff7d6", fg: "#ffffff", stroke: H.dark, font: "bold 70px Fredoka, 'Segoe UI', sans-serif", depthTest: false });
+    if (d.bomb) return Fx.label("💣", 0.5, { depthTest: false, flat: true });
+    return Fx.label(String(d.rank + (grow || 0)), 0.5, { bg: "#2a1740", bg2: "#46286a", ring: H.light, ring2: H.color, fg: "#ffffff", stroke: "#12091f", font: "bold 88px Fredoka, 'Segoe UI', sans-serif", depthTest: false, flat: true });
+  }
+  // Taille de la pastille. Elle vaut un peu moins que la moitié d une case, mais jamais moins de 26 pixels ni plus de 46 à l écran
+  const RANK_MIN_PX = 26, RANK_MAX_PX = 46;
+  const _rp = new T.Vector3();
+  function sizeRank(rec) {
+    const s = rec.rank; if (!s) return;
+    const sc = Math.max(0.05, rec.anchor.scale.x);
+    const L = camera.position.distanceTo(rec.anchor.position);
+    const hpx = Math.max(200, zone ? zone.clientHeight : 600);
+    const perPx = (2 * L * Math.tan(camera.fov * Math.PI / 360)) / hpx; // taille d'un pixel en unités du monde à cette distance
+    const cellPx = 1 / perPx;
+    const px = Math.max(Math.min(RANK_MIN_PX, cellPx * 0.8), Math.min(RANK_MAX_PX, cellPx * 0.46)); // sur un petit écran, jamais plus grande qu'une case
+    const size = px * perPx;
+    s.scale.set(size / sc, size / sc, 1);
+    const off = 0.5 - size * 0.46; // reste dans le coin avant droit de la case
+    s.position.set(off / sc, Math.max(0.3, size * 0.5) / sc, off / sc);
   }
 
   function applyModel(rec, type, house, grow) {
@@ -159,7 +212,7 @@
     rec.height = (rec.body.geometry.boundingBox ? rec.body.geometry.boundingBox.max.y : 1) * 0.94;
     rec.type = type; rec.house = house; rec.grow = grow || 0; rec.fl = (Figs.FLOATERS[type] || 0);
     if (rec.rank) { rec.anchor.remove(rec.rank); rec.rank = null; }
-    if (type) { const s = rankLabel(type, grow, house); if (s) { s.renderOrder = 20; s.position.set(0.3, 0.34, 0.34); rec.anchor.add(s); rec.rank = s; } }
+    if (type) { const s = rankLabel(type, grow, house); if (s) { s.renderOrder = 20; rec.anchor.add(s); rec.rank = s; sizeRank(rec); } }
   }
 
   function makeRec(p, state) {
@@ -383,7 +436,7 @@
     if (shake > 0.001) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.pow(0.02, dt); }
     camera.lookAt(cam.tx, cam.ty + 0.1, cam.tz);
     // le brouillard s'éclaircit quand on dézoome, pour que le plateau reste net
-    if (scene.fog && scene.fog.density != null) scene.fog.density = 0.0105 * Math.min(1, (cam.fit * 1.3) / Math.max(1, cam.dist));
+    if (scene.fog && scene.fog.density != null) scene.fog.density = 0.0105 * Math.min(1, ((cam.fitOld || cam.fit) * 1.3) / Math.max(1, cam.dist));
     // monde
     U_time(clock);
     if (board) { board.update(clock, dt, fx); board.pulse(clock); }
@@ -422,7 +475,7 @@
       rec.grp.rotation.z = rec.sleep ? 0.12 : 0;
       // pastilles flottantes
       for (const key in rec.flags) { const s = rec.flags[key]; if (!s) continue; s.position.set(s.userData.dx * 1 || 0, rec.height * 0.94 + s.userData.dy + Math.sin(clock * 2.4 + rec.phase) * 0.03, 0); if (key === "boot") s.position.set(-0.3, 0.3, 0.3); if (key === "eye") s.position.set(-0.3, rec.height * 0.6, 0.2); }
-      if (rec.rank) rec.rank.position.set(0.3, 0.34, 0.34);
+      sizeRank(rec);
       // anneaux de sélection et de ciblage
       if ((rec.selected || rec.target || rec.picked) && !rec.ring) { rec.ring = new T.Mesh(RING2, mkAdd(0xffffff, 0.9)); rec.ring.rotation.x = -Math.PI / 2; rec.ring.renderOrder = 6; rec.ringHolder = new T.Group(); rec.ringHolder.add(rec.ring); scene.add(rec.ringHolder); }
       if (rec.ring) {
@@ -467,7 +520,7 @@
   function focusOn(x, z, mul) {
     if (!focusState) focusState = { theta: cam.g.theta, phi: cam.g.phi, dist: cam.g.dist, tx: cam.g.tx, tz: cam.g.tz, ty: cam.g.ty, user: cam.user };
     focusCount++;
-    cam.g.tx = x * 0.7; cam.g.tz = z * 0.7; cam.g.dist = Math.max(cam.minD, cam.fit * mul); cam.g.phi = Math.min(focusState.phi, 0.95);
+    cam.g.tx = x * 0.7; cam.g.tz = z * 0.7; cam.g.dist = Math.max(cam.minD, (cam.fitOld || cam.fit) * mul); cam.g.phi = Math.min(focusState.phi, 0.95);
     let done = false;
     return () => {
       if (done) return; done = true; focusCount = Math.max(0, focusCount - 1);
