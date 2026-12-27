@@ -70,6 +70,7 @@ function getOrMakeNpc(p, rng, kind, want) {
   const spec = CREATABLE[kind] || [18, 60];
   let age;
   if (["friend", "bestfriend", "rival", "crush", "enemy"].includes(kind)) age = p.age + rint(rng, -1, 1);
+  else if (kind === "partner" || kind === "spouse" || kind === "ex") age = Math.max(18, p.age + rint(rng, -6, 6));
   else age = (kind === "sibling") ? p.age + rint(rng, -3, 3) : rint(rng, spec[0], spec[1]);
   if (age < 0) age = 0;
   let g = kind === "mere" ? "f" : kind === "pere" ? "m" : want || undefined;

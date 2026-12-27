@@ -15,7 +15,11 @@ function group(n) {
   return null;
 }
 function bump(n, d) { n.close = clamp(n.close + d, 0, 100); }
-function st(p, k, d) { p.stats[k] = clamp(p.stats[k] + d, 0, 100); }
+function st(p, k, d) {
+  // l'honnêteté et les autres traits ne sont pas des jauges de stats
+  if (p.traits && p.traits[k] !== undefined) p.traits[k] = clamp(p.traits[k] + d, 0, 100);
+  else if (p.stats[k] !== undefined) p.stats[k] = clamp(p.stats[k] + d, 0, 100);
+}
 function pay(p, c) { p.cash -= c; }
 function log(p, text, ic, tag) { p.yearLog.push(text); p.journal.push({ age: p.age, text, ic: ic || "🫂", tag: tag || "amour" }); }
 function chance(p, n, base, k) { return clamp(base + (n.close - 50) / 200 + (p.stats.charme - 50) / 400 + (p.stats.repute - 50) / (k || 500), 0.05, 0.92); }

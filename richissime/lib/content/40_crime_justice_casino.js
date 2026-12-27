@@ -587,7 +587,7 @@ solo("cf_parent_age", {
 });
 
 solo("cf_retraite_choix", {
-  ages: [60, 72], ic: "🎉", need: { job: true, retired: false }, w: 9, cool: 6,
+  ages: [60, 72], ic: "🎉", need: { job: true, retired: false, fn: (p) => !(p.pol && (p.pol.office === "ministre" || p.pol.office === "president")) }, w: 9, cool: 6,
   t: "Le moment de la retraite approche. Ton entourage en parle sans arrêt, et ton patron te glisse qu'il aimerait bien que tu restes encore un peu.",
   c: [
     D("Partir en retraite maintenant", "🌴", "Tu quittes ton poste avec un pot de départ et quelques larmes. Les journées s'élargissent, la vie prend le temps qu'elle voulait.", { retire: true, bonheur: 6, sante: 3 }),

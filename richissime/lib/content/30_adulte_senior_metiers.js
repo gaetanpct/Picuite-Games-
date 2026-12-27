@@ -264,7 +264,7 @@ flash("Tu découvres un café qui sert les meilleurs croissants du monde. Tu y v
 const { ev, flash, O, C, D } = require("../kit");
 
 ev("retraite", {
-  ages: [62, 67], must: 9, tags: ["jalon"], ic: "🎉🪑", w: 5, need: { retired: false },
+  ages: [62, 67], must: 9, tags: ["jalon"], ic: "🎉🪑", w: 5, need: { retired: false, fn: (p) => !(p.pol && (p.pol.office === "ministre" || p.pol.office === "president")) },
   t: "L'heure de la retraite a sonné. Pot de départ, chèque-cadeau, discours trop longs. On te remet un cadeau symbolique, un fauteuil à bascule, ce qui est gentil et un peu vexant.",
   c: [
     D("Partir en beauté", "🍾", "Une dernière fois, tu salues tout le monde. Tu pars avec ta pension et le cœur léger.", { retire: true, bonheur: 5 }),
@@ -351,6 +351,17 @@ ev("deuil_conjoint", {
     D("Traverser le deuil avec les proches", "🫂", "Les enfants, les amis, les voisins... On ne te laisse pas seul{|e}.", { kill: "conjoint", bonheur: -8, sociable: 2, bonte: 2 }),
     D("Se plonger dans le travail ou les activités", "🧹", "L'activité calme la peine, un peu.", { kill: "conjoint", bonheur: -6, sante: -2 }),
     D("Se replier sur soi", "🌑", "Le chagrin t'engloutit pendant des mois.", { kill: "conjoint", bonheur: -12, sante: -5 }),
+  ],
+});
+
+// Le décès d'un parent, d'un grand parent ou de la personne aimée est planté par le moteur (engine._npcTick)
+ev("deuil_proche", {
+  chainOnly: true, once: false, ages: [10, 110], tags: ["famille"], ic: "🕯️", who: { proche: "parent" },
+  t: "$proche s'est éteint{$proche:|e}. La cérémonie réunit la famille, les voisins et quelques personnes que tu n'avais pas revues depuis des années. Chacun a une histoire à raconter.",
+  c: [
+    D("Prendre la parole à la cérémonie", "🎤", "Tu trouves les mots, la voix tremble mais tient. Des gens que tu connais à peine te serrent la main longuement.", { bonheur: -6, sociable: 2, bonte: 2 }),
+    D("Rester en retrait, avec tes souvenirs", "🌫️", "Tu restes au fond de la salle. Les images reviennent, une à une, et le chagrin prend son temps.", { bonheur: -8, sante: -1 }),
+    D("Te charger de tout organiser", "📑", "Papiers, appels, fleurs, repas. L'occupation fait tenir, et la famille te remercie de t'en être occupé{|e}.", { bonheur: -5, prudent: 2, ambition: 1 }),
   ],
 });
 

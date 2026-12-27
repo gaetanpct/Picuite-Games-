@@ -3176,3 +3176,46 @@ Cette mise à jour suppose que la v99 est déjà déposée. Elle ne touche que R
 - À SUPPRIMER sur GitHub, 12 fichiers. richissime/lib/content/70_variantes_evenements.js, richissime/lib/content/82_proches.js, richissime/lib/content/84_plans.js, richissime/lib/social_actions/40_mises_et_defis.js, richissime/lib/group_events/10_affaires_epreuves.js, richissime/lib/group_events/20_destins_vie_sociale.js, richissime/lib/tracks_extra.js, richissime/lib/tracks_more.js, richissime/lib/choices/60_forme_et_equilibre.js, richissime/public/js/charts.js, richissime/public/js/review.js, richissime/public/js/live.js.
 - Dépose d'abord les fichiers du ZIP, supprime ensuite les 12 fichiers. Si tu supprimes avant de déposer, le site casse le temps que Render redéploie.
 - Les scènes, choix et actions sont chargés par une liste, donc un ancien fichier oublié dans le dépôt ne casse rien, mais il compte dans les 100 fichiers. Pour les trois scripts de public/js et pour tracks_extra et tracks_more, un fichier oublié est simplement ignoré.
+
+## Cent unième mise à jour, Richissime Destiny, un audit chiffré des relations et des robots, et huit défauts corrigés
+
+Cette mise à jour suppose que la v100 est déjà déposée. Elle ne touche que Richissime Destiny, et elle n'ajoute aucun fichier.
+
+### Ce qui a été audité
+- Un contrôle automatique des relations et de l'état des joueurs, année par année, sur 40 parties de robots complètes (160 vies). Il vérifie par exemple que la personne aimée est vivante, que le conjoint existe, que l'écart d'âge est crédible, que les jauges restent entre 0 et 100, que personne n'est en prison avec un métier, que l'argent est un vrai nombre.
+- Une mesure du comportement de chaque personnalité de robot sur 60 parties (240 vies). Elle compare ce que le robot fait vraiment à ce que sa personnalité promet, fréquence des actions envers les autres joueurs, part d'actions hostiles, taux d'accord aux propositions, années de prison et de dette.
+
+### Ce qui change (défauts réels trouvés et corrigés)
+- Honnêteté. Deux effets du fichier proche.js écrivaient l'honnêteté dans les jauges au lieu des traits. Résultat, une jauge « honnête » qui valait NaN apparaissait pour les joueurs concernés. 560 relevés dans l'audit.
+- La personne aimée qui meurt. Seul le conjoint marié mettait fin au couple. Un partenaire non marié qui mourait de vieillesse restait « en couple » pour toujours (18 relevés). Le moteur met maintenant fin au couple, quelle que soit la façon dont la personne aimée disparaît.
+- Les deuils. Le moteur programmait une scène « deuil_proche » à la mort d'une mère, d'un père, d'un grand parent ou du conjoint, mais cette scène n'existait pas. Le décès ne donnait donc aucune scène, aucun choix. La scène existe maintenant, avec trois façons de vivre la cérémonie. Dans 6 parties de test, 48 scènes jouées pour 60 proches morts.
+- Les amoureux créés à la volée. Quand une scène demandait un conjoint que le joueur n'avait pas, il était créé avec un âge tiré entre 18 et 60 ans, même pour un joueur de 82 ans (écart de 57 ans). L'âge est maintenant celui du joueur, à six ans près.
+- Un ministre ou un président pouvait prendre sa retraite en plein mandat par les scènes de départ à la retraite, ou être licencié, et se retrouvait sans métier (155 relevés). Ces trois scènes lui sont fermées, et un licenciement ne retire plus son poste.
+- À la fin d'un mandat de ministre ou de président, à 62 ans ou plus, la retraite s'ouvre avec la pension du dernier poste, au lieu de laisser un chômeur de 70 ans.
+- Un élu condamné qui part en prison perd son mandat. Un ministre pouvait rester ministre en prison (6 relevés).
+- Un compte vidé par une situation exceptionnelle pouvait rester négatif sans dette (jusqu'à moins 193 000). Ce qui manque devient une dette.
+- Les animaux morts de vieillesse n'avaient pas d'âge de décès.
+
+### Mesuré
+- Après les corrections, 12 parties d'audit sans aucun des défauts ci-dessus. Une série de 24 parties lancée juste avant le dernier correctif montrait encore 10 cas de président sans métier, que le dernier correctif traite. Il reste seulement des enfants prodiges du tennis qui ont un métier à 14 ou 15 ans, ce que la définition du métier de tennis permet (âge minimum de 14 ans).
+- Comportement des personnalités, 60 parties. La fréquence des actions envers les autres joueurs suit la personnalité. Vengeur 61 pour cent des années, bagarreur 54, requin 45, séducteur 41, chaos 39, loyal 39, comptable 26, sage 28, rêveur 28. La part d'actions hostiles suit aussi, vengeur 34 pour cent, bagarreur 23, chaos 13, parrain 12, sage 2, rêveur 2, loyal 3. Les robots qui doivent dire oui acceptent plus souvent, loyal 80 pour cent, séducteur 76, rêveur 75, contre parrain 60 et vengeur 62. La prison suit les personnalités louches, parrain 6 pour cent des années, flambeur 4, opportuniste 3, comptable, loyal, rêveur et sage 0.
+- Les groupes de choix préférés se voient aussi. Le flambeur joue au casino, le séducteur choisit l'amour, le rêveur le lunaire, le sage la culture.
+- Simulations complètes, 8 parties au rythme annuel et 6 au rythme de cinq ans, aucun échec. Les 1 533 issues de choix de vie, aucune erreur. Simulations de politique, aucune erreur. Le reste inexpliqué du bilan est de 0,1 pour cent du total dans la dernière mesure. Contrôle des deux-points, aucun.
+
+### Non vérifié
+- Les années de dette sont plus fréquentes chez le sage (6 pour cent des années) et le comptable (5) que chez le flambeur (4) et le rêveur (1). Je n'ai pas trouvé si ce sont des emprunts immobiliers normaux ou un défaut, je n'y ai pas touché.
+- Le couple dont l'amoureux est encore dans la liste des proches mais plus dans le couple est apparu 2 fois sur 40 parties. Le moteur le répare à l'année suivante, je n'ai pas trouvé la cause exacte.
+- L'audit regarde des chiffres, pas des textes. Un texte qui sonne faux dans une scène précise ne serait pas vu.
+- La cohabitation n'est jamais apparue dans mes simulations.
+- Les tailles d'échantillon par personnalité sont de 10 à 29 robots, les pourcentages bougent de quelques points d'un lancement à l'autre.
+- Rien n'a été joué à la main dans l'interface pour cette mise à jour.
+
+### Libertés prises
+- J'ai créé la scène de deuil moi même, ce que tu n'avais pas demandé en ces termes, parce que le moteur la réclamait déjà. Elle n'a aucun effet d'argent.
+- Un ministre ou un président licencié par un autre effet retrouve son poste automatiquement, au lieu de perdre son mandat.
+- J'ai fermé les scènes de retraite aux ministres et présidents en poste. Un président de 70 ans ne part donc plus à la retraite en plein mandat.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v100 est déjà déposée.
+- Fichiers modifiés, README.md, richissime/lib/core.js, richissime/lib/engine.js, richissime/lib/pouvoir.js, richissime/lib/proche.js, richissime/lib/content/10_vie_et_chocs.js, richissime/lib/content/30_adulte_senior_metiers.js, richissime/lib/content/40_crime_justice_casino.js.
+- Aucun fichier nouveau, rien à supprimer. Le dossier richissime reste à 88 fichiers sur 100.

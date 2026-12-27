@@ -54,7 +54,7 @@ const note = (g, p, text) => { try { g.news(p, text, "monde"); } catch (e) { /* 
 function take(g, p, off, opt) {
   opt = opt || {};
   const O = OFFICES[off]; const s = S(p);
-  if (!O) return 0;
+  if (!O || p.prison) return 0;
   if (off === "president") {
     const old = (g.players || []).find((q) => q !== p && q.alive && q.flags && q.flags.president);
     if (old) leave(g, old, "defait", { by: p });
@@ -80,8 +80,13 @@ function leave(g, p, why, opt) {
   p.flags["ex_" + o] = 1;
   if (o === "president") delete p.flags.president;
   if (p.job && p.job.track === "politique" && (o === "president" || o === "ministre")) {
-    p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "fin de mandat" });
-    p.job = null;
+    if (p.age >= 62 && !p.retired) {
+      // à cet âge là, la fin du mandat ouvre la retraite, avec la pension du dernier poste
+      require("./fx").applyFx(g, p, { retire: true }, null);
+    } else {
+      p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "fin de mandat" });
+      p.job = null;
+    }
   }
   const by = opt && opt.by ? opt.by.name : "";
   const T = {
@@ -147,10 +152,18 @@ function pay(g, p, rep) {
 function yearly(g, p, rep) {
   if (!p.alive) return;
   const s = S(p); const rng = g.rng;
+  if (p.prison) {
+    // un élu qui part en prison perd son mandat
+    if (s.office) leave(g, p, "condamne");
+    return;
+  }
   pay(g, p, rep);
-  if (p.prison) return;
   const o = s.office;
   if (!o) { s.pop += (50 - s.pop) * 0.2; return; }
+  // un ministre ou un président a toujours son poste, même si un licenciement ou un autre effet l'a retiré
+  if ((o === "president" || o === "ministre") && !p.job && OFFICES[o].job !== undefined) {
+    try { require("./fx").hire(p, "politique", OFFICES[o].job); } catch (e) { /* métier absent */ }
+  }
   if (!s.affaire && s.sleaze > 0) s.sleaze = Math.max(0, s.sleaze - 0.2);
   // la popularité revient lentement vers la moyenne, elle suit aussi la réputation
   s.pop = clamp(s.pop + (50 - s.pop) * 0.12 + (p.stats.repute - 50) * 0.04, 0, 100);

@@ -249,7 +249,7 @@ ev("job_quit", {
 });
 
 ev("job_retraite", {
-  chainOnly: true, tags: ["travail", "jalon"], ic: "🏖️",
+  chainOnly: true, tags: ["travail", "jalon"], ic: "🏖️", need: { fn: (p) => !(p.pol && (p.pol.office === "ministre" || p.pol.office === "president")) },
   t: "Des collègues organisent un pot de départ sans te demander, avec un gâteau en forme de pantoufle. Tes enfants, ta famille et le chat attendent ta décision sur ta carrière.",
   c: [
     D("Prendre ta retraite pour de bon", "🌴", "Le dernier jour, tu éteins l'ordinateur et tu pars sans te retourner. Les pantoufles te tendent les bras, et ton café dure enfin plus de dix minutes.", { retire: true, bonheur: 5, pub: "🏖️ $nom prend sa retraite." }),

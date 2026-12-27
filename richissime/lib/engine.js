@@ -1220,6 +1220,8 @@ class Game {
     RC.cause("evt"); JU.yearly(this, p, rep); end();
     end = RC.sec(p, "Situations exceptionnelles de l'année");
     RC.cause("exc"); require("./exceptionnels").yearly(this, p, rep); end();
+    // une situation exceptionnelle peut vider le compte, ce qui manque devient une dette
+    if (p.cash < 0) { p.debt += Math.round(-p.cash); p.cash = 0; }
     RC.cause("evt");
     // fin de peine
     if (p.prison) JU.prisonYear(this, p, rep);
@@ -1638,17 +1640,22 @@ class Game {
   _npcTick(p) {
     const rng = this.rng;
     PROCHE.sync(p);
+    // si la personne aimée est morte par un autre chemin, le couple ne peut pas continuer
+    if (p.partner && p.partner.npc) {
+      const lov = p.npcs.find((q) => q.id === p.partner.npc);
+      if (!lov || !lov.alive) { p.partner = null; p.stats.bonheur = C.clamp(p.stats.bonheur - 10, 0, 100); }
+    }
     p.npcs.forEach((n) => {
       if (!n.alive) return;
       n.age++;
-      if (n.kind === "pet") { if (n.age > 14 && rng() < 0.15) { n.alive = false; p.queue.push({ id: "deuil_animal", at: p.age + 1, slots: { pet: n.id } }); } return; }
+      if (n.kind === "pet") { if (n.age > 14 && rng() < 0.15) { n.alive = false; n.deadAge = n.age; p.queue.push({ id: "deuil_animal", at: p.age + 1, slots: { pet: n.id } }); } return; }
       // décès naturels des proches
       if (n.age > 65) {
         const pr = R.baseMortality(n.age) * 0.9;
         if (rng() < pr) {
           n.alive = false; n.deadAge = n.age;
-          if (n.kind === "mere" || n.kind === "pere" || n.kind === "spouse" || n.kind === "grandparent") p.queue.push({ id: "deuil_proche", at: p.age + 1, slots: { proche: n.id }, because: n.out ? { t: "de sortir " + n.name + " de ta vie", age: n.outAge || p.age } : null });
-          if (n.kind === "spouse" && p.partner && p.partner.npc === n.id) { p.partner = null; p.stats.bonheur = C.clamp(p.stats.bonheur - 12, 0, 100); }
+          if (n.kind === "mere" || n.kind === "pere" || n.kind === "spouse" || n.kind === "partner" || n.kind === "grandparent") p.queue.push({ id: "deuil_proche", at: p.age + 1, slots: { proche: n.id }, because: n.out ? { t: "de sortir " + n.name + " de ta vie", age: n.outAge || p.age } : null });
+          if ((n.kind === "spouse" || n.kind === "partner") && p.partner && p.partner.npc === n.id) { p.partner = null; p.stats.bonheur = C.clamp(p.stats.bonheur - 12, 0, 100); }
         }
       }
       // l'amitié s'effrite sans entretien
