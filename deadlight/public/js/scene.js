@@ -14,6 +14,11 @@
     usine: { body: [0.4, 0.5, -0.75], r: 0.05, c: [0.75, 1, 0.6], halo: [0.2, 0.9, 0.5], stripes: 0, stars: 0.35, style: "usine" },
     autoroute: { body: [-0.3, 0.28, -0.9], r: 0.085, c: [1, 0.4, 0.45], halo: [1, 0.15, 0.3], stripes: 0, stars: 0.9, style: "ville" },
     parc: { body: [0.5, 0.42, -0.7], r: 0.13, c: [0.65, 1, 0.95], halo: [0.2, 1, 0.85], stripes: 0, stars: 1, style: "parc" },
+    vide: { body: [0.5, 0.35, -0.8], r: 0.2, c: [0.9, 0.92, 1], halo: [0.5, 0.55, 1], stripes: 0, stars: 1, style: "dunes" },
+    pylones: { body: [-0.25, 0.16, -0.95], r: 0.1, c: [1, 0.82, 0.35], halo: [1, 0.5, 0.1], stripes: 0, stars: 0.5, style: "usine" },
+    carrefour: { body: [0.4, 0.3, -0.85], r: 0.09, c: [0.92, 0.96, 1], halo: [0.3, 0.5, 1], stripes: 0, stars: 0.9, style: "ville" },
+    grandhuit: { body: [-0.4, 0.25, -0.85], r: 0.12, c: [1, 0.55, 0.85], halo: [1, 0.2, 0.6], stripes: 0, stars: 0.8, style: "parc" },
+    pyramide: { body: [0.1, 0.2, -1], r: 0.14, c: [1, 0.92, 0.55], halo: [1, 0.7, 0.2], stripes: 1, stars: 0.7, style: "dunes" },
   };
   const WIN = `float winAA(vec2 f, vec2 cell){ vec2 w = fwidth(cell) * 0.9 + 1e-4; float a = smoothstep(0.2 - w.x, 0.2 + w.x, f.x) * smoothstep(0.8 + w.x, 0.8 - w.x, f.x); float b = smoothstep(0.24 - w.y, 0.24 + w.y, f.y) * smoothstep(0.74 + w.y, 0.74 - w.y, f.y); float far = smoothstep(0.35, 1.1, max(w.x, w.y)); return mix(a * b, 0.5, far); }
     float farK(vec2 cell){ vec2 w = fwidth(cell) * 0.9 + 1e-4; return smoothstep(0.35, 1.1, max(w.x, w.y)); }`;
@@ -238,7 +243,7 @@
       gl.c.restore();
     });
     // les ombres des blocs sont creusées après, pour que le sol sous un bloc reste sombre
-    const tg = new T.CanvasTexture(gl.cv), ta = new T.CanvasTexture(ao.cv); [tg, ta].forEach((t) => { t.minFilter = T.LinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; });
+    const tg = new T.CanvasTexture(gl.cv), ta = new T.CanvasTexture(ao.cv); [tg, ta].forEach((t) => { t.minFilter = T.LinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.flipY = false; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; }); // flipY coupé, sinon les lueurs et ombres du sol étaient retournées dans le sens de la profondeur
     return { tg, ta, map: new T.Vector4(-ar.hx - M, -ar.hz - M, w, d) };
   }
   function skyDome(look, pal) {

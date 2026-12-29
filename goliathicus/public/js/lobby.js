@@ -111,7 +111,7 @@
 
   function visible(rule, s) {
     if (!rule.showIf) return true;
-    return Object.keys(rule.showIf).every((k) => s[k] === rule.showIf[k]);
+    return Object.keys(rule.showIf).every((k) => (Array.isArray(rule.showIf[k]) ? rule.showIf[k].includes(s[k]) : s[k] === rule.showIf[k]));
   }
   function unmet(rule, s, n) {
     if (!rule.needs) return null;

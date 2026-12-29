@@ -3326,3 +3326,84 @@ Cette mise à jour suppose que la v100 est déjà déposée. Elle ne touche que 
 - goliathicus/public/js/fx3.js, modifié.
 - README.md, modifié.
 - Rien à supprimer.
+
+## Cent quatrième mise à jour, Deadlight sur mesure avec bonus et arènes en plus, et des options aléatoires dans cinq jeux
+
+### Ce qui change
+- Deadlight, taille de l'arène. Nouveau réglage Petite, Moyenne ou Grande, plus Aléatoire. Moyenne est la taille d'avant. Petite fait environ les trois quarts de la largeur, Grande environ une fois et demie. Les décors posés autour de l'arène suivent la taille.
+- Deadlight, le resserrement. Il va maintenant jusqu'à une arène très petite, environ 40 mètres sur 28 à vitesse normale, quelle que soit la taille de départ. Avant, il s'arrêtait à 28 pour cent de la taille de départ. Le resserrement commence plus tôt et dure moins longtemps quand l'arène est grande, pour que les parties restent courtes.
+- Deadlight, la vitesse du resserrement. Nouveau réglage Lent, Normal, Rapide, Éclair, plus Aléatoire. Les chiffres sont écrits dans le salon pour les trois tailles. Exemples à taille Moyenne, Normal commence à 35 secondes et dure 30 secondes, Lent commence à 42 secondes et dure 48 secondes, Éclair commence à 25 secondes et dure 12 secondes. À taille Petite, Normal commence à 25 secondes et dure 40 secondes. À taille Grande, Normal commence à 30 secondes et dure 28 secondes.
+- Deadlight, la vitesse de base. Nouveau réglage Tranquille 150 km/h, Normale 180 km/h, Rapide 220 km/h, Folle 260 km/h, plus Aléatoire. Le virage s'adapte un peu pour rester pilotable. Les robots, la caméra, les lignes de vitesse et le son suivent.
+- Deadlight, les bonus. Trois bonus à ramasser. Le turbo donne une poussée de 1,3 seconde. Le fantôme rend la moto traversable par les traînées pendant 3 secondes. Le bouclier absorbe une seule collision, puis laisse une seconde de fantôme. Réglage Aucun, Très rares, Rares, Plus fréquents, plus Aléatoire. Très rares veut un bonus au plus toutes les 42 secondes environ et un seul à la fois. Rares veut un toutes les 26 secondes et deux au plus. Plus fréquents veut un toutes les 15 secondes et trois au plus. Les bonus s'affichent avec un faisceau de couleur et un nom, les robots vont les chercher, et un indicateur apparaît à l'écran pour le fantôme et le bouclier.
+- Deadlight, traînées plus basses. La hauteur qui tue passe de 1,5 à 0,9. Un saut un tout petit peu trop tard ne tue plus à tous les coups. Les traînées sont aussi dessinées plus basses.
+- Deadlight, cinq nouvelles arènes, onze au total. Le grand vide, la forêt de pylônes, le carrefour avec deux ponts qui se croisent, le grand huit avec deux couloirs de tremplins, la pyramide à deux étages. Réglage du style des arènes, Toutes, Calmes, Arcade, Aléatoire. Les six anciennes arènes sont rangées en calmes ou mixtes, aucune n'est classée arcade. Une arène mixte sort avec les deux styles.
+- Deadlight, aléatoire partout. Chaque réglage de rythme et de règle propose Aléatoire, la durée des traînées, les sauts, le boost, le style d'arène aussi. Le tirage se fait à chaque manche. Les réglages tirés au sort sont rappelés en étiquettes en début de manche avec un dé.
+- Deadlight, correction d'un défaut de décor. Les taches de lumière et d'ombre au sol de certaines arènes étaient dessinées à l'envers dans le sens de la longueur. Elles sont maintenant à la bonne place, ça se voit dans le désert et l'usine.
+- Goliathicus, composition Aléatoire. Les armées sont tirées au sort au lancement. Trois choix. La même pour tous, équitable. Une différente pour chacun et secrète. Une différente pour chacun et dévoilée à tous. Avec une armée différente, une armée peut être nettement plus riche qu'une autre, la partie peut être déséquilibrée, c'est annoncé dans le salon. Le Roi est toujours présent, l'Œuf suit le mode, et le tirage respecte le maximum de chaque pièce et le réglage des pièces spéciales.
+- Goliathicus, mode de jeu Aléatoire. Le mode est tiré au sort entre les quatre au lancement et annoncé dans le salon.
+- Hands Over, Rythme Aléatoire. Chaque épreuve tire tranquille, normal ou rapide, et l'annonce dans le salon. Vertigogo, vitesse de la lave Aléatoire, tirée au départ et annoncée. Bouskaille, pièges de l'arène Aléatoire, tirés à chaque manche. Pagaille, niveau de chaos Aléatoire, tiré à chaque manche.
+
+### Mesuré
+- Deadlight, parties de robots seuls avec le vrai code du serveur. Réglages par défaut, manches de 47 à 55 secondes. Toutes les combinaisons de taille, de vitesse et de resserrement essayées sur plusieurs parties, manches de 14 à 79 secondes, aucune erreur. Seize manches avec tout en Aléatoire, durée moyenne 40 secondes, aucune erreur.
+- Deadlight, synchronisation d'un joueur humain simulé avec 40 à 120 millisecondes de délai. Avec bonus, tout en Aléatoire et les bonus posés sur la moto, aucune fausse mort, aucune resynchronisation, écart au maximum de 6 centièmes de mètre. Des petits recalages se font au ramassage d'un bonus, c'est normal.
+- Deadlight, rendu dans un vrai Chrome sans carte graphique. Salon avec tous les nouveaux réglages, bannière de manche, étiquettes des réglages, bonus au sol, indicateur du fantôme et du bouclier, moto translucide, bulle du bouclier, vues de dessus des cinq nouvelles arènes et de plusieurs anciennes en taille Petite et Grande. Aucune erreur de page.
+- Deadlight, déplacement de la moto sur les ponts, les tremplins et le sommet de la pyramide, essayé par un script de conduite. Les sauts du grand huit atterrissent à 35, 27 et 92 mètres, sans rester coincé.
+- Goliathicus, des armées tirées 400 fois par taille de plateau et par choix des pièces spéciales. Toutes ont la bonne taille, le Roi, l'Œuf selon le mode, et respectent les maximums. Coût médian proche de l'armée équilibrée. Avec une armée différente pour chacun, le coût va d'environ 113 à 165 points sur le plateau normal.
+- Goliathicus, quatorze parties complètes de robots contre robots, de deux à quatre joueurs, avec tous les modes et les trois tirages, parties finies sans erreur. Le salon affiche bien les nouvelles cartes et choix.
+- Hands Over, Vertigogo, Bouskaille et Pagaille, une partie lancée dans le navigateur avec le réglage Aléatoire. Pas d'erreur. Pour Hands Over, j'ai lu le message d'annonce dans le salon. Pour Vertigogo, un message est bien arrivé dans le salon, mais je n'ai pas lu son texte.
+
+### Non vérifié
+- Rien n'a tourné sur ton PC ni avec une carte graphique. Les couleurs des bonus peuvent varier un peu chez toi.
+- Je n'ai pas fait de vraie partie à plusieurs humains sur Deadlight. Le test de synchronisation utilise un joueur simulé.
+- Deadlight sur téléphone. Je n'ai fait qu'une capture en 390 de large, l'en-tête y paraît serré, mais je n'ai pas comparé avec l'ancienne version. Les boutons tactiles ne sont pas testés.
+- Deadlight, le retour dans une partie en cours après une coupure de connexion, avec des bonus au sol, n'est pas testé.
+- Un seul grand écart de position apparaît par partie dans mon test de synchronisation à 120 millisecondes de délai, avec une valeur de 50 à 190 sur l'échelle de mon test. Je l'ai aussi obtenu avec le code d'avant ma mise à jour, donc il n'est pas dû à ces changements, mais je n'ai pas cherché la cause.
+- Le comportement des robots face aux bonus placés sur les ponts et les plateformes est peu testé.
+- Hands Over, les durées réelles des épreuves en rythme Aléatoire n'ont pas été mesurées. Bouskaille et Pagaille, je n'ai pas vérifié visuellement l'effet du tirage, seulement que la partie démarre sans erreur.
+
+### Libertés prises
+- Tu m'as laissé carte blanche, voici tout ce que j'ai décidé seul, pour que tu puisses me demander de l'enlever.
+- Les valeurs par défaut changent le jeu. Les bonus sont réglés sur Rares par défaut, donc une partie normale a maintenant des bonus. Le boost, qui était un interrupteur, devient trois cartes Oui, Non, Aléatoire. Les onze arènes sont toutes cochées par défaut.
+- Les chiffres sont de mon choix. Vitesses 150, 180, 220, 260 km/h. Tailles 0,72, 1 et 1,55. Arène finale environ 40 mètres sur 28 à vitesse normale, un peu plus petite quand la vitesse monte. Durées des trois bonus.
+- Les traînées plus basses changent aussi leur dessin, pas seulement la mort.
+- La capacité de virage est multipliée par la racine de la vitesse relative, pour que Rapide et Folle restent jouables.
+- Les robots cherchent les bonus. Les trois bonus ont chacun un son et une phrase dans le fil de la partie.
+- Il y a un petit bandeau de réglages en début de manche et un bandeau Fantôme et Bouclier à l'écran.
+- La correction du décor change un peu l'aspect du désert et de l'usine.
+- J'ai changé le texte de présentation de Deadlight dans game.json, onze arènes et les nouveaux réglages.
+- Dans Goliathicus, j'ai corrigé l'affichage des réglages conditionnels du salon, qui ne savait pas gérer une liste de valeurs. Résultat, le réglage Collines et ponts, qui existait mais était caché, est maintenant visible, avec Activé par défaut comme avant. Je n'ai pas changé sa valeur.
+- Goliathicus, l'armée aléatoire utilise un budget de points par place un peu au hasard. Les chiffres sont de mon choix.
+- J'ai ajouté Aléatoire à quatre autres jeux, ce que tu avais demandé de façon générale, mais le choix des réglages est le mien. Je n'ai pas touché Gaeboub-up, Orapa Mine, Sucre ou Sale, Mauvaises Langues, car je n'ai pas trouvé de réglage de vitesse ou de mécanique où ça avait du sens.
+- Zoomalou n'est pas touché, comme tu l'avais demandé.
+- Je n'ai pas fait les points Richissime que tu avais gardés, courbe de fortune, dernier audit, choix par métier, conséquences retardées, moments partagés. Tu avais dit de ne rien coder avant ton accord.
+- Je n'ai pas fait de vraie boucle ni de looping dans Deadlight. Le moteur ne gère que le sol, les boîtes et les rampes dans quatre directions, donc le carrefour, le grand huit et la pyramide sont les arènes arcade les plus proches.
+- Je n'ai pas fait les idées que tu n'avais pas retenues, préréglages, équipes, points par élimination, traînées qui grandissent, modificateur surprise.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v103 est déjà déposée.
+- bouskaille/bousk-match.js, modifié.
+- bouskaille/public/game/rules.js, modifié.
+- deadlight/dl-game.js, modifié.
+- deadlight/game.json, modifié.
+- deadlight/public/game/dlarenas.js, modifié.
+- deadlight/public/game/dlbot.js, modifié.
+- deadlight/public/game/dlnet.js, modifié.
+- deadlight/public/game/dlrules.js, modifié.
+- deadlight/public/game/dlsim.js, modifié.
+- deadlight/public/js/bike.js, modifié.
+- deadlight/public/js/game.js, modifié.
+- deadlight/public/js/scene.js, modifié.
+- deadlight/public/style.css, modifié.
+- goliathicus/public/game/engine.js, modifié.
+- goliathicus/public/game/pieces.js, modifié.
+- goliathicus/public/game/rules-schema.js, modifié.
+- goliathicus/public/js/lobby.js, modifié.
+- goliathicus/server.js, modifié.
+- hands-over/ho-game.js, modifié.
+- hands-over/public/game/rules.js, modifié.
+- pagaille/pg-engine.js, modifié.
+- pagaille/public/game/rules.js, modifié.
+- vertigogo/vg-game.js, modifié.
+- vertigogo/public/game/vgrules.js, modifié.
+- README.md, modifié.
+- Rien à supprimer.

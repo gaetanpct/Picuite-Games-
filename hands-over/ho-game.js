@@ -90,7 +90,8 @@ function nextRound(room) {
   // les variantes sont tirées maintenant pour que tout le monde les lise avant de jouer
   g.pre = {}; if (id === "croco") g.pre.variant = s.croco && s.croco !== "mixte" ? s.croco : pickOne(["classique", "deux", "chaud", "mobile", "chrono"]);
   if (id === "reflex") g.pre.chair = rng() < 0.4 && aliveIds(room).length + (s.ghosts ? ghostIds(room).length : 0) >= 3;
-  const speed = s.speed * (g.mod === "vitesse" ? 0.7 : 1);
+  let spd = s.speed; if (spd === "alea") { const k = Math.floor(rng() * 3); spd = [1.4, 1, 0.7][k]; g.api.sysChat(room, "🎲 Rythme tiré au sort pour cette épreuve, " + ["tranquille", "normal", "rapide"][k] + "."); }
+  const speed = spd * (g.mod === "vitesse" ? 0.7 : 1);
   g.speed = speed; g.phase = "brief"; g.quip = pick(HOST.trial[id] && rng() < 0.8 ? HOST.trial[id] : HOST.next); g.c = null; g.alarm = false;
   const B = BRIEF[id] || { goal: "", cmds: [], lose: "", tip: "" }; const text = [def.rules, B.goal, B.lose, B.tip, briefExtra(id, g.pre)].concat((B.cmds || []).map((x) => x[1])).join(" ");
   const words = text.split(/\s+/).length; const minMs = Math.min(26000, Math.max(10000, 4500 + words * 300));

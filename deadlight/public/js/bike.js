@@ -97,6 +97,11 @@
     const flame = new T.Mesh(new T.ConeGeometry(0.3, 2.6, 10, 1, true), new T.MeshBasicMaterial({ color: C.clone().lerp(new T.Color(1, 1, 1), 0.5), transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); flame.rotation.z = Math.PI / 2; flame.position.set(-2.9, 0.62, 0); flame.visible = false; this.flame = flame; this.fx.add(flame);
     const halo = new T.Sprite(new T.SpriteMaterial({ map: TEX.glow, color: C, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.8 })); halo.scale.set(3.2, 3.2, 1); halo.position.set(0, 0.9, 0); halo.material.opacity = 0.0; halo.visible = false; this.halo = halo; this.fx.add(halo);
     this.g.add(this.fx); this.mats = [dm, nm, beam.material, under.material, flame.material, halo.material]; this.geos.push(beam.geometry, under.geometry, flame.geometry);
+    // matières de la moto qui deviennent translucides en mode fantôme
+    this.fade = []; body.traverse((o) => { if (o.material && this.fade.indexOf(o.material) < 0) this.fade.push(o.material); }); this.ghost = false;
+    // bulle du bouclier
+    const sg = new T.SphereGeometry(1, 22, 14); const sm = new T.MeshBasicMaterial({ color: 0x2ee6ff, transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    this.shield = new T.Mesh(sg, sm); this.shield.scale.set(2.3, 1.55, 1.35); this.shield.position.set(0, 0.95, 0); this.shield.visible = false; this.g.add(this.shield); this.geos.push(sg); this.mats.push(sm);
     scene.add(this.g);
   }
   Bike.prototype.set = function (s, dt, show, speedLines) {
@@ -112,6 +117,10 @@
     this.flick += dt; const bo = s.bst > 0; this.flame.visible = bo; if (bo) { this.flame.scale.set(1 + 0.35 * Math.sin(this.flick * 70), 1 + 0.2 * Math.sin(this.flick * 53), 1); }
      this.beam.scale.set(bo ? 30 : 22, bo ? 9 : 8, 1); this.beam.material.opacity = s.air ? 0.1 : bo ? 0.6 : 0.4;
     this.under.material.opacity = s.air ? 0.3 : 0.7; this.under.scale.set(7.5 + (bo ? 2 : 0), 4.6, 1);
+    // fantôme, la moto devient translucide et clignote quand il reste moins d'une seconde. Bouclier, une bulle qui respire.
+    const gh = s.gh > 0; if (gh !== this.ghost) { this.ghost = gh; this.fade.forEach((m) => { m.transparent = gh; m.opacity = 1; m.needsUpdate = true; }); }
+    if (gh) { const o = s.gh < 1 ? (Math.sin(this.flick * 26) > 0 ? 0.55 : 0.16) : 0.3 + 0.06 * Math.sin(this.flick * 9); this.fade.forEach((m) => { m.opacity = o; }); }
+    const sh = s.sh > 0; this.shield.visible = sh; if (sh) { const k = 1 + 0.04 * Math.sin(this.flick * 6); this.shield.scale.set(2.3 * k, 1.55 * k, 1.35 * k); this.shield.material.opacity = 0.16 + 0.07 * Math.sin(this.flick * 5); }
     void speedLines;
   };
   Bike.prototype.dispose = function (scene) {

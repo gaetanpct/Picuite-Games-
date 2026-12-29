@@ -153,3 +153,20 @@ body { --ink: #e8eeff; --ink-soft: #9aa9d4; --card: #0c1230; --card-2: rgba(255,
   .dl-live body[data-screen="lobby"] #kit-root::before { background: rgba(3, 5, 15, 0.62); }
 }
 @media (prefers-reduced-motion: reduce) { .dl-live #dl-attract { animation: none; } }
+
+/* ---- réglages de la manche et bonus ---- */
+.dl-rules { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: min(78vw, 760px); pointer-events: none; opacity: 0; }
+.dl-rules.show { animation: dl-rules 8.5s ease-out forwards; }
+.dl-rules span { background: var(--hud); border: 1px solid var(--line); border-radius: 999px; padding: 4px 13px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
+@keyframes dl-rules { 0% { opacity: 0; transform: translateX(-50%) translateY(-8px); } 6% { opacity: 1; transform: translateX(-50%); } 86% { opacity: 1; } 100% { opacity: 0; } }
+.dl-bonus { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); display: flex; gap: 10px; align-items: flex-end; }
+.dl-bn { display: none; background: var(--hud); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 4px; padding: 5px 14px 7px; min-width: 112px; text-align: center; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.12em; }
+.dl-bn.on { display: block; animation: dl-in 0.25s ease-out; }
+.dl-bn.gh { border-color: rgba(201, 184, 255, 0.9); box-shadow: 0 0 16px rgba(201, 184, 255, 0.45); color: #e7defd; }
+.dl-bn.sh { border-color: rgba(46, 230, 255, 0.9); box-shadow: 0 0 16px rgba(46, 230, 255, 0.45); color: #b4f5ff; }
+.dl-bn i { display: block; height: 4px; margin-top: 5px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.dl-bn i s { display: block; height: 100%; width: 100%; background: #c9b8ff; }
+.dl-bn.end { animation: dl-blink 0.35s steps(2) infinite; }
+@keyframes dl-blink { 50% { opacity: 0.45; } }
+.touch .dl-bonus { bottom: 108px; }
+@media (max-width: 700px) { .dl-rules { top: 46px; } .dl-rules span { font-size: 0.7rem; padding: 3px 10px; } }

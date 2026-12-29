@@ -30,7 +30,8 @@ class Match {
     this.round++; const pool = this.arenaPool(); let id;
     for (let k = 0; k < 8; k++) { id = pool[Math.floor(this.rnd() * pool.length)]; if (pool.length < 2 || id !== this.lastArena) break; }
     this.lastArena = id; let A = null, seed = 0;
-    for (let k = 0; k < 6; k++) { seed = Math.floor(this.rnd() * 4294967295); A = Arenas.make(id, seed, { hazards: this.s.hazards, events: this.s.events }); if (Arenas.arenaCheck(A).ok) break; }
+    this.hz = this.s.hazards === "alea" ? (this.rnd() < 0.5 ? "none" : "normal") : this.s.hazards;
+    for (let k = 0; k < 6; k++) { seed = Math.floor(this.rnd() * 4294967295); A = Arenas.make(id, seed, { hazards: this.hz, events: this.s.events }); if (Arenas.arenaCheck(A).ok) break; }
     this.A = A; this.seed = seed; this.W = Sim.makeWorld(A, { friendly: this.s.friendly, noShrink: !(this.s.shrink && !Rules.isTimed(this.s.mode)) });
     const sp = Arenas.spawnsFor(A, this.n, this.s.mode === "teams" ? this.teamOf() : null);
     this.P = {}; this.W.players = this.defs.map((d, i) => { const p = Sim.newPlayer(d.id, d.team, sp[i].x, sp[i].z, sp[i].a); p.inv = 0; this.P[d.id] = p; return p; });
@@ -42,7 +43,7 @@ class Match {
     this.finalSaid = false; this.phase = "intro"; this.pt = 0; this.tPlay = 0; this.crown = null; this.crownTimer = 0; this.endInfo = null; this.freeze = true; this.out.push({ e: "round", i: this.round });
     this.input = {}; Object.values(this.brains).forEach((b) => { b.h = false; b.mx = 0; b.mz = 0; b.mode = "roam"; b.next = 0; });
   }
-  roundMsg() { return { i: this.round, total: this.total, arena: this.A.id, seed: this.seed, hazards: this.s.hazards, events: this.s.events, mode: this.s.mode, shrink: !!(this.s.shrink && !Rules.isTimed(this.s.mode)), dur: this.s.roundTime, double: !!(this.s.finalDouble && this.round === this.total - 1 && this.total > 1), players: this.defs.map((d) => ({ id: d.id, name: d.name, color: d.color, team: d.team, bot: !!d.isBot })) , gabs: Object.assign({}, this.gabs), gabMode: this.s.gabarits }; }
+  roundMsg() { return { i: this.round, total: this.total, arena: this.A.id, seed: this.seed, hazards: this.hz, events: this.s.events, mode: this.s.mode, shrink: !!(this.s.shrink && !Rules.isTimed(this.s.mode)), dur: this.s.roundTime, double: !!(this.s.finalDouble && this.round === this.total - 1 && this.total > 1), players: this.defs.map((d) => ({ id: d.id, name: d.name, color: d.color, team: d.team, bot: !!d.isBot })) , gabs: Object.assign({}, this.gabs), gabMode: this.s.gabarits }; }
   setInput(id, inp) { this.input[id] = { mx: +inp.mx || 0, mz: +inp.mz || 0, h: !!inp.h, seq: inp.seq | 0 }; const jq = this.jq || (this.jq = {}), jp = this.jprev || (this.jprev = {}); if (inp.j && !jp[id]) jq[id] = true; jp[id] = !!inp.j; }
   setAuto(id, on) { if (on) this.autoIds.add(id); else this.autoIds.delete(id); if (on && !this.brains[id]) { const d = this.defs.find((x) => x.id === id); this.brains[id] = Bot.newBrain("moyen", this.rnd); } }
 

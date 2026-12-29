@@ -42,8 +42,8 @@
 
   // ---------- manche ----------
   Client.prototype.reset = function (r, mineId) {
-    const me = r.players.find((p) => p.id === mineId); this.round = r; this.mine = me ? me.idx : -1; this.ar = Ar.byId(r.arena); this.go = r.go; this.life = Math.round(r.life * 60);
-    this.opt = { boost: !!r.boost, jumps: typeof r.jumps === "number" ? r.jumps : -1, shrink: !!r.sh, go: r.go }; this.n = r.players.length;
+    const me = r.players.find((p) => p.id === mineId); this.round = r; this.mine = me ? me.idx : -1; this.ar = Ar.forRound(r.arena, r.sz, r.vm); this.go = r.go; this.life = Math.round(r.life * 60);
+    this.opt = { boost: !!r.boost, jumps: typeof r.jumps === "number" ? r.jumps : -1, shrink: !!r.sh, go: r.go, zs: r.zs, zd: r.zd, zm: r.zm }; this.pk = r.pk || []; this.n = r.players.length;
     this.snaps = []; this.srvPts = r.players.map(() => []); this.predPts = []; this.hist = new Array(256).fill(null); this.ring = new Array(256).fill(null);
     this.L = { tick: -1, bike: me ? S.unpackBike(me.st) : null }; this.sent = -1; this.lastSnapT = -1; this.visOff = { x: 0, z: 0, y: 0, h: 0 };
     this.lateSeen = 0; this.extra = Math.max(0, this.extra - 1); this.first = r.players.map((p) => S.unpackBike(p.st));
@@ -71,6 +71,7 @@
   // Le serveur reste le seul juge, s'il ne confirme pas, l'explosion annoncée est annulée.
   Client.prototype.chk = function (px, pz, t) {
     if (this.pdie || this.nopred || this.mine < 0 || !this.ctr) return; const b = this.L.bike;
+    if (b.sh > 0) return; // un bouclier absorbe la traînée, le serveur dira ce qu'il en est
     const s = this.ctr.hit(this.mine, px, pz, b, t);
     if (s) this.pdie = { t, x: b.x, y: b.y, z: b.z, why: "trail", by: s.o };
     else if (b.stuck >= S.P.STUCK) this.pdie = { t, x: b.x, y: b.y, z: b.z, why: "stuck", by: -1 };
@@ -90,7 +91,7 @@
     // retard des entrées, on prend plus de marge
     if (sn.late > this.lateSeen) { this.extra = Math.min(5, this.extra + Math.min(2, (sn.late - this.lateSeen) * 0.7)); this.lateSeen = sn.late; this.stats.late = sn.late; this.setLead(); this.lastLate = now; }
     else if (this.extra > 0 && now - this.lastLate > 5000) { this.extra = Math.max(0, this.extra - 1); this.lastLate = now; this.setLead(); }
-    this.lastSnapT = sn.T;
+    this.lastSnapT = sn.T; if (sn.pk) this.pk = sn.pk;
     if (this.mine < 0) return;
     const s = S.unpackBike(sn.b[this.mine]); const T = sn.T; const L = this.L; const e = this.hist[T & 255];
     if (this.pdie && s.alive && T > this.pdie.t + 15) { this.pdie = null; this.nopred = true; }
@@ -99,7 +100,7 @@
     if (e && e.t === T) {
       const b = e.st; const err = Math.hypot(b.x - s.x, b.z - s.z) + Math.abs(b.y - s.y) * 0.5 + Math.abs(wrap(b.h - s.h)) * 3;
       this.stats.sumErr += err; this.stats.nErr++; if (err > this.stats.maxErr) this.stats.maxErr = err;
-      if (err > 0.02 || Math.abs(b.sp - s.sp) > 0.2 || b.air !== s.air || Math.abs(b.w - s.w) > 0.03) this.reconcile(s, T);
+      if (err > 0.02 || Math.abs(b.sp - s.sp) > 0.2 || b.air !== s.air || Math.abs(b.w - s.w) > 0.03 || Math.abs(b.bst - s.bst) > 0.05 || Math.abs(b.gh - s.gh) > 0.05 || b.sh !== s.sh) this.reconcile(s, T);
     } else if (L.tick < T) { S.copyBike(s, L.bike); L.tick = T; }
   };
   Client.prototype.reconcile = function (s, T) {
@@ -120,8 +121,8 @@
     const last = sn[sn.length - 1];
     if (rt >= last.T) {
       const b = S.unpackBike(last.b[idx]); if (!b.alive) return b;
-      const steps = Math.min(14, Math.round(rt - last.T)); const wm = S.P.W0;
-      for (let k = 1; k <= steps; k++) { const s = b.w > wm * 0.25 ? 1 : b.w < -wm * 0.25 ? -1 : 0; S.stepBike(b, { s, j: false, b: false, a: b.sp > S.P.V0 + 1 }, this.ar, last.T + k, this.opt); }
+      const steps = Math.min(14, Math.round(rt - last.T)); const vm = this.ar.vm || 1; const wm = S.P.W0 * Math.sqrt(vm);
+      for (let k = 1; k <= steps; k++) { const s = b.w > wm * 0.25 ? 1 : b.w < -wm * 0.25 ? -1 : 0; S.stepBike(b, { s, j: false, b: false, a: b.sp > S.P.V0 * vm + 1 }, this.ar, last.T + k, this.opt); }
       return b;
     }
     let a = sn[0], c = sn[0];

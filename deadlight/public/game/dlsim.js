@@ -25,7 +25,7 @@
     JCD: 2.8,        // délai entre deux sauts, en secondes
     BDUR: 1.0, BCD: 9, // boost, durée et recharge
     STEP: 0.35,      // marche que la moto franchit sans sauter
-    TH: 1.5,         // hauteur de la traînée
+    TH: 0.9,         // hauteur de la traînée, basse pour qu'un saut un peu tardif passe encore (c'était 1,5)
     EVERY: 3,        // un point de traînée tous les trois pas
     SELF: 0.6,       // une traînée devient mortelle pour son propriétaire après ce délai, en secondes
     GRACE: 1,        // une traînée adverse est mortelle dès ce nombre de pas, la tête de chaque traînée est de plus mortelle en continu
@@ -34,16 +34,20 @@
   };
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   // l'arène se resserre. La part de l'arène encore ouverte ne dépend que du pas, donc tout le monde la calcule pareil.
-  const ZN = { START: 2400, MIN: 0.28, PER: 0.72 / 1800 };   // 40 secondes de jeu, puis les murs avancent pendant 30 secondes
+  // Le calendrier vient de la manche, opt.zs est le nombre de pas de jeu avant le début du resserrement, opt.zd sa durée en pas, opt.zm la part qui reste à la fin.
+  // Sans calendrier on retrouve l'ancien réglage, quarante secondes puis trente secondes jusqu'à 0,28.
+  const ZN = { START: 2400, DUR: 1800, MIN: 0.28 };
   function zoneAt(opt, tick) {
     if (!opt || !opt.shrink || !(opt.go >= 0)) return 1;
-    const t = tick - opt.go - ZN.START; if (t <= 0) return 1;
-    return Math.max(ZN.MIN, 1 - t * ZN.PER);
+    const zs = opt.zs >= 0 ? opt.zs : ZN.START, zd = opt.zd > 0 ? opt.zd : ZN.DUR, zm = opt.zm > 0 ? opt.zm : ZN.MIN;
+    const t = tick - opt.go - zs; if (t <= 0) return 1;
+    return Math.max(zm, 1 - (1 - zm) * t / zd);
   }
 
   // état d'une moto, tout ce qui fait avancer la physique
-  const FIELDS = ["x", "z", "y", "vy", "vyg", "h", "w", "sp", "jcd", "bcd", "bst", "stuck", "jn"];
-  function newBike(x, z, h) { return { x, z, y: 0, vy: 0, vyg: 0, h, w: 0, sp: P.V0, air: false, jcd: 0, bcd: 0, bst: 0, stuck: 0, jn: 0, alive: true }; }
+  // gh, secondes de fantôme restantes, sh, un bouclier en réserve (0 ou 1). Ils font partie de l'état envoyé, donc le navigateur les rejoue comme le serveur.
+  const FIELDS = ["x", "z", "y", "vy", "vyg", "h", "w", "sp", "jcd", "bcd", "bst", "stuck", "jn", "gh", "sh"];
+  function newBike(x, z, h, v0) { return { x, z, y: 0, vy: 0, vyg: 0, h, w: 0, sp: v0 || P.V0, air: false, jcd: 0, bcd: 0, bst: 0, stuck: 0, jn: 0, gh: 0, sh: 0, alive: true }; }
   function copyBike(a, b) { for (let i = 0; i < FIELDS.length; i++) b[FIELDS[i]] = a[FIELDS[i]]; b.air = a.air; b.alive = a.alive; return b; }
   function cloneBike(a) { return copyBike(a, {}); }
   // format compact pour le réseau
@@ -100,10 +104,13 @@
     if (b.bcd > 0) b.bcd = Math.max(0, b.bcd - DT);
     if (inp.b && opt && opt.boost && b.bcd <= 0 && b.bst <= 0 && !b.air) { b.bst = P.BDUR; b.bcd = P.BCD; }
     const boosting = b.bst > 0; if (boosting) b.bst = Math.max(0, b.bst - DT);
-    const target = boosting ? P.VB : inp.a ? P.VA : P.V0;
-    b.sp += clamp(target - b.sp, -P.DOWN * DT, (boosting ? 60 : P.UP) * DT);
+    if (b.gh > 0) b.gh = Math.max(0, b.gh - DT);
+    // vm, le réglage de vitesse de base de la manche, porté par l'arène. Toutes les vitesses suivent, la rotation un peu moins pour que la moto reste pilotable.
+    const vm = ar.vm || 1, V0 = P.V0 * vm;
+    const target = boosting ? P.VB * vm : inp.a ? P.VA * vm : V0;
+    b.sp += clamp(target - b.sp, -P.DOWN * DT, (boosting ? 60 * vm : P.UP) * DT);
     // direction, progressive, avec de l'inertie
-    const wmax = P.W0 * Math.pow(P.V0 / Math.max(b.sp, P.V0), 0.7) * (b.air ? P.AIRK : 1);
+    const wmax = P.W0 * (vm === 1 ? 1 : Math.sqrt(vm)) * Math.pow(V0 / Math.max(b.sp, V0), 0.7) * (b.air ? P.AIRK : 1);
     const tw = inp.s * wmax;
     const same = tw !== 0 && (tw > 0) === (b.w > 0) && Math.abs(tw) > Math.abs(b.w);
     const rate = (same || b.w === 0 ? P.ACC : P.RET) * DT;
@@ -175,6 +182,7 @@
   }
   // la moto de propriétaire id, passée de (px, pz) à (b.x, b.z) à la hauteur b.y, touche-t-elle une traînée au pas tick ?
   Trails.prototype.hit = function (id, px, pz, b, tick, noGhost) {
+    if (b.gh > 0) return null; // fantôme, les traînées ne touchent pas
     const x = b.x, z = b.z;
     const c0x = Math.floor((Math.min(px, x) - 1.2) / CELL), c1x = Math.floor((Math.max(px, x) + 1.2) / CELL);
     const c0z = Math.floor((Math.min(pz, z) - 1.2) / CELL), c1z = Math.floor((Math.max(pz, z) + 1.2) / CELL);

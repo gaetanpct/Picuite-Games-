@@ -16,6 +16,7 @@
   const GROW_MAX = 3;
   const QUIET_TURNS_PER_PLAYER = 50;
 
+  const MODE_NAMES = { classic: "le mode classique", conquest: "la conquête", kinghunt: "la chasse au roi", bounty: "les trophées" };
   const K = (r, c) => r + "," + c;
   // familles d'empreintes. Les volants et le fantôme ne laissent rien, l'escargot laisse déjà sa bave
   const FOOT = { rat: "leger", lutin: "leger", nain: "leger", assassin: "leger", bouffon: "leger", messagere: "leger", bombardier: "leger", etendard: "leger", gladiateur: "leger",
@@ -32,6 +33,13 @@
       this.settings = Rules.normalize(config.settings, this.n);
       this.seed = config.seed != null ? config.seed : Math.floor(Math.random() * 4294967295);
       this.rng = Boards.mulberry32(this.seed);
+      // mode aléatoire, tiré au sort une fois pour toute la partie
+      this.rolledMode = null; this.drawNotes = [];
+      if (this.settings.mode === "alea") {
+        const modes = ["classic", "conquest", "kinghunt", "bounty"];
+        this.rolledMode = modes[Math.floor(this.rng() * modes.length)];
+        this.settings.mode = this.rolledMode;
+      }
       this.players = plist.map((p, i) => ({
         id: p.id, name: p.name || "Joueur " + (i + 1), house: p.house != null ? p.house : i,
         isAI: !!p.isAI, level: p.level || null, seat: i,
@@ -68,6 +76,14 @@
       this.armyCounts = Pieces.resolveArmy(this.settings);
       this.armSize = Pieces.armySizeFor(this.settings.boardSize);
       this.armyBy = this.players.map(() => this.armyCounts);
+      // armées tirées au sort, la même pour tous ou une par joueur
+      this.randomKind = this.settings.armyPreset === "random" ? (this.settings.randomArmy === "shared" ? "shared" : this.settings.randomArmy === "eachOpen" ? "eachOpen" : "each") : null;
+      if (this.randomKind === "shared") {
+        this.armyCounts = Pieces.drawRandomArmy(this.settings, this.rng, "shared");
+        this.armyBy = this.players.map(() => this.armyCounts);
+      } else if (this.randomKind) {
+        this.armyBy = this.players.map(() => Pieces.drawRandomArmy(this.settings, this.rng, "each"));
+      }
       this.customMode = this.settings.armyPreset === "custom" || (this.settings.armyPreset === "legion" && this.settings.specialPieces);
       this.legionMode = this.customMode && this.settings.armyPreset === "legion";
       this._depth = {};
@@ -78,9 +94,17 @@
         // chacun compose son armée (même budget, sans limite de temps), puis on passe au placement
         this.phase = "compose";
         this.comp = this.players.map(() => ({ counts: this._defaultComposition() }));
+        this.drawNotes = [];
+        if (this.rolledMode) { this.drawNotes.push("🎲 Le mode tiré au sort est " + MODE_NAMES[this.rolledMode] + "."); this._pushEvent({ kind: "info", text: this.drawNotes[0] }); }
         this._pushEvent({ kind: "info", text: "Composez vos armées avec le même budget, sans limite de temps. Validez quand vous êtes prêts !" });
       } else {
         this._createArmies();
+        this.drawNotes = [];
+        if (this.rolledMode) this.drawNotes.push("🎲 Le mode tiré au sort est " + MODE_NAMES[this.rolledMode] + ".");
+        if (this.randomKind === "shared") this.drawNotes.push("🎲 Une armée a été tirée au sort, la même pour tous les joueurs.");
+        else if (this.randomKind === "eachOpen") this.drawNotes.push("🎲 Chaque joueur a reçu une armée tirée au sort, différente et visible de tous. La partie peut être déséquilibrée.");
+        else if (this.randomKind) this.drawNotes.push("🎲 Chaque joueur a reçu une armée tirée au sort, différente et secrète. La partie peut être déséquilibrée.");
+        this.drawNotes.forEach((t) => this._pushEvent({ kind: "info", text: t }));
         this._pushEvent({ kind: "info", text: "Les armées se rangent en ordre de bataille. Disposez vos pièces, puis déclarez-vous prêts !" });
       }
     }
@@ -1159,6 +1183,7 @@
 
     _compVisible(viewer, owner) {
       if (this.phase === "compose") return false;
+      if (this.randomKind === "each") return this.phase === "finished" || this.players[owner].team === this.players[viewer].team;
       if (!this.customMode) return true;
       return this.settings.compReveal || this.phase === "finished" || this.players[owner].team === this.players[viewer].team;
     }

@@ -198,6 +198,35 @@
     return finalizeCounts(counts, settings);
   }
 
+  // Armée tirée au sort. "per" est le nombre de points par place, plus il est haut plus l'armée est riche.
+  // Le Roi est toujours là, l'Œuf est ajouté ensuite par finalizeCounts. Les pièces spéciales pèsent un peu moins.
+  function randomCounts(settings, rng, per) {
+    const size = armySizeFor(settings.boardSize);
+    const room = size - 1;
+    const pool = ORDER.filter((id) => id !== "oeuf" && id !== "roi" && (!PIECES[id].special || settings.specialPieces));
+    const cap = (id) => (id === "tarte" ? Math.min(PIECES.tarte.max, Math.max(1, Math.round(room / 6))) : PIECES[id].max);
+    const out = { roi: 1 };
+    let n = 1, cost = PIECES.roi.cost;
+    const target = Math.round(room * per);
+    while (n < room) {
+      const avg = (target - cost) / (room - n);
+      const cands = pool.filter((id) => (out[id] || 0) < cap(id));
+      if (!cands.length) { out.garde = (out.garde || 0) + 1; n++; cost += PIECES.garde.cost; continue; }
+      const w = cands.map((id) => (Math.exp(-Math.pow(PIECES[id].cost - avg, 2) / 20) + 0.03) * (PIECES[id].special ? 0.6 : 1));
+      let r = rng() * w.reduce((a, b) => a + b, 0), pick = cands[cands.length - 1];
+      for (let i = 0; i < cands.length; i++) { r -= w[i]; if (r <= 0) { pick = cands[i]; break; } }
+      out[pick] = (out[pick] || 0) + 1; n++; cost += PIECES[pick].cost;
+    }
+    return out;
+  }
+  // kind "shared" ou "each". En commun l'écart de richesse reste faible, chacun pour soi il peut être net.
+  function drawRandomArmy(settings, rng, kind) {
+    const per = kind === "each" ? 4.3 + rng() * 2.6 : 4.9 + rng() * 1.4;
+    const counts = randomCounts(settings, rng, per);
+    counts.oeuf = 1;
+    return finalizeCounts(counts, settings);
+  }
+
   // Adapte une composition au mode de jeu (pas d'œuf en chasse au roi).
   function finalizeCounts(counts, settings) {
     counts = cloneCounts(counts);
@@ -270,5 +299,5 @@
   }
 
   function bountyValue(type) { const d = PIECES[type]; return d ? Math.max(1, d.cost + (d.mobile ? 1 : 0)) : 0; }
-  return { bountyValue, PIECES, ORDER, HOUSES, ARMIES, LEGION, LEGION_PRESETS, legionSlots, CHAOS_EVENTS, armySizeFor, budgetFor, countsCost, countsTotal, resolveArmy, finalizeCounts, sanitizeCustom };
+  return { bountyValue, PIECES, ORDER, HOUSES, ARMIES, LEGION, LEGION_PRESETS, legionSlots, CHAOS_EVENTS, armySizeFor, budgetFor, countsCost, countsTotal, resolveArmy, finalizeCounts, sanitizeCustom, drawRandomArmy };
 });

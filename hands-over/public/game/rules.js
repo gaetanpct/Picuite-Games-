@@ -52,7 +52,7 @@
       { id: "pacts", label: "Pactes et trahisons", type: "bool", default: false, showIf: { mode: ["classique", "equipes", "tournoi", "chaos", "perso"] }, info: "Deux joueurs peuvent s'allier en secret. L'un peut trahir à la fin de l'épreuve." },
       { id: "gulag", label: "Le Goulag", type: "bool", default: true, info: "Quand plusieurs joueurs perdent ensemble une épreuve, ils se départagent en face à face dans une petite arène. Seul le dernier perdant perd sa main." },
       { id: "ghosts", label: "Fantômes qui hantent", type: "bool", default: true, showIf: { mode: ["perso"] }, info: "Les joueurs éliminés restent dans la partie et gênent un peu les vivants." },
-      { id: "speed", label: "Rythme", type: "chips", default: 1, options: [{ value: 1.4, label: "Tranquille" }, { value: 1, label: "Normal" }, { value: 0.7, label: "Rapide" }], showIf: { mode: ["perso"] }, info: "La durée des épreuves et des pauses." },
+      { id: "speed", label: "Rythme", type: "chips", default: 1, options: [{ value: 1.4, label: "Tranquille" }, { value: 1, label: "Normal" }, { value: 0.7, label: "Rapide" }, { value: "alea", label: "🎲 Aléatoire" }], showIf: { mode: ["perso"] }, info: "La durée des épreuves et des pauses. Aléatoire = chaque épreuve tire son rythme au hasard, tranquille, normal ou rapide." },
     ] },
     { category: "🔊 Ambiance", rules: [
       { id: "sfx", label: "Bruitages", type: "bool", default: true, info: "Rires enregistrés, grincements et sirènes. Chacun peut couper le son dans son menu." },
@@ -68,7 +68,7 @@
       if (r.type === "bool") out[r.id] = !!v;
       else if (r.type === "range") { v = Math.round(Number(v)); if (!isFinite(v)) return; out[r.id] = Math.max(r.min, Math.min(r.max, v)); }
       else if (r.type === "multi") { if (!Array.isArray(v)) return; const ok = valuesOf(r); const m = v.filter((x) => ok.includes(x)); out[r.id] = m.length ? m : ok.slice(0, 1); }
-      else { const ok = valuesOf(r); const want = typeof ok[0] === "number" ? Number(v) : v; if (ok.includes(want)) out[r.id] = want; }
+      else { const ok = valuesOf(r); const want = typeof ok[0] === "number" && isFinite(Number(v)) ? Number(v) : v; if (ok.includes(want)) out[r.id] = want; }
     });
     return out;
   }

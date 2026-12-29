@@ -124,7 +124,7 @@ function beginIntro(room) {
   const g = room.g, s = room.settings;
   g.mod = null;
   if (s.mode === "chaos") {
-    const lvl = s.chaos == null ? 1 : s.chaos; const ok = MODS.filter((m) => !m.move || g.meta.move);
+    let lvl = s.chaos == null ? 1 : s.chaos; if (lvl === "alea") lvl = Math.floor(Math.random() * 3); const ok = MODS.filter((m) => !m.move || g.meta.move);
     if (lvl > 0 && (lvl >= 2 || Math.random() < 0.7)) g.mod = ok[Math.floor(Math.random() * ok.length)];
   }
   g.plays[g.meta.id] = (g.plays[g.meta.id] || 0) + 1; g.lastGame = g.meta.id;

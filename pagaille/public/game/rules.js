@@ -13,7 +13,7 @@
         { value: "competitif", label: "Compétitif", icon: "🏆", desc: "Les règles restent les mêmes à chaque manche, le meilleur gagne." },
         { value: "chaos", label: "Chaotique", icon: "🌪️", desc: "Une surprise tirée au hasard change la manche. Commandes inversées, pieds lourds, vitesse en folie ou points doublés." },
       ] },
-      { id: "chaos", label: "Niveau de chaos", type: "chips", default: 1, options: [{ value: 0, label: "Aucune surprise" }, { value: 1, label: "Souvent" }, { value: 2, label: "À chaque manche" }], showIf: (s) => s.mode === "chaos", info: "Règle la fréquence des surprises du mode chaotique. Avec aucune surprise, le mode chaotique ne change rien." },
+      { id: "chaos", label: "Niveau de chaos", type: "chips", default: 1, options: [{ value: 0, label: "Aucune surprise" }, { value: 1, label: "Souvent" }, { value: 2, label: "À chaque manche" }, { value: "alea", label: "🎲 Aléatoire" }], showIf: (s) => s.mode === "chaos", info: "Règle la fréquence des surprises du mode chaotique. Avec aucune surprise, le mode chaotique ne change rien. Aléatoire = chaque manche tire son niveau au hasard." },
       { id: "board", label: "Plateau surprise entre les manches", type: "bool", default: true, info: "Après chaque manche, chacun avance sur un petit plateau selon son rang. Cadeaux, peaux de banane, échange de score, raton voleur ou foudre sur le premier, de quoi renverser le classement. Un tour complet du plateau rapporte cinq points." },
       { id: "lastDouble", label: "Dernière manche à points doubles", type: "bool", default: true, info: "Pour garder du suspense jusqu'au bout. Les points de la dernière manche comptent double." },
     ] },
@@ -41,7 +41,7 @@
       if (r.type === "bool") out[r.id] = !!v;
       else if (r.type === "range") { v = Number(v); if (!isFinite(v)) return; const st = r.step || 1; v = Math.round(v / st) * st; out[r.id] = Math.max(r.min, Math.min(r.max, v)); }
       else if (r.type === "multi") { const ok = valuesOf(r); out[r.id] = Array.isArray(v) ? v.filter((x) => ok.includes(x)) : r.default.slice(); }
-      else { const ok = valuesOf(r); const want = typeof ok[0] === "number" ? Number(v) : v; if (ok.includes(want)) out[r.id] = want; }
+      else { const ok = valuesOf(r); const want = typeof ok[0] === "number" && isFinite(Number(v)) ? Number(v) : v; if (ok.includes(want)) out[r.id] = want; }
     });
     if (!out.games.length) out.games = Cat.ids.slice();
     // réglages fixes, plus proposés dans le salon. La difficulté de la Course des fous est tirée à chaque manche entre normal et costaud

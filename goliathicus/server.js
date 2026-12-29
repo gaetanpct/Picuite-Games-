@@ -123,6 +123,7 @@ function startGame(room) {
   room.deadline = null;
   room.setupArmed = false;
   sysChat(room, room.engine.phase === "compose" ? "🛠️ Composez vos armées, sans limite de temps." : "⚔️ La partie commence ! Disposez vos armées.");
+  (room.engine.drawNotes || []).forEach((t) => sysChat(room, t));
   broadcastRoom(room);
   afterEngineChange(room);
 }

@@ -21,7 +21,9 @@ class Match {
   constructor(room, opts) {
     this.room = room; this.s = room.settings; this.rng = rngOf(opts && opts.seed ? opts.seed : Math.floor(Math.random() * 1e9));
     this.T = 0; this.phase = "idle"; this.i = -1; this.total = this.s.rounds; this.over = false;
-    this.life = Rules.LIFE[this.s.life] || 17; this.opt = { boost: !!this.s.boost, jumps: Rules.JUMPS[this.s.jumps] === undefined ? -1 : Rules.JUMPS[this.s.jumps], shrink: true, go: 0 };
+    // les réglages de la manche sont fixés à chaque départ de manche, ceux marqués au hasard sont tirés alors
+    this.pl = Rules.plan(this.s, () => 0.5); this.life = this.pl.life; this.opt = { boost: true, jumps: -1, shrink: true, go: 0 };
+    this.pk = []; this.pkId = 0; this.pkNext = 0;
     this.bikes = room.players.map((p, idx) => ({
       id: p.id, idx, p, name: p.name, color: p.color, isBot: p.isBot, level: p.level || "moyen",
       bike: S.newBike(0, 0, 0), alive: false, place: 0, ring: new Array(256).fill(null), lastCode: 1, lastTick: -1, late: 0, lateSent: 0, auto: false, bot: null,
@@ -32,26 +34,34 @@ class Match {
   }
   humansLeft() { return this.bikes.filter((B) => !B.isBot && !B.p.left).length; }
   startRound() {
-    this.i++; this.arena = Ar.byId(this.pickArena()); this.trails.clear(); this.pending = []; this.ev = [];
+    this.i++;
+    // les réglages de cette manche, avec les tirages au sort
+    const pl = Rules.plan(this.s, this.rng); this.pl = pl; this.arena = Ar.forRound(this.pickArena(pl.style), pl.size, pl.vm);
+    this.life = pl.life; this.trails = new S.Trails(this.life); this.pending = []; this.ev = []; this.pk = []; this.pkId = 0;
+    this.opt = { boost: pl.boost, jumps: pl.jumps, shrink: true, go: 0, zs: pl.zs, zd: pl.zd, zm: Rules.zoneMin(this.arena), pk: this.pk };
     const sp = Ar.spawns(this.arena, this.bikes.length);
     const order = this.bikes.map((_, k) => k); for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(this.rng() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
     this.bikes.forEach((B, k) => {
-      const s = sp[order[k]]; B.bike = S.newBike(s.x, s.z, s.h); B.alive = true; B.place = 0; B.pts = []; B.ring.fill(null); B.lastCode = 1; B.late = 0; B.lateSent = 0; B.deathTick = 0;
+      const s = sp[order[k]]; B.bike = S.newBike(s.x, s.z, s.h, S.P.V0 * pl.vm); B.alive = true; B.place = 0; B.pts = []; B.ring.fill(null); B.lastCode = 1; B.late = 0; B.lateSent = 0; B.deathTick = 0;
       if (B.bot) { B.bot.opt = null; B.bot.first = false; B.bot.born = this.T + INTRO + COUNT; B.bot.nextAt = this.T + INTRO + COUNT + (B.idx % 6); }
       if (B.p && !B.isBot && !B.p.connected) B.auto = true;
     });
     this.go = this.T + INTRO + COUNT; this.opt.go = this.go; this.phase = "intro"; this.res = null;
+    const cfg = Rules.BONUS[pl.bonus]; this.pkNext = cfg ? this.go + Math.round(60 * (9 + this.rng() * cfg.every * 0.4)) : 1e12;
     this.bikes.forEach((B) => { if (!B.bot && B.auto) B.bot = Bot.make("moyen", this.rng, B.idx); });
     toAll(this.room, "dl:round", this.roundMsg());
   }
-  pickArena() {
-    const ids = this.s.arenas.filter((a) => Ar.IDS.includes(a)); const pool = ids.length ? ids : Ar.IDS;
+  pickArena(style) {
+    const pool = Rules.pool(this.s, style);
     let id = pool[Math.floor(this.rng() * pool.length)]; if (pool.length > 1 && id === this.lastArena) id = pool[(pool.indexOf(id) + 1) % pool.length]; this.lastArena = id; return id;
   }
   roundMsg() {
-    return { i: this.i, total: this.total, arena: this.arena.id, go: this.go, T: this.T, ms: Date.now(), life: this.life, boost: !!this.s.boost, jumps: this.opt.jumps, sh: 1, double: !!(this.s.finalDouble && this.i === this.total - 1 && this.total > 1),
+    const pl = this.pl, o = this.opt;
+    return { i: this.i, total: this.total, arena: this.arena.id, go: this.go, T: this.T, ms: Date.now(), life: this.life, boost: !!o.boost, jumps: o.jumps, sh: 1, double: !!(this.s.finalDouble && this.i === this.total - 1 && this.total > 1),
+      sz: pl.size, vm: pl.vm, zs: o.zs, zd: o.zd, zm: o.zm, bn: pl.bonus, rnd: pl.rnd, rd: { speed: pl.speed, size: pl.size, shrink: pl.shrink, life: pl.lifeId, jumps: pl.jumpsId, boost: pl.boostId, bonus: pl.bonus, style: pl.style }, pk: this.pkList(),
       players: this.bikes.map((B) => ({ id: B.id, idx: B.idx, name: B.name, color: B.color, isBot: B.isBot, st: S.packBike(B.bike) })), scores: this.bikes.map((B) => B.total) };
   }
+  pkList() { return this.pk.map((p) => [p.id, p.k, p.x, p.z, p.y]); }
   getCode(B) {
     const e = B.ring[this.T & 255];
     if (e && e.t === this.T) { B.lastCode = e.c & 19; return e.c; }
@@ -92,6 +102,51 @@ class Match {
     else if (this.phase === "end" && this.T >= this.endAt) { if (this.i + 1 >= this.total || !humansAlive(this)) this.finish(); else this.startRound(); }
     if (this.T % SNAP === 0) this.sendSnaps();
   }
+  // ---------- les bonus à ramasser ----------
+  // Le serveur seul décide où et quand un bonus apparaît et qui le ramasse. Les navigateurs reçoivent la liste à chaque état.
+  // Trois sortes, 0 le turbo, 1 le fantôme, 2 le bouclier. Leurs effets passent par l'état de la moto (bst, gh, sh), que le navigateur rejoue comme le serveur.
+  pickups(dying) {
+    const cfg = Rules.BONUS[this.pl.bonus]; if (!cfg) return;
+    const T = this.T, A = this.arena, o = this.opt; const zf = S.zoneAt(o, T);
+    // disparition, hors de la zone ou trop ancien
+    const n0 = this.pk.length; this.pk = this.pk.filter((p) => T - p.t0 < 60 * 28 && Math.abs(p.x) < A.hx * zf - 4 && Math.abs(p.z) < A.hz * zf - 4); if (this.pk.length !== n0) o.pk = this.pk;
+    // ramassage par les motos qui survivent à ce pas
+    if (this.pk.length) {
+      const out = new Set(dying.map((d) => d.B.idx));
+      this.bikes.forEach((B) => {
+        if (!B.alive || out.has(B.idx)) return; const b = B.bike;
+        for (let k = this.pk.length - 1; k >= 0; k--) {
+          const p = this.pk[k]; const dx = b.x - p.x, dz = b.z - p.z; if (dx * dx + dz * dz > 2.9 * 2.9 || Math.abs(b.y - p.y) > 2.4) continue;
+          if (p.k === 0) b.bst = Math.max(b.bst, 1.3); else if (p.k === 1) b.gh = Math.max(b.gh, 3); else b.sh = 1;
+          this.ev.push({ e: "pick", i: B.idx, k: p.k, id: p.id, x: round3(p.x), y: round3(p.y), z: round3(p.z), tk: T });
+          this.pk.splice(k, 1); o.pk = this.pk;
+        }
+      });
+    }
+    // apparition
+    if (T >= this.pkNext && this.pk.length < cfg.max) {
+      const p = this.placePickup(zf); if (p) { this.pk.push(p); o.pk = this.pk; }
+      this.pkNext = T + Math.round(60 * cfg.every * (0.6 + 0.8 * this.rng()));
+    } else if (T >= this.pkNext) this.pkNext = T + 60 * 4;
+  }
+  placePickup(zf) {
+    const A = this.arena, rng = this.rng; const live = this.bikes.filter((B) => B.alive);
+    const free = (x, z) => this.pk.every((q) => Math.hypot(q.x - x, q.z - z) > 26) && live.every((B) => Math.hypot(B.bike.x - x, B.bike.z - z) > 16);
+    const inZone = (x, z) => Math.abs(x) < A.hx * zf - 10 && Math.abs(z) < A.hz * zf - 10;
+    const kind = () => { const r = rng(); return r < 0.35 ? 0 : r < 0.65 ? 1 : 2; };
+    let pos = null;
+    if (A.spots.length && rng() < (A.style === "arcade" ? 0.65 : 0.3)) {
+      const ok = A.spots.filter((q) => inZone(q.x, q.z) && free(q.x, q.z)); if (ok.length) pos = ok[Math.floor(rng() * ok.length)];
+    }
+    for (let tries = 0; !pos && tries < 40; tries++) {
+      const x = (rng() * 2 - 1) * (A.hx * zf - 12), z = (rng() * 2 - 1) * (A.hz * zf - 12);
+      if (!free(x, z)) continue;
+      if (A.surfaces.some((s) => Math.abs(x - s.x) < s.w / 2 + 3.5 && Math.abs(z - s.z) < s.d / 2 + 3.5)) continue;
+      pos = { x, z, y: 0 };
+    }
+    if (!pos) return null;
+    return { id: ++this.pkId, k: kind(), x: round3(pos.x), z: round3(pos.z), y: pos.y, t0: this.T };
+  }
   simulate() {
     const T = this.T, A = this.arena; const live = this.bikes.filter((B) => B.alive);
     const view = this.bikes.map((B) => { const v = S.cloneBike(B.bike); v.idx = B.idx; v.alive = B.alive; return v; });
@@ -118,9 +173,12 @@ class Match {
     const dying = [];
     live.forEach((B) => {
       const s = this.trails.hit(B.idx, prev[B.idx][0], prev[B.idx][1], B.bike, T, !(B.isBot || B.auto));
-      if (s) dying.push({ B, why: "trail", by: s.o });
+      // un bouclier absorbe une traînée, puis un court moment de fantôme laisse la moto sortir du mur de lumière
+      if (s && B.bike.sh > 0) { B.bike.sh = 0; B.bike.gh = 1; this.ev.push({ e: "shield", i: B.idx, x: round3(B.bike.x), y: round3(B.bike.y), z: round3(B.bike.z), tk: T }); }
+      else if (s) dying.push({ B, why: "trail", by: s.o });
       else if (B.bike.stuck >= S.P.STUCK) dying.push({ B, why: "stuck", by: -1 });
     });
+    this.pickups(dying);
     if (dying.length) {
       const aliveBefore = live.length; const place = Math.max(1, aliveBefore - dying.length + 1);
       dying.forEach((d) => {
@@ -155,7 +213,7 @@ class Match {
   finish() { this.over = true; this.phase = "over"; toAll(this.room, "dl:over", { standings: this.standings(), history: this.history }); }
   snapFor(B) {
     const bikes = this.bikes.map((x) => S.packBike(x.bike));
-    const o = { T: this.T, ms: Date.now(), b: bikes, tp: this.pending, ev: this.ev, ph: this.phase };
+    const o = { T: this.T, ms: Date.now(), b: bikes, tp: this.pending, ev: this.ev, ph: this.phase, pk: this.pkList() };
     if (B) { o.ack = B.lastTick; o.late = B.late; }
     return o;
   }

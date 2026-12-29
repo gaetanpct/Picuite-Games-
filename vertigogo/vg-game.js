@@ -86,7 +86,7 @@ function prepared(room, r) {
   });
   // cordées, dans l'ordre du salon
   g.mate = {}; if (g.mode === "corde") { const ids = room.players.map((p) => p.id); for (let i = 0; i + 1 < ids.length; i += 2) { g.mate[ids[i]] = ids[i + 1]; g.mate[ids[i + 1]] = ids[i]; } }
-  if (g.mode === "lave") { const s = room.settings; g.lava = { y0: -4, delay: Rules.LAVA_DELAY, v: +((C.summitTop + 4) / (Rules.LAVA[s.lavaSpeed] || 420)).toFixed(4) }; }
+  if (g.mode === "lave") { const s = room.settings; let ls = s.lavaSpeed; if (ls === "alea") { ls = ["lente", "normale", "rapide"][Math.floor(Math.random() * 3)]; g.api.sysChat(room, "🎲 Vitesse de la lave tirée au sort, " + ls + "."); } g.lava = { y0: -4, delay: Rules.LAVA_DELAY, v: +((C.summitTop + 4) / (Rules.LAVA[ls] || 420)).toFixed(4) }; }
   g.ready = true; g.phase = "count"; g.tCount = Date.now() + COUNT * 1000; g.tStart = g.tCount;
   toAll(room, "v:course", courseMsg(room)); toAll(room, "v:phase", { p: "count", n: COUNT }); toAll(room, "v:rank", rankMsg(room));
   g.timer = setInterval(() => { try { loop(room); } catch (e) { console.error("vertigogo loop", e); } }, 8); if (g.timer.unref) g.timer.unref();

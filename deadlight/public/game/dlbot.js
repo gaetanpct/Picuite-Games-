@@ -16,10 +16,10 @@
   // vor le poids du territoire, atk celui de l'attaque, ver le nombre d'attaques vérifiées par simulation,
   // react le temps de réaction supposé de l'adversaire, set le jeu de manœuvres (0 simple, 1 large, 2 complet)
   const LV = {
-    debutant: { horizon: 48, every: 12, err: 0.3, vor: 0, atk: 0, ver: 0, dodge: 0.5, jump: 0.3, boost: 0, acc: 0, react: 24, edge: 0.8, set: 0 },
-    moyen: { horizon: 64, every: 8, err: 0.1, vor: 0.6, atk: 0.35, ver: 0, dodge: 0.85, jump: 0.8, boost: 0, acc: 0.1, react: 16, edge: 1, set: 1 },
-    champion: { horizon: 86, every: 4, err: 0.008, vor: 1, atk: 0.85, ver: 1, dodge: 1, jump: 1, boost: 0.5, acc: 1, react: 12, edge: 1, set: 2 },
-    prodige: { horizon: 96, every: 3, err: 0, vor: 1.15, atk: 1.25, ver: 2, dodge: 1, jump: 1, boost: 1, acc: 1, react: 8, edge: 1.1, set: 2 },
+    debutant: { horizon: 48, every: 12, err: 0.3, vor: 0, atk: 0, ver: 0, dodge: 0.5, jump: 0.3, boost: 0, acc: 0, react: 24, edge: 0.8, set: 0, pk: 0.3 },
+    moyen: { horizon: 64, every: 8, err: 0.1, vor: 0.6, atk: 0.35, ver: 0, dodge: 0.85, jump: 0.8, boost: 0, acc: 0.1, react: 16, edge: 1, set: 1, pk: 0.6 },
+    champion: { horizon: 86, every: 4, err: 0.008, vor: 1, atk: 0.85, ver: 1, dodge: 1, jump: 1, boost: 0.5, acc: 1, react: 12, edge: 1, set: 2, pk: 0.9 },
+    prodige: { horizon: 96, every: 3, err: 0, vor: 1.15, atk: 1.25, ver: 2, dodge: 1, jump: 1, boost: 1, acc: 1, react: 8, edge: 1.1, set: 2, pk: 1 },
   };
 
   // manœuvres, une suite de phases (direction, nombre de pas), puis tout droit. j est le pas où l'on saute, moins un pour aucun saut.
@@ -71,7 +71,7 @@
     all.forEach((e) => {
       if (!e.alive) return;
       const b = S.cloneBike(e); b.air = !!e.air; b.alive = true; const xs = new Float32Array(HP + 1), zs = new Float32Array(HP + 1), ys = new Float32Array(HP + 1);
-      xs[0] = b.x; zs[0] = b.z; ys[0] = b.y; inp.s = 0; inp.j = false; inp.b = false; inp.a = b.sp > P.V0 + 1 && b.bst <= 0;
+      xs[0] = b.x; zs[0] = b.z; ys[0] = b.y; inp.s = 0; inp.j = false; inp.b = false; inp.a = b.sp > P.V0 * (ar.vm || 1) + 1 && b.bst <= 0;
       for (let k = 1; k <= HP; k++) { S.stepBike(b, inp, ar, base + k, null); xs[k] = b.x; zs[k] = b.z; ys[k] = b.y; }
       list.push({ idx: e.idx, xs, zs, ys, bike: e });
     });
@@ -172,6 +172,16 @@
       const tr = territory(cx.sh, cx.ar, r.ex, r.ez); const vf = lv.vor / (1 + 0.3 * (cx.ag - 1)); s += vf * Math.min(260, tr) * 0.4;
       if (tr < 110) s -= lv.vor * (110 - tr) * 2.5;
     }
+    // les bonus à ramasser, un petit appel vers le plus proche tant que la trajectoire reste sûre
+    if (!r.dead && cx.pk && lv.pk > 0) {
+      const pl = POOL[r.slot]; let gain = 0;
+      for (let i = 0; i < cx.pk.length; i++) {
+        const p = cx.pk[i]; if (Math.hypot(p.x - cx.me.x, p.z - cx.me.z) > 110) continue; let best = 1e9;
+        for (let k = 0; k <= r.k; k += 2) { if (Math.abs(pl.y[k] - p.y) > 2.2) continue; const dx = pl.x[k] - p.x, dz = pl.z[k] - p.z; const d2 = dx * dx + dz * dz; if (d2 < best) best = d2; }
+        if (best < 1e9) { const d = Math.sqrt(best); const g = d < 2.5 ? 1.5 : Math.max(0, 1 - d / 55); if (g > gain) gain = g; }
+      }
+      s += lv.pk * 45 * gain;
+    }
     r.danger = 0;
     if (lv.dodge > 0 || lv.atk > 0) scan(cx, r);
     if (lv.dodge > 0 && r.dangerK < 1e8 && !(r.dead && r.deadK < r.dangerK)) r.danger = lv.dodge * r.dangerW * (130 + 330 * (1 - r.dangerK / H));
@@ -200,7 +210,7 @@
     const opts = canJ ? EVADE.concat(EVADE_J) : EVADE; let ok = 0;
     for (let oi = 0; oi < opts.length; oi++) {
       const o = opts[oi]; const c = S.cloneBike(eb0); c.air = !!eb0.air; c.alive = true; let alive = true;
-      const ea = eb0.sp > P.V0 + 1;
+      const ea = eb0.sp > P.V0 * (ar.vm || 1) + 1;
       for (let i = 0; i < He; i++) {
         const t = i - RT; eInp.s = t < 0 ? 0 : phaseS(o, t); eInp.j = o.j >= 0 && t === o.j; eInp.a = ea; eInp.b = false;
         const px = c.x, pz = c.z; S.stepBike(c, eInp, ar, tick + i + 1, opt);
@@ -245,7 +255,7 @@
     const all = others.slice(); all.push({ idx: B.id, x: me.x, z: me.z, h: me.h, y: me.y, sp: me.sp, w: me.w, air: me.air, alive: true, jcd: me.jcd, bcd: me.bcd, bst: me.bst, jn: me.jn, vy: me.vy, vyg: me.vyg, stuck: me.stuck });
     const sh = shared(ar, trails, tick, all); prepE(sh, B.id);
     let nAl = 0; others.forEach((e) => { if (e.alive) nAl++; });
-    const cx = { me, ar, trails, tick, opt, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 3 : 1, 1 + Math.min(4, Math.max(0, ((tick - (B.born || 0)) / 60 - 2) / 4))) };
+    const cx = { me, ar, trails, tick, opt, pk: opt && opt.pk && opt.pk.length ? opt.pk : null, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 3 : 1, 1 + Math.min(4, Math.max(0, ((tick - (B.born || 0)) / 60 - 2) / 4))) };
     { let bd = 1e9; sh.list.forEach((e) => { if (e.idx === B.id) return; const d = Math.hypot(e.xs[0] - me.x, e.zs[0] - me.z); if (d < bd) { bd = d; cx.near = e; } }); }
     const canJump = me.jcd <= 0 && !me.air && !(opt && opt.jumps >= 0 && me.jn >= opt.jumps);
     const res = []; let slot = 0;
