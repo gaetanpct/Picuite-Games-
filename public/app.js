@@ -25,14 +25,14 @@
   function soon() {
     return el("article", { class: "game soon" },
       el("div", { class: "game-top" }, el("div", { class: "qmark", "aria-hidden": "true" }, "?"),
-        el("div", {}, el("h3", {}, "Le prochain jeu"), el("p", { class: "tagline" }, "Une place est gardée sur la table."))),
-      el("div", { class: "game-body" }, el("p", { class: "pitch" }, "Reviens de temps en temps, d'autres jeux arrivent.")));
+        el("div", {}, el("h3", {}, "Le prochain jeu"), el("p", { class: "tagline" }, "Bientôt."))),
+      el("div", { class: "game-body" }));
   }
 
   fetch("api/games").then((r) => r.json()).then((games) => {
     const grid = document.getElementById("grid");
     grid.textContent = "";
-    const sub = document.getElementById("sub"); if (sub) sub.textContent = games.length + " jeux à lancer entre amis, d'autres arrivent.";
+    const sub = document.getElementById("sub"); if (sub) sub.textContent = games.length + " jeux entre amis.";
     games.forEach((g, i) => grid.appendChild(card(g, i)));
     grid.appendChild(soon());
     const pick = document.getElementById("pick");

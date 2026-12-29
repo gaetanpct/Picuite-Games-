@@ -12,6 +12,6 @@ const FILES = [
   "72_ages_et_reactions.js",
   "80_metiers_scene.js",
   "81_metiers_sport.js",
-  "82_metiers_bureau.js", "83_metiers_terrain.js", "84_metiers_ombre.js",
+  "82_metiers_bureau.js", "83_metiers_terrain.js", "84_metiers_ombre.js", "85_echelons.js", "86_retard.js",
 ];
 FILES.forEach((f) => require(path.join(__dirname, f)));

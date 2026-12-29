@@ -295,6 +295,11 @@ class Game {
     if (this.age > capAge || this.age > 111) return this._finishGame(this.age > 111 ? "age" : "cap");
     this.alivePlayers().forEach((p) => {
       p.age = this.age;
+      if (p.prison && p.job && !/prison|détenu/i.test(p.job.title || "")) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "prison" }); p.job = null; } // garde-fou, un détenu n'a pas son ancien poste
+      { const PO0 = require("./pouvoir"); // garde-fou, un ministre ou un président a toujours son poste, et un retraité n'a plus de mandat
+        if (PO0.holdsTop(p) && p.retired) PO0.leave(this, p, "fin");
+        else if (PO0.holdsTop(p) && !p.job && !p.prison && PO0.OFFICES[p.pol.office].job !== undefined) { try { require("./fx").hire(p, "politique", PO0.OFFICES[p.pol.office].job); } catch (e) { /* métier absent */ } } }
+      if (p.flags.cherche16 && p.age >= 16) { delete p.flags.cherche16; if (!p.job && !p.retired && !p.prison) p.forced.push({ id: "sys:jobhunt" }); }
       p.plan = null; p.draft = null; p.ready = false; p.scene = null; p.eventsDone = false; p.report = null;
       RC.newYear(p);
       p.botAt = this.now() + 300 + Math.floor(this.rng() * 900) * this.timeScale;
@@ -863,8 +868,10 @@ class Game {
         p.queue.splice(i, 1);
         const e = kit.byId[q.id];
         if (!e) continue;
-        if (e.need && !C.check(p, e.need, this)) continue;
-        if (p.prison && !(e.need && e.need.prison) && !e.anywhere) continue;
+        // une décision à retardement n'est jamais perdue, si elle tombe en prison ou hors condition elle est repoussée d'un an, et abandonnée proprement après dix reports
+        const report = () => { if (!/^retard_.*_fin$/.test(q.id)) return; q.tries = (q.tries || 0) + 1; if (q.tries <= 10) { q.at = p.age + 1; p.queue.push(q); } else delete p.flags[q.id.replace(/_fin$/, "")]; };
+        if (e.need && !C.check(p, e.need, this)) { report(); continue; }
+        if (p.prison && !(e.need && e.need.prison) && !e.anywhere) { report(); continue; }
         return { e, saved: q.slots, because: q.because || null };
       }
     }
@@ -931,6 +938,7 @@ class Game {
           const name = f.id.slice(4);
           if (!sys[name]) throw new Error("scène système inconnue " + f.id);
           if (name === "jobhunt" && (p.job || p.retired || p.prison)) continue;
+          if (name === "jobhunt" && p.age < 16) { p.flags.cherche16 = 1; continue; }
           if (name === "jobswitch" && (!p.job || p.prison)) continue;
           if (name === "startup" && (p.prison || p.cash < 1000)) continue;
           picked = { e: sys[name](this, p, f.vals || {}) };
@@ -1051,6 +1059,7 @@ class Game {
     p.journal.push({ age: p.age, text, ic: sc.ic, tag: (sc.tags && sc.tags[0]) || null });
     p.yearLog.push(text); RC.consume(p.yearLog);
     RC.sceneCard(this, p, sc, text, chips, C.netWorth(p) - n0); RC.cause(prevCause);
+    require("./histoire").choice(this, p, sc, ch, C.netWorth(p) - n0);
     if (death) { p.chainNext = null; p.eventsLeft = 0; p.forced = []; }
   }
 
@@ -1240,9 +1249,11 @@ class Game {
     rep.cash = Math.round(p.cash); rep.debt = Math.round(p.debt);
     rep.stats = {};
     Object.keys(p.stats).forEach((k) => { rep.stats[k] = { v: Math.round(p.stats[k]), d: Math.round(p.stats[k]) - Math.round(st0[k]) }; });
+    const prevNet = p.wealthHistory.length ? p.wealthHistory[p.wealthHistory.length - 1].net : rep.netBefore;
     p.wealthHistory.push({ age: p.age, net: rep.netAfter });
     p.life.income += rep.income || 0; p.life.expenses += rep.expenses || 0;
     RC.finish(p, rep);
+    require("./histoire").yearEnd(this, p, rep, prevNet);
     this.curRep = null;
     RC.cause("auto");
     p.report = rep;
@@ -1286,7 +1297,8 @@ class Game {
     const s0 = RC.open(p), l0 = rep.lines.length, cat = RC.causeOfProject(pr, second);
     const prev = RC.cause(cat);
     try { this._runProject0(p, pr, rep, second); } finally { RC.cause(prev); }
-    RC.card(this, p, rep, s0, l0, { cat, t: pr.l || "Une année tranquille", ic: pr.ic });
+    const pcard = RC.card(this, p, rep, s0, l0, { cat, t: pr.l || "Une année tranquille", ic: pr.ic });
+    if (pcard) require("./histoire").project(this, p, pr, pcard);
   }
 
   _runProject0(p, pr, rep, second) {
@@ -1384,7 +1396,7 @@ class Game {
     const rng = this.rng;
     p.dirtySpent = 0; p.launderedFacade = 0;
     // salaire ou pension
-    if (p.job && !p.prison && R.TRACKS[p.job.track].maxAge && p.age > R.TRACKS[p.job.track].maxAge) {
+    if (p.job && !p.prison && R.TRACKS[p.job.track].maxAge && p.age > R.TRACKS[p.job.track].maxAge && !require("./pouvoir").holdsTop(p)) {
       const T0 = R.TRACKS[p.job.track];
       p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "fin de carrière" });
       rep.lines.push("🏁 Ta carrière de " + p.job.title.toLowerCase() + " s'achève, le corps ne suit plus. Il faut se réinventer.");

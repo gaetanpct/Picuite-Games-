@@ -144,6 +144,7 @@
     const shift = cx.tick - cx.sh.base, HP = cx.sh.HP;
     for (let li = 0; li < cx.sh.list.length; li++) {
       const e = cx.sh.list[li]; if (e.idx === cx.id) continue;
+      const mate = !!(cx.mates && cx.mates[e.idx]);
       if (Math.hypot(e.xs[0] - cx.me.x, e.zs[0] - cx.me.z) > 120) continue;
       const jm = Math.min(HP - shift, r.k + 80);
       for (let k = 3; k <= r.k; k += 3) {
@@ -155,7 +156,7 @@
           const dt = j - k;
           if (dt <= -GR) { if (k < dangerK) { dangerK = k; dangerW = 0.85; } }
           else if (dt < GR + 2) { if (k < dangerK) { dangerK = k; dangerW = 0.45; } }
-          else if (!atk || dt < atk.dt) atk = { dt, k, e };
+          else if (!mate && (!atk || dt < atk.dt)) atk = { dt, k, e };
         }
       }
     }
@@ -254,9 +255,11 @@
     const gov = B.gov || 1;
     const all = others.slice(); all.push({ idx: B.id, x: me.x, z: me.z, h: me.h, y: me.y, sp: me.sp, w: me.w, air: me.air, alive: true, jcd: me.jcd, bcd: me.bcd, bst: me.bst, jn: me.jn, vy: me.vy, vyg: me.vyg, stuck: me.stuck });
     const sh = shared(ar, trails, tick, all); prepE(sh, B.id);
-    let nAl = 0; others.forEach((e) => { if (e.alive) nAl++; });
-    const cx = { me, ar, trails, tick, opt, pk: opt && opt.pk && opt.pk.length ? opt.pk : null, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 3 : 1, 1 + Math.min(4, Math.max(0, ((tick - (B.born || 0)) / 60 - 2) / 4))) };
-    { let bd = 1e9; sh.list.forEach((e) => { if (e.idx === B.id) return; const d = Math.hypot(e.xs[0] - me.x, e.zs[0] - me.z); if (d < bd) { bd = d; cx.near = e; } }); }
+    // en 2 contre 2, le pilote n'attaque pas son allié, et ne compte que les adversaires pour savoir s'il en reste peu
+    const mates = B.team >= 0 ? {} : null; if (mates) others.forEach((e) => { if (e.team === B.team) mates[e.idx] = true; });
+    let nAl = 0; others.forEach((e) => { if (e.alive && !(mates && mates[e.idx])) nAl++; });
+    const cx = { mates, me, ar, trails, tick, opt, pk: opt && opt.pk && opt.pk.length ? opt.pk : null, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 3 : 1, 1 + Math.min(4, Math.max(0, ((tick - (B.born || 0)) / 60 - 2) / 4))) };
+    { let bd = 1e9; sh.list.forEach((e) => { if (e.idx === B.id || (mates && mates[e.idx])) return; const d = Math.hypot(e.xs[0] - me.x, e.zs[0] - me.z); if (d < bd) { bd = d; cx.near = e; } }); }
     const canJump = me.jcd <= 0 && !me.air && !(opt && opt.jumps >= 0 && me.jn >= opt.jumps);
     const res = []; let slot = 0;
     SET[lv.set].forEach((o) => { const r = run(cx, o, false, false, slot++); score(cx, r); res.push(r); });

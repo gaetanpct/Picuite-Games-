@@ -686,3 +686,28 @@ html { background: #f3e9cf; }
 .dcard .dc-c { font-size: .82rem; opacity: .75; margin-top: 2px; }
 .dcard .dc-x { margin-top: 4px; font-size: .9rem; line-height: 1.35; }
 .dcard .chips { margin-top: 6px; }
+
+/* la courbe de vie du récap */
+.lifecurve { margin: 12px 0 4px; }
+.lcstory { font-size: 1.02rem; font-weight: 700; line-height: 1.4; margin: 6px 0 10px; }
+.lckeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.lckey { background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 8px 10px; text-align: center; }
+.lckey .k { font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.lckey .v { font-family: var(--head); font-size: clamp(1.1rem, 4.2vw, 1.7rem); line-height: 1.15; }
+.lckey .s { font-size: .78rem; color: var(--muted); }
+.lckey.good .v { color: var(--good); } .lckey.bad .v { color: var(--bad); }
+.lifecurve svg.lifecurve { width: 100%; height: auto; display: block; }
+.lcm { cursor: pointer; outline: none; }
+.lcm.hot circle:nth-of-type(2) { stroke: #14213d; stroke-width: 3.2; }
+.lcleg { display: grid; gap: 4px; }
+.lcrow { display: grid; grid-template-columns: 26px 52px 1fr auto auto; gap: 8px; align-items: center; font-size: .9rem; padding: 4px 6px; border-radius: 8px; border-bottom: 1px dashed rgba(20,33,61,.2); }
+.lcrow.hot { background: rgba(201,162,39,.2); }
+.lcrow.big .lctxt { font-weight: 800; }
+.lcbadge { width: 24px; height: 24px; border-radius: 50%; color: #fff; font-weight: 800; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; }
+.lcage { font-weight: 800; }
+.lckind { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.lcval { font-weight: 800; min-width: 54px; text-align: right; }
+@media (max-width: 560px) {
+  .lcrow { grid-template-columns: 26px 46px 1fr auto; }
+  .lcrow .lckind { display: none; }
+}

@@ -46,6 +46,7 @@ module.exports = function createRoomKit(server, prefix, game) {
       players: room.players.map((p, seat) => ({
         id: p.id, seat, name: p.name, color: p.color, isBot: p.isBot, level: p.level, ready: p.ready,
         connected: p.connected, you: p.token === forToken, left: !!p.left,
+        ...(game.publicPlayer ? game.publicPlayer(p, room) : null),
       })),
     };
   }
@@ -250,6 +251,7 @@ module.exports = function createRoomKit(server, prefix, game) {
       if (room.players.length < game.minPlayers) return toast(game.minPlayers <= 1 ? "Il faut au moins un joueur." : "Il faut au moins " + game.minPlayers + " joueurs" + (game.noBots ? ", invite des amis avec le code." : ", tu peux ajouter un bot."));
       if (room.players.some((p) => !p.isBot && !p.ready && p.token !== ctx.token)) return toast("Tous les joueurs ne sont pas prêts.");
       room.settings = game.normalize(room.settings, room.players.length);
+      if (game.checkStart) { const refus = game.checkStart(room); if (refus) return toast(refus); }
       room.status = "game";
       room.players.forEach((p) => { p.left = false; });
       game.start(room, api);

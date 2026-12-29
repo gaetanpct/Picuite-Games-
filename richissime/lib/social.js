@@ -720,6 +720,8 @@ function yearEnd(g) {
 }
 function breakUp(g, p, q, married) {
   p.partner = null; q.partner = null;
+  // un amoureux rencontré pendant le couple de joueurs ne doit pas rester seul en couple avec personne
+  [p, q].forEach((x) => (x.npcs || []).forEach((n) => { if (n.alive && (n.kind === "partner" || n.kind === "spouse")) { n.kind = "ex"; n.close = Math.min(n.close, 10); } }));
   { const bb = SK.bond(g, p.seat, q.seat); delete bb.tags.couple; bb.tags.ex = g.round; } SK.touch(g, p.seat, q.seat, { aff: -12, riv: married ? 22 : 14 });
   [p, q].forEach((x) => { x.stats.bonheur = C.clamp(x.stats.bonheur - (married ? 12 : 7), 0, 100); });
   if (married) { p.mem.divorces++; q.mem.divorces++; }
@@ -908,16 +910,21 @@ function planGroup(g) {
   });
   // le catalogue d'événements collectifs, sans répétition rapprochée
   g.groupSeen = g.groupSeen || {};
-  let evs = GK.LIST.filter((e) => age >= e.ages[0] && age <= e.ages[1] && (!e.mature || g.settings.mature) && alive.length >= e.min);
+  // une scène liée à une relation (ennemis jurés, ex, créancier, alliés, guerre, vente d'État...) n'existe que si cette relation existe dans la partie
+  let evs = GK.LIST.filter((e) => age >= e.ages[0] && age <= e.ages[1] && (!e.mature || g.settings.mature) && alive.length >= e.min && (!e.rel || !!GK.REL[e.rel](g, alive)));
   const fresh = evs.filter((e) => g.groupSeen[e.id] === undefined || g.round - g.groupSeen[e.id] > 18);
   if (fresh.length) evs = fresh;
+  // ces scènes sont rares par nature, elles passent donc plus souvent quand elles sont possibles
+  { const relEvs = evs.filter((e) => e.rel); if (relEvs.length && g.rng() < 0.4) evs = relEvs; }
   if (!kinds.length && !evs.length) return false;
   const useEv = evs.length && (!kinds.length || g.rng() < 0.75);
   let kind, d, skin, ev = null;
   if (useEv) { ev = pick(g.rng, evs); kind = "ev"; d = { max: ev.max, min: ev.min, role: !!GK.ARCH[ev.a].role }; skin = { t: ev.t, ic: ev.ic }; g.groupSeen[ev.id] = g.round; }
   else { kind = pick(g.rng, kinds); d = GROUPS[kind]; skin = pick(g.rng, d.skins); }
   let seats = alive.map((p) => p.seat);
-  if (kind === "dilemma") seats = seats.sort(() => g.rng() - 0.5).slice(0, 2);
+  const relRes = ev && ev.rel ? GK.REL[ev.rel](g, alive) : null;
+  if (relRes) seats = relRes.seats.slice();
+  else if (kind === "dilemma") seats = seats.sort(() => g.rng() - 0.5).slice(0, 2);
   else if (seats.length > d.max) seats = seats.sort(() => g.rng() - 0.5).slice(0, d.max);
   // l'enjeu suit la fortune des joueurs présents, et parfois un coup exceptionnel change vraiment une vie
   const base = STAKE[R.stageOf(age)];
@@ -934,9 +941,9 @@ function planGroup(g) {
   let target = null;
   if (kind === "rivalcrush") { seats = seats.sort(() => g.rng() - 0.5).slice(0, 2); text = text.replace(/\$A/g, g.players[seats[0]].name).replace(/\$B/g, g.players[seats[1]].name); }
   else if (d.role) {
-    target = pick(g.rng, seats);
-    const tp = g.players[target];
-    text = text.replace(/\$A/g, tp.name).replace(/\{\|e\}/g, tp.gender === "f" ? "e" : "");
+    target = relRes && relRes.target !== undefined ? relRes.target : relRes && relRes.needTarget ? null : pick(g.rng, seats);
+    const tp = target === null ? null : g.players[target];
+    text = text.replace(/\$A/g, tp ? tp.name : "le gouvernement").replace(/\{\|e\}/g, tp && tp.gender === "f" ? "e" : "");
   }
   if (ev && !d.role) text = text.replace(/\$A/g, names[0]).replace(/\$B/g, names[1] || names[0]);
   const grp = { kind, skin, seats, stake, big, choices: {}, state: "choose", text, ic: skin.ic, result: null, deadline: 0, extra: {}, ev };
@@ -1241,4 +1248,4 @@ function resolveGroup(g) {
   g.news(null, res.public, "group");
 }
 
-module.exports = { SOC, freshWin, recordLoss, startDuel, KINDS, DUELS, GROUPS, duelsFor, offerActions, describeAction, validate, resolveActions, respond, expireOffers, offerText, botRespond, botAction, botActChance, botFinance, loanTick, yearEnd, onDeath, planGroup, breakUp, groupOptions, groupChoose, groupTick, groupReady, applyOffer };
+module.exports = { groupDefault, resolveGroup, SOC, freshWin, recordLoss, startDuel, KINDS, DUELS, GROUPS, duelsFor, offerActions, describeAction, validate, resolveActions, respond, expireOffers, offerText, botRespond, botAction, botActChance, botFinance, loanTick, yearEnd, onDeath, planGroup, breakUp, groupOptions, groupChoose, groupTick, groupReady, applyOffer };

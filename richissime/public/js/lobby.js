@@ -222,10 +222,9 @@
       h("div.muted", (f.survivor ? "Toujours en vie à " : (fem ? "Morte à " : "Mort à ")) + f.age + " ans, " + (f.survivor ? "la partie s'arrête là" : f.cause)),
       h("div.rvtitle", f.title),
       f.birth ? h("div.small.muted", BIRTH[f.birth].replace("Née", fem ? "Née" : "Né")) : null)));
+    // la courbe de fortune racontée est la lecture principale d'une vie, juste après la présentation
+    out.push(f.curve ? RD.lifeCurve(f) : null);
     out.push(h("div.rvtiles",
-      tile("Fortune finale", RD.money(m.net), null, m.net >= 0 ? "good" : "bad"),
-      tile("Sommet de fortune", RD.money(m.peak), "à " + m.peakAge + " ans"),
-      tile("Pire moment", RD.money(m.low), "à " + m.lowAge + " ans", m.low < 0 ? "bad" : null),
       tile("Argent gagné au fil des années", RD.money(m.income), "salaires, aides, revenus"),
       tile("Argent dépensé", RD.money(m.expenses), "vie, loyers, impôts, frais"),
       tile("Coups du sort", signed(m.gains - m.losses), "gagné " + RD.money(m.gains) + " et perdu " + RD.money(m.losses)),
@@ -249,8 +248,6 @@
           h("li", "⚖️ " + (f.record ? f.record + " ennui" + (f.record > 1 ? "s" : "") + " avec la justice" + (f.prison ? ", passage en prison" : "") : "Casier vierge"))))));
     out.push(h("h4", { style: { marginTop: "12px" } }, "Les moments clés"));
     out.push(h("div.rvmoments", f.moments.map((x) => h("div.mo" + (x.big ? ".big" : ""), h("b", x.age + " ans"), h("span", x.ic + " " + x.text)))));
-    out.push(h("h4", { style: { marginTop: "12px" } }, "La fortune au fil des années"));
-    out.push(RD.wealthChart([{ name: f.name, color: f.avatar.color, points: f.wealth, dead: true }], { height: 200 }));
     return h("div.card.rvcard", out);
   };
 

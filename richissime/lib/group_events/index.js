@@ -233,4 +233,63 @@ regAll("camps", {}, [
 }
 }
 
+
+// ---------- 90_relations ----------
+{
+// Moments partagés selon la relation entre les joueurs. Chaque scène porte rel, qui désigne les joueurs concernés.
+// Elle n'apparaît que s'il existe vraiment des ennemis jurés, des ex, un prêt en cours, des alliés, de grands amis,
+// un couple de joueurs, une guerre ou un joueur au pouvoir. Aucun texte ne contient de deux-points.
+const { regAll } = require("../groupkit");
+
+regAll("negotiation", { min: 2, max: 2 }, [
+  { id: "r_ennemis_contrat", rel: "ennemis", ic: "🗡️", ages: [18, 120], val: 2.4, what: "🤝 Négociation entre ennemis jurés.", pub: "Une négociation entre ennemis jurés",
+    t: "$A et $B se détestent cordialement depuis des années. Pourtant un énorme contrat ne se signe que s'ils s'asseyent à la même table. Un médiateur les place face à face dans une salle sans fenêtre, avec une carafe d'eau et beaucoup de tension." },
+  { id: "r_ennemis_heritage", rel: "ennemis", ic: "⚰️", ages: [25, 120], val: 2, what: "🤝 Partage d'un héritage disputé.", pub: "Un partage d'héritage entre ennemis jurés",
+    t: "Un vieil oncle commun est mort en laissant un héritage que $A et $B se disputent depuis le premier jour. Le notaire propose une dernière rencontre avant d'aller en justice, et personne ne croit aux miracles." },
+  { id: "r_ex_partage", rel: "ex", ic: "💔", ages: [20, 120], val: 1.8, what: "🤝 Partage après une séparation.", pub: "Un partage entre deux ex",
+    t: "Après leur séparation, $A et $B doivent encore se partager ce qu'ils avaient acheté ensemble. Le canapé n'est pas le sujet le plus épineux, la voiture et le chien le sont bien davantage." },
+  { id: "r_creancier_echeance", rel: "creancier", ic: "📒", ages: [18, 120], val: 1.6, what: "🤝 Discussion autour d'une dette.", pub: "Une discussion sur une dette entre joueurs",
+    t: "$A a prêté de l'argent à $B il y a un moment. L'échéance approche et les deux savent très bien que le sujet va revenir sur la table, avec un café ou une dispute." },
+]);
+
+regAll("teamwork", { min: 2, max: 4 }, [
+  { id: "r_allies_coup", rel: "allies", ic: "🤝", ages: [18, 120], rew: 4.2, win: "🤝 Le coup des alliés réussit.", lose: "💥 Le coup des alliés échoue.", pubWin: "Les alliés réussissent leur grand projet commun", pubLose: "Le projet des alliés a échoué",
+    t: "Alliés de longue date, vous préparez ensemble un grand projet. Chacun peut s'y engager à fond, à moitié, ou laisser les autres le porter et attendre la suite." },
+  { id: "r_allies_defense", rel: "allies", ic: "🛡️", ages: [18, 120], rew: 3.4, win: "🛡️ La défense commune tient bon.", lose: "💥 La défense commune cède.", pubWin: "Les alliés repoussent une attaque ensemble", pubLose: "L'alliance cède sous la pression",
+    t: "Un adversaire commun menace votre alliance. La défense demande du temps, de l'argent et un peu de courage, et il faudra que chacun joue franc jeu." },
+  { id: "r_amis_voyage", rel: "amis", ic: "🧳", ages: [14, 120], rew: 3, win: "🧳 Le voyage entre amis dépasse les attentes.", lose: "🌧️ Le voyage entre amis tourne court.", pubWin: "Un voyage entre grands amis qui restera dans les mémoires", pubLose: "Un voyage entre amis qui tourne court",
+    t: "De grands amis rêvent d'un voyage tous ensemble. Il faut réserver, organiser et accepter que tout le monde ne mette pas le même zèle dans l'aventure." },
+]);
+
+regAll("party", { min: 2, max: 5 }, [
+  { id: "r_amis_fete", rel: "amis", ic: "🎉", ages: [12, 120], q: 1, great: "🎊 La soirée entre grands amis est inoubliable.", ok: "🙂 La soirée entre amis est sympathique.", bad: "🫠 La soirée entre amis tourne à la corvée.", pubGreat: "Une soirée entre grands amis dont on reparlera", pubOk: "Une soirée entre amis sans histoire", pubBad: "Une soirée entre amis ratée",
+    t: "Les grands amis se retrouvent pour une fête rien qu'à eux. Quelqu'un doit s'en occuper, sinon on mangera des chips en évoquant le bon vieux temps." },
+]);
+
+regAll("coord", { min: 2, max: 2 }, [
+  { id: "r_couple_vacances", rel: "couple", ic: "🏖️", ages: [20, 120], rew: 1.6, win: "💕 Vous partez ensemble, ravis du même choix", chaos: "Chacun voulait autre chose, la dispute dure plus longtemps que les vacances", pub: "Un couple de joueurs",
+    pick: [{ v: "mer", l: "La mer", ic: "🏖️", d: "Sable chaud et vagues." }, { v: "montagne", l: "La montagne", ic: "⛰️", d: "Sentiers et fondue." }, { v: "ville", l: "Une capitale", ic: "🏙️", d: "Musées et terrasses." }],
+    t: "$A et $B, en couple, doivent choisir leurs prochaines vacances. S'ils tombent d'accord, tout sera simple, sinon la valise restera longtemps ouverte au milieu du salon." },
+  { id: "r_couple_projet", rel: "couple", ic: "🏡", ages: [22, 120], rew: 2, win: "💕 Vous vous lancez ensemble dans le projet", chaos: "L'un voulait y aller, l'autre non, et le silence dure toute la soirée", pub: "Un couple de joueurs",
+    pick: [{ v: "oui", l: "Se lancer", ic: "🚀", d: "On y va ensemble." }, { v: "non", l: "Renoncer", ic: "🛋️", d: "On garde ce que l'on a." }, { v: "plus_tard", l: "Attendre un an", ic: "⏳", d: "On en reparle plus tard." }],
+    t: "$A et $B, en couple, hésitent sur un grand projet commun, une maison, un voyage de plusieurs mois ou un changement de vie. La décision se prend à deux ou ne se prend pas." },
+]);
+
+regAll("war", { min: 2, max: 6 }, [
+  { id: "r_guerre_effort", rel: "guerre", ic: "⚔️", ages: [18, 120], pub: "La guerre divise les joueurs", fundLine: "On te remercie publiquement et ton nom circule dans les bonnes conversations.",
+    t: "$A a déclaré la guerre et le pays est en émoi. Les uns versent de l'argent pour soutenir les troupes, les autres vendent de tout à tout le monde. Il est temps de savoir de quel côté on se range." },
+  { id: "r_guerre_penurie", rel: "guerre", ic: "🍞", ages: [18, 120], pub: "La pénurie de guerre met les joueurs à l'épreuve", fundLine: "Les files d'attente raccourcissent un peu et on salue ta générosité.",
+    t: "La guerre dure et les rayons se vident. $A demande à tous un effort exceptionnel, pendant que quelques malins cherchent déjà comment tirer profit de la pénurie." },
+]);
+
+regAll("stateSale", { min: 2, max: 6 }, [
+  { id: "r_etat_autoroutes", rel: "etat", ic: "🛣️", ages: [25, 120], what: "les autoroutes de l'État",
+    t: "$A, au pouvoir, annonce la vente des autoroutes du pays. Les offres doivent être déposées avant la fin du mois, et chacun sent bien que le choix de l'acheteur dira beaucoup de la façon de gouverner." },
+  { id: "r_etat_energie", rel: "etat", ic: "⚡", ages: [25, 120], what: "l'énergéticien national",
+    t: "$A, au pouvoir, ouvre le capital de l'énergéticien national. Les syndicats menacent, les marchés salivent, et les couloirs bruissent de noms d'acheteurs que personne ne devrait connaître." },
+  { id: "r_etat_aeroports", rel: "etat", ic: "🛫", ages: [25, 120], what: "les aéroports de l'État",
+    t: "$A, au pouvoir, met en vente les aéroports de l'État. Une enchère publique est prévue, mais certains disent déjà qu'un acheteur a le dossier dans sa poche." },
+]);
+}
+
 module.exports = require("../groupkit");

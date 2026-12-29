@@ -182,14 +182,15 @@ function applyFx(g, p, fx, x) {
       case "job": {
         { // un métier hors de la voie choisie est refusé, quelle que soit la scène qui l'offre
           const tr0 = typeof v === "string" ? v.split(":")[0] : v.track;
-          if (!require("./voies").allows(p, tr0)) break; }
+          if (!require("./voies").allows(p, tr0)) break;
+          if (p.age < 16) { p.flags["vocation_" + tr0] = 1; break; } } // jamais de métier avant 16 ans, la vocation attend
         if (typeof v === "string") { const [tr, lv] = v.split(":"); hire(p, tr, lv === undefined ? undefined : Number(lv)); }
         else hire(p, v.track, v.level, v.mul, v.boss ? { boss: v.boss, city: v.city, club: v.club } : null);
         if (R.TRACKS[p.job.track].illicit) p.flags.illicite = 1;
         break;
       }
-      case "fire": if (p.job) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "licencié" }); p.job = null; } break;
-      case "quit": if (p.job) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "démission" }); p.job = null; } break;
+      case "fire": if (p.job && !require("./pouvoir").holdsTop(p)) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "licencié" }); p.job = null; } break;
+      case "quit": if (p.job && !require("./pouvoir").holdsTop(p)) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "démission" }); p.job = null; } break;
       case "promote": if (p.job) { const T = R.TRACKS[p.job.track]; const nl = p.job.level + 1; if (nl < T.levels.length && (!T.gate || T.gate[nl] <= p.school.edu)) { setLevel(p, nl); x.promoted = true; } else { p.job.salary = Math.round(p.job.salary * 1.08); x.promoted = false; } } break;
       case "raise": if (p.job) {
         // les augmentations s'empilent, mais un poste ne dépasse pas le double de son salaire de référence, sauf promotion
@@ -203,7 +204,7 @@ function applyFx(g, p, fx, x) {
       case "voie": require("./voies").choose(g, p, v); break;
       case "world": require("./monde").apply(g, p, v); break;
       case "speXp": if (p.spe && !p.spe.done) p.spe.xp += v; break;
-      case "retire": if (!p.retired) { p.retired = true; p.retiredAt = p.age; const last = p.job ? p.job.salary : 12000; p.pension = Math.round(Math.max(9000, last * 0.55)); if (p.job) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "retraite" }); p.job = null; } } break;
+      case "retire": if (require("./pouvoir").holdsTop(p)) require("./pouvoir").leave(g, p, "fin"); if (!p.retired) { p.retired = true; p.retiredAt = p.age; const last = p.job ? p.job.salary : 12000; p.pension = Math.round(Math.max(9000, last * 0.55)); if (p.job) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "retraite" }); p.job = null; } } break;
       case "item": (Array.isArray(v) ? v : [v]).forEach((it) => { const a = addAsset(p, typeof it === "object" && it.value !== undefined ? Object.assign({}, it, { name: C.render(it.name, p, x), value: val(it.value, p, x, g) }) : it, x); x.lastItem = a; }); break;
       case "sell": p.assets.filter((a) => a.kind === v || a.id === v).forEach((a) => { p.cash += Math.round(a.value); }); p.assets = p.assets.filter((a) => !(a.kind === v || a.id === v)); break;
       case "loseItem": { const i = p.assets.findIndex((a) => a.kind === v); if (i >= 0) p.assets.splice(i, 1); break; }
@@ -239,7 +240,7 @@ function applyFx(g, p, fx, x) {
           if (yrs <= 3 && rng() < 0.45) { p.record += 1; p.flags.ex_detenu = 1; p.stats.repute = C.clamp(p.stats.repute - 5, 0, 100); p.cash -= Math.min(Math.max(0, p.cash), 800 * yrs); if (p.yearLog) p.yearLog.push("⚖️ Le juge te condamne à du sursis et à une amende. Tu évites la prison de justesse."); break; }
           yrs = Math.max(1, Math.round(yrs * 0.75));
         }
-        if (p.prison) { p.prison.left += yrs; p.prison.total += yrs; p.record += 1; break; } p.prison = { left: yrs, total: yrs }; p.record += 1; p.flags.ex_detenu = 1; JU.onSentence(g, p, yrs, { heavy: !!(x && x.heavy) }); if (p.job) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "prison" }); p.job = null; } break; }
+        if (p.prison) { p.prison.left += yrs; p.prison.total += yrs; p.record += 1; break; } p.prison = { left: yrs, total: yrs }; p.record += 1; p.flags.ex_detenu = 1; JU.onSentence(g, p, yrs, { heavy: !!(x && x.heavy) }); if (p.job) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "prison" }); p.job = null; } { const PO = require("./pouvoir"); if (PO.S(p).office) PO.leave(g, p, "condamne"); } break; }
       case "cell": require("./prison").fx(g, p, v, x); break;
       case "free": if (p.prison) { p.prison = null; } break;
       case "record": p.record += v; break;
@@ -259,7 +260,7 @@ function applyFx(g, p, fx, x) {
         a.value += Math.round(spec.amount); a.cost += Math.round(spec.amount);
         break;
       }
-      case "jobHunt": if (!p.job && !p.retired) p.forced.push({ id: "sys:jobhunt" }); break;
+      case "jobHunt": if (!p.job && !p.retired) { if (p.age < 16) p.flags.cherche16 = 1; else p.forced.push({ id: "sys:jobhunt" }); } break;
       case "forced": (Array.isArray(v) ? v : [v]).forEach((f) => p.forced.push(typeof f === "string" ? { id: f } : f)); break;
       case "arc": Object.keys(v).forEach((k) => { p.arcs[k] = (p.arcs[k] || 0) + v[k]; }); break;
       case "arcreset": (Array.isArray(v) ? v : [v]).forEach((k) => { delete p.arcs[k]; }); break;

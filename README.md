@@ -3407,3 +3407,94 @@ Cette mise à jour suppose que la v100 est déjà déposée. Elle ne touche que 
 - vertigogo/public/game/vgrules.js, modifié.
 - README.md, modifié.
 - Rien à supprimer.
+
+## Cent cinquième mise à jour, Richissime Destiny, la courbe de fortune, des choix à chaque échelon, des décisions à retardement et des scènes selon la relation, plus le 2 contre 2 dans Deadlight
+
+### Ce qui change
+- Richissime, la courbe de fortune. L'écran de fin de vie raconte maintenant la vie par une courbe de la fortune, avec une phrase de résumé, trois chiffres clés, des repères numérotés sur la courbe et une légende qui dit ce qui s'est passé à chaque repère. Les seuils de 100 mille euros, 1 million, 10 millions, 100 millions et 1 milliard sont tracés en or. Les chutes sont en rouge et les bonds en vert. Un bouton passe de l'échelle lisible à l'échelle normale. Sur téléphone la courbe prend une forme plus haute pour rester lisible. C'est cette courbe qu'on regarde pour voter la vie la plus belle.
+- Richissime, le petit graphique du bas et les trois tuiles du haut sont retirés de la fiche de vie, la courbe les remplace. Les fins de partie sans vote ont maintenant un bloc Revoir les vies, avec la même fiche pour chaque joueur.
+- Richissime, des choix propres à chaque métier à tous les échelons. J'ai mesuré les choix libres de chaque échelon des 165 parcours, puis ajouté 1176 choix là où il y en avait trop peu, surtout à l'entrée et tout en haut de chaque parcours. Chaque échelon propose maintenant au moins 4 choix libres, 6,5 ou plus en moyenne. Les textes citent le vrai titre du poste occupé.
+- Richissime, treize décisions à retardement. Tu prends une décision une année et la suite arrive plus tard, avec la phrase Parce que tu as choisi tel choix il y a tant d'années, voici la suite. Les treize sont la forêt, le terrain, la vigne, le secret, le mentor, la lettre, l'assurance, la faveur, le procès, les études d'un enfant, la maison, le livre et le surmenage. La suite a deux ou trois choix et un résultat qui dépend de ta situation et du hasard. Si tu es en prison le jour dit, la scène est repoussée d'un an, dix fois au plus.
+- Richissime, des moments partagés selon la relation. Une scène de groupe peut maintenant viser une relation précise et ne s'adresse alors qu'aux joueurs concernés. Huit relations existent, ennemis, ex, créancier et débiteur, alliés, amis, couple, guerre et État. Quinze scènes nouvelles, dont une négociation entre ennemis, un partage entre ex, une échéance de dette, un coup d'alliés, un voyage entre amis, des vacances de couple, l'effort de guerre et la pénurie, et trois ventes d'État (autoroutes, énergie, aéroports). Deux mécaniques nouvelles, la guerre où celui qui l'a déclarée choisit de tenir ou de négocier la paix pendant que les autres financent, profitent ou s'écartent, et la vente d'État où le ministre ou le président choisit entre enchère, ami ou garder, pendant que les autres enchérissent ou dénoncent.
+- Richissime, dernières incohérences corrigées. Un ministre ou un président ne peut plus se retrouver sans métier, ni être licencié, ni démissionner de son poste, ni voir sa carrière s'arrêter à un âge limite. La retraite le fait quitter son mandat. Un président ne peut plus être rétrogradé. Plus personne n'est embauché avant 16 ans, la recherche d'emploi attend l'âge. Un condamné qui détient un mandat le perd et un détenu n'a plus son ancien poste. Après une rupture, les proches de cœur des deux anciens partenaires deviennent des ex au lieu de rester amoureux sans partenaire.
+- Deadlight, le 2 contre 2. Dans les réglages, Mode de jeu propose Chacun pour soi, comme avant, ou 2 contre 2. Il faut exactement quatre pilotes, bots compris. Les équipes sont la bleue et l'orange, chaque pilote porte une teinte de son équipe pour qu'on la reconnaisse de loin. Une manche est gagnée quand l'autre équipe n'a plus aucune moto en vie, 3 points, et 4 si les deux pilotes de l'équipe gagnante sont encore en vie. Si les deux équipes tombent en même temps, 1 point chacune. La dernière manche reste à points doubles si le réglage est coché.
+- Deadlight, la formation des équipes. Un second réglage, Choisies ou Tirage au sort. Avec Choisies, un panneau du salon montre les deux équipes, chaque joueur change la sienne avec le bouton d'échange et l'hôte place aussi les bots et les autres joueurs. Une équipe ne dépasse jamais deux pilotes. Avec Tirage au sort, les équipes sont tirées au lancement et gardées toute la partie. Si le nombre de pilotes n'est pas 4, le lancement est refusé avec une phrase qui explique quoi faire.
+- Deadlight, dans la partie. Le tableau de gauche regroupe les pilotes par équipe avec le total de l'équipe. Le haut de l'écran montre combien de motos restent de chaque côté. L'annonce de la manche dit avec qui tu joues. Quand tu tombes, la caméra suit ton allié. Les écrans de fin de manche et de fin de partie sont par équipe. Le journal dit quand on touche la traînée de son allié, et ça ne compte pas comme une élimination.
+- Deadlight, les bots. Un bot n'attaque jamais son allié et ne compte que les adversaires pour savoir s'il reste peu de monde.
+- Deadlight, la fiche du jeu. Une étiquette sur le 2 contre 2 dans game.json, et une rubrique Le 2 contre 2 dans l'aide du salon.
+- L'accueil du site. Tous les textes sont raccourcis, sur la page et sur les fiches des 12 jeux, environ 2400 caractères au lieu de 10800 pour les fiches. Les avertissements pour adultes de Mauvaises Langues et de Richissime restent.
+
+### Mesuré
+- L'accueil du site s'affiche avec ses 12 jeux sans erreur, sur ordinateur et à 390 pixels de large.
+- Richissime, parties de contrôle de quatre joueurs entièrement jouées par des robots, avec toutes les nouveautés. 152 parties, soit 608 vies. Un défaut rare trouvé, un président sans métier une fois, corrigé comme décrit plus haut. Après cette correction, 48 parties sans aucun défaut, puis 32 autres après le dernier correctif sur les décisions repoussées, sans aucun défaut non plus.
+- Richissime, les échelons. Les 165 parcours, 2855 choix de métier au total, aucun échelon sous 4 choix libres, aucun poids de tirage invalide, aucun deux-points dans les textes.
+- Richissime, les décisions à retardement. Chacune des treize est forcée dans une vie, sa suite est mise en file, et on vérifie que la scène arrive, que la phrase Parce que apparaît et que le drapeau d'attente disparaît. Plusieurs passages à 13 sur 13. Quelques passages ont échoué pour une cause du test lui-même, un joueur mort avant le test ou un robot qui avait déjà pris la décision. Une fois, une suite ne s'est jamais jouée. Je n'ai pas pu rejouer ce cas exact, mais le code laissait tomber une scène différée quand le joueur était en prison ou hors condition le jour dit. C'est corrigé, la scène est repoussée d'un an, et je l'ai vérifié sur quelques vies où la prison tombe pile sur l'échéance.
+- Richissime, les scènes selon la relation. Quatre joueurs avec des relations forcées, 400 groupes planifiés sans erreur, les quinze scènes toutes tirées. Chacune est ensuite jouée 60 fois jusqu'au bout, avec le choix des robots puis le résultat, soit 2868 textes lus par le script, aucune erreur, aucun deux-points, aucun texte douteux. Le bilan de guerre a été corrigé au pluriel et au singulier.
+- Richissime, la courbe. Parties de robots avec vote à deux et trois joueurs, la courbe et ses repères se construisent bien. Rendu vérifié dans la vraie page du jeu, avec les vrais fichiers du navigateur et les données d'une vie jouée, à 1100 et à 390 pixels de large, sans erreur de console.
+- Deadlight 2 contre 2, parties de bots avec le vrai code du serveur. 20 manches sur 5 parties, dont 2 avec tous les réglages en Aléatoire. Aucune erreur, les points de chaque manche sont ceux de la règle, aucune manche ne finit avec une équipe adverse encore en vie. En 2 contre 2, les bots se touchent parfois entre alliés par accident, 6 fois sur 32 éliminations par traînée dans mes essais.
+- Deadlight 2 contre 2, dans un vrai Chrome. Lancement refusé à 3 pilotes avec la bonne phrase. Panneau des équipes, déplacement d'un bot par l'hôte, refus d'une équipe déjà pleine, un invité qui ne peut pas déplacer les autres. Tirage au sort. Partie de deux manches jusqu'au bout avec bandeau, tableau par équipe, compteur de motos, caméra qui suit l'allié, écran de fin de manche et écran de fin de partie. Aucune erreur de console.
+- Deadlight, le mode Chacun pour soi, une partie de robots sans changement ni erreur. Zoomalou, Hands Over et Deadlight ouvrent leur salon comme avant avec le fichier commun modifié.
+
+### Non vérifié
+- Rien n'a tourné sur ton PC ni avec une vraie carte graphique.
+- Deadlight 2 contre 2, aucune partie avec deux humains dans deux navigateurs. Mes essais ont un seul humain et des bots. Le test de synchronisation avec délai n'a pas été relancé en 2 contre 2, le code réseau n'a pas changé mais je ne l'ai pas rejoué. Le panneau des équipes sur téléphone n'est pas regardé, seule une règle d'affichage pour petits écrans est écrite.
+- Deadlight 2 contre 2, l'équilibre. Je ne sais pas si 3 et 4 points sont bien dosés, ni si laisser les traînées alliées mortelles est agréable à plusieurs.
+- Richissime, la courbe n'a pas été vue dans une vraie partie de bout en bout avec vote dans le navigateur. J'ai affiché la vraie fiche dans la vraie page avec les données d'une vie jouée par des robots.
+- Richissime, les choix de métier sont écrits par modèle, un modèle par univers, dix-huit univers, avec le vrai titre du poste. Ils ne sont pas écrits à la main métier par métier, et deux métiers voisins peuvent donc se ressembler. Je n'ai relu que des échantillons.
+- Richissime, les montants et l'équilibre des treize décisions à retardement et des quinze scènes de relation ne sont pas réglés finement. Les montants suivent la fortune du joueur. Je n'ai pas regardé ces scènes à l'écran, seulement leurs textes et leurs effets par script.
+- Richissime, le correctif sur les décisions repoussées en prison n'a été joué à la main que sur quelques vies. Les parties de contrôle ne montrent aucun défaut, mais une prison qui tombe pile sur une échéance reste rare dans ces parties.
+
+### Libertés prises
+- Richissime, la courbe remplace le petit graphique et les trois tuiles de la fiche. C'était mon choix, je peux les remettre.
+- Richissime, les choix de métier sont un modèle par univers, 18 univers, avec les vrais titres de poste. Les nombres de choix par échelon sont de mon choix, entre 2 et 7 par échelon d'entrée et 2 à 5 en haut, selon ce qui manquait.
+- Richissime, les treize décisions à retardement sont de mon invention, leurs noms, leurs textes, leurs délais et leurs montants aussi. La suite se joue quelques années plus tard, le délai dépend de la décision.
+- Richissime, les scènes de relation arrivent environ 4 fois sur 10 quand une relation concernée existe, sinon une scène de groupe habituelle est tirée. Les deux mécaniques nouvelles, guerre et vente d'État, sont de mon invention. Une paix négociée raccourcit la guerre d'un an. Une vente d'État à un proche qui éclate au grand jour donne une amende, une réputation en chute et des rancunes.
+- Richissime, garde-fous ajoutés dans le moteur. Un ministre ou un président garde toujours un poste politique et ne peut pas être licencié ni démissionner. Un détenu perd son poste normal. Ça change un peu la vie des élus, c'est volontaire.
+- Deadlight, le mode 2 contre 2 est de mon choix sur tous les points. Exactement quatre pilotes. Les couleurs de chaque pilote sont remplacées par les teintes de son équipe pendant la partie, bleue et orange, la couleur choisie dans le salon n'est donc pas utilisée. 3 points la victoire, 4 si les deux survivent, 1 point en cas d'égalité. La traînée d'un allié reste mortelle. Les équipes restent les mêmes toute la partie. Pas de position de départ réservée aux équipes, elle reste tirée au hasard. Pas d'option Aléatoire sur le mode. Le mode par défaut reste Chacun pour soi.
+- J'ai modifié un fichier commun à tous les jeux de salon, common/room-kit.js. J'y ai ajouté deux points d'accroche facultatifs, l'un pour qu'un jeu ajoute une information à chaque joueur du salon, l'autre pour qu'un jeu refuse un lancement avec une phrase. Seul Deadlight s'en sert. Zoomalou n'est pas touché lui-même, comme tu l'avais demandé, mais il utilise ce fichier commun, et son salon s'ouvre comme avant dans mon essai.
+- Dans l'aide de Deadlight, le texte de la rubrique Les arènes parle encore de six arènes alors qu'il y en a onze. Je ne l'ai pas changé car tu ne l'avais pas demandé.
+- L'accueil, les petites notes sur les façons de jouer (solo, équipes) sont retirées des fiches, et le détail des commandes de Vertigogo aussi. La fiche d'accueil de Zoomalou est raccourcie comme les autres, le jeu lui-même n'est pas touché.
+
+### Ce qu'il faut déposer sur GitHub
+- Cette mise à jour suppose que la v104 est déjà déposée.
+- README.md, modifié.
+- bouskaille/game.json, modifié.
+- common/room-kit.js, modifié.
+- deadlight/dl-game.js, modifié.
+- deadlight/game.json, modifié.
+- deadlight/public/game/dlbot.js, modifié.
+- deadlight/public/game/dlrules.js, modifié.
+- deadlight/public/js/game.js, modifié.
+- deadlight/public/style.css, modifié.
+- deadlight/server.js, modifié.
+- gaeboub-up/game.json, modifié.
+- goliathicus/game.json, modifié.
+- hands-over/game.json, modifié.
+- mauvaises-langues/game.json, modifié.
+- orapa-mine/game.json, modifié.
+- pagaille/game.json, modifié.
+- public/app.js, modifié.
+- public/index.html, modifié.
+- richissime/game.json, modifié.
+- richissime/lib/choices/85_echelons.js, nouveau.
+- richissime/lib/choices/86_retard.js, nouveau.
+- richissime/lib/choices/index.js, modifié.
+- richissime/lib/content/30_adulte_senior_metiers.js, modifié.
+- richissime/lib/engine.js, modifié.
+- richissime/lib/fx.js, modifié.
+- richissime/lib/group_events/index.js, modifié.
+- richissime/lib/groupkit.js, modifié.
+- richissime/lib/histoire.js, nouveau.
+- richissime/lib/parcours.js, modifié.
+- richissime/lib/pouvoir.js, modifié.
+- richissime/lib/social.js, modifié.
+- richissime/lib/view.js, modifié.
+- richissime/public/index.html, modifié.
+- richissime/public/js/curve.js, nouveau.
+- richissime/public/js/game.js, modifié.
+- richissime/public/js/lobby.js, modifié.
+- richissime/public/style.css, modifié.
+- sucre-ou-sale/game.json, modifié.
+- vertigogo/game.json, modifié.
+- zoomalou/game.json, modifié.
+- Rien à supprimer.

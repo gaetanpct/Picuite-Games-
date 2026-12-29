@@ -250,6 +250,7 @@ function lifeFile(g, p) {
   const uniqJobs = jobs.filter((t, i) => jobs.indexOf(t) === i);
   const kids = p.npcs.filter((n) => n.kind === "child");
   const lt = lifeTitle(g, p, !!(p.death && p.death.survivor));
+  const curve = require("./histoire").build(p, wh, age);
   p._lfAge = age;
   p._lf = {
     seat: p.seat, name: p.name, avatar: p.avatar, gender: p.gender, age, cause: p.death ? p.death.cause : "", survivor: !!(p.death && p.death.survivor),
@@ -265,6 +266,7 @@ function lifeFile(g, p) {
     record: p.record, prison: !!p.flags.ex_detenu,
     facts: lifeFacts(p, age),
     moments, wealth: wh.map((w) => ({ age: w.age, net: Math.round(w.net) })),
+    curve: curve,
   };
   return p._lf;
 }

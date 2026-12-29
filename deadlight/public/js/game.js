@@ -9,6 +9,8 @@
     { name: "Violet", hex: "#a35bff" }, { name: "Jaune", hex: "#ffe53d" }, { name: "Rouge", hex: "#ff3b3b" }, { name: "Blanc", hex: "#e8f0ff" },
   ];
   const LEVELS = Rules.LEVELS;
+  // en 2 contre 2 le serveur donne à chaque pilote la teinte de son équipe, sinon c'est la couleur choisie dans le salon
+  const hexOf = (p) => p.hex || COLORS[p.color % 8].hex;
   const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0 && /Mobi|Android|iPhone|iPad/.test(navigator.userAgent));
   if (isTouch) document.documentElement.classList.add("touch");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -148,7 +150,7 @@
     const me = Kit.me(); G.mineId = me ? me.id : null; ensureClient(); G.round = r; G.ar = Ar.forRound(r.arena, r.sz, r.vm); G.zoneWarn = false; G.endShown = false; $("#dl-end").classList.remove("show"); $("#dl-over").classList.remove("show");
     G.cl.reset(r, G.mineId); G.deadMine = false; G.predShown = false; G.srvDead = false; G.dcam = null; G.slowAt = 0; G.spec = -1; G.airPrev = []; G.alive = r.players.map(() => true); G.scores = r.scores.slice(); G.feed = []; $("#dl-feed").innerHTML = ""; G.lastBanner = -9;
     buildArena(); G.cam.init = false; G.cdN = 4; G.phaseNow = "intro"; G.wasAir = false; G.wasBoost = false;
-    banner(G.ar.name, "Manche " + (r.i + 1) + " sur " + r.total + (r.double ? ", points doubles" : ""), 2200); showRules(r);
+    { const mi2 = mateIdx(); banner(G.ar.name, "Manche " + (r.i + 1) + " sur " + r.total + (r.double ? ", points doubles" : "") + (r.duo && mi2 >= 0 ? ", avec " + r.players[mi2].name + " pour allié" : ""), r.duo ? 3200 : 2200); } showRules(r);
     renderBoard(); $("#dl-round").innerHTML = `Manche <b>${r.i + 1}</b> sur <b>${r.total}</b>`;
   }
   function buildArena() {
@@ -157,7 +159,7 @@
     R.rim.color.setHex(pal.accent); R.key.color.setHex(0xdde8ff);
     if (G.quality !== "low") B.makeEnv(R.renderer, R.scene, 0, 6, 0); else B.env.map = null;
     G.fx = new FXM.FX(R.scene);
-    G.bikes = G.round.players.map((p) => new B.Bike(R.scene, COLORS[p.color % 8].hex)); G.trails = G.round.players.map((p) => new B.Trail(R.scene, COLORS[p.color % 8].hex)); G.disp = G.round.players.map(() => null);
+    G.bikes = G.round.players.map((p) => new B.Bike(R.scene, hexOf(p))); G.trails = G.round.players.map((p) => new B.Trail(R.scene, hexOf(p))); G.disp = G.round.players.map(() => null);
     const sunny = G.ar && G.ar.id === "desert"; const bl = (G.quality === "high" ? 0.8 : G.quality === "medium" ? 0.7 : 0.6) * (sunny ? 0.72 : 1); R.post.par.bloom = R.post.ok ? bl : 0; R.post.par.thr = sunny ? 0.86 : 0.66; G.bloomBase = bl;
     try { R.renderer.compile(R.scene, R.cam); } catch (e) { /* tant pis */ }
   }
@@ -245,7 +247,13 @@
     feed(nameOf(e.i) + " survit grâce à son bouclier", colOf(e.i));
   }
   function nameOf(i) { const p = G.round.players[i]; return p ? p.name : "?"; }
-  function colOf(i) { const p = G.round.players[i]; return p ? COLORS[p.color % 8].hex : "#fff"; }
+  function colOf(i) { const p = G.round.players[i]; return p ? hexOf(p) : "#fff"; }
+  const duoNow = () => !!(G.round && G.round.duo);
+  const teamOf = (i) => { const p = G.round && G.round.players[i]; return p && p.team !== undefined ? p.team : -1; };
+  const myIdx = () => (G.round ? G.round.players.findIndex((p) => p.id === G.mineId) : -1);
+  const mateIdx = () => { const m = myIdx(); if (!duoNow() || m < 0) return -1; return G.round.players.findIndex((p, i) => i !== m && p.team === G.round.players[m].team); };
+  const teamName = (t) => (Rules.TEAMS[t] || Rules.TEAMS[0]).name;
+  const teamDot = (t) => `<span class="dl-tdot" style="background:${Rules.TEAMS[t].hex[0]}"></span>`;
   function onEvent(e) {
     if (e.e === "pick") { onPick(e); return; }
     if (e.e === "shield") { onShield(e); return; }
@@ -257,7 +265,7 @@
     if (G.fx) G.fx.explode(e.x, e.y, e.z, colOf(e.i), e.i === G.cl.mine);
     const d = G.disp[m];
     const near = d ? Math.hypot(d.x - e.x, d.z - e.z) : 99; if (near < 140) { sfx.boom(near); G.shake = Math.max(G.shake, near < 30 ? 1 : near < 70 ? 0.5 : 0.2); }
-    let t; if (e.why === "stuck") t = nameOf(e.i) + " a explosé contre un mur"; else if (e.by === e.i) t = nameOf(e.i) + " a percuté sa propre traînée"; else t = nameOf(e.i) + " a touché la traînée de " + nameOf(e.by);
+    let t; if (e.why === "stuck") t = nameOf(e.i) + " a explosé contre un mur"; else if (e.by === e.i) t = nameOf(e.i) + " a percuté sa propre traînée"; else if (duoNow() && teamOf(e.i) === teamOf(e.by)) t = nameOf(e.i) + " a touché la traînée de son allié " + nameOf(e.by); else t = nameOf(e.i) + " a touché la traînée de " + nameOf(e.by);
     feed(t, colOf(e.i));
     if (e.i === m) { G.deadMine = true; G.spec = -1; G.flash = 0.55; G.slowAt = performance.now(); G.shake = 1.2; G.dcam = { at: performance.now(), d: { x: e.x, y: e.y, z: e.z, h: G.cam.yaw || 0, w: 0, sp: S.P.V0 * vmul(), bst: 0, air: false, vy: 0 } }; if (e.pred) G.predShown = true; sfx.lose(); banner("Éliminé", e.why === "stuck" ? "Bloqué contre un mur" : "Tu as touché une traînée", 1800); cycleSpec(true); }
     else if (G.deadMine && G.spec === e.i) cycleSpec(true);
@@ -266,20 +274,52 @@
   function banner(t, sub, ms) { const b = $("#dl-banner"); b.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ""); b.classList.remove("show", "hold"); void b.offsetWidth; if (ms < 0) b.classList.add("hold"); else { b.style.animationDuration = (ms || 900) / 1000 + "s"; b.classList.add("show"); } }
   function cycleSpec(auto) {
     const alive = G.round.players.map((p, i) => i).filter((i) => G.alive[i] && i !== G.cl.mine); if (!alive.length) { G.spec = -1; return; }
+    if (duoNow()) { const t = teamOf(G.cl.mine); alive.sort((a, b) => (teamOf(a) === t ? 0 : 1) - (teamOf(b) === t ? 0 : 1)); }
     const k = alive.indexOf(G.spec); G.spec = alive[(k + 1) % alive.length]; if (!auto) sfx.beep(false);
   }
   function renderBoard() {
     const r = G.round; if (!r) return; const b = $("#dl-board"); b.innerHTML = "";
-    r.players.forEach((p, i) => { const d = el("div", { class: "dl-row" + (p.id === G.mineId ? " me" : "") + (G.alive[i] ? "" : " dead"), "data-i": i }); d.style.borderLeftColor = COLORS[p.color % 8].hex; d.innerHTML = `<span class="nm">${esc(p.name)}</span><span class="sc">${G.scores[i] || 0}</span>`; b.appendChild(d); });
+    const row = (p, i, score) => { const d = el("div", { class: "dl-row" + (p.id === G.mineId ? " me" : "") + (G.alive[i] ? "" : " dead"), "data-i": i }); d.style.borderLeftColor = hexOf(p); d.innerHTML = `<span class="nm">${esc(p.name)}</span>` + (score === null ? "" : `<span class="sc">${score}</span>`); return d; };
+    if (r.duo) {
+      // deux blocs, un par équipe, avec le total de l'équipe en tête
+      [0, 1].forEach((t) => {
+        const ids = r.players.map((p, i) => i).filter((i) => r.players[i].team === t); const tot = ids.length ? (G.scores[ids[0]] || 0) : 0;
+        const h = el("div", { class: "dl-team t" + t }); h.innerHTML = `<span class="nm">${esc(teamName(t))}</span><span class="sc">${tot}</span>`; b.appendChild(h);
+        ids.forEach((i) => b.appendChild(row(r.players[i], i, null)));
+      });
+      return;
+    }
+    r.players.forEach((p, i) => b.appendChild(row(p, i, G.scores[i] || 0)));
   }
   function renderBoardLight() { const b = $("#dl-board"); if (!b || !G.round) return; Array.from(b.children).forEach((d) => { const i = +d.dataset.i; d.classList.toggle("dead", !G.alive[i]); }); }
 
   // ---------- fin de manche et de partie ----------
   function table(rows, cols) {
-    return `<table><tr><th></th>${cols.map((c) => `<th style="text-align:right">${c[0]}</th>`).join("")}</tr>` + rows.map((r) => { const p = G.round.players.find((x) => x.id === r.id); const hex = p ? COLORS[p.color % 8].hex : "#fff"; return `<tr><td><span class="dot" style="background:${hex}"></span>${r.place}. ${esc(r.name)}</td>${cols.map((c) => `<td class="n">${c[1](r)}</td>`).join("")}</tr>`; }).join("") + "</table>";
+    return `<table><tr><th></th>${cols.map((c) => `<th style="text-align:right">${c[0]}</th>`).join("")}</tr>` + rows.map((r) => { const p = G.round.players.find((x) => x.id === r.id); const hex = p ? hexOf(p) : "#fff"; return `<tr><td><span class="dot" style="background:${hex}"></span>${r.place}. ${esc(r.name)}</td>${cols.map((c) => `<td class="n">${c[1](r)}</td>`).join("")}</tr>`; }).join("") + "</table>";
+  }
+  // tableau par équipe pour le 2 contre 2, une ligne par équipe avec les noms de ses pilotes
+  function teamTable(rows, cols) {
+    return `<table><tr><th></th>${cols.map((c) => `<th style="text-align:right">${c[0]}</th>`).join("")}</tr>` + rows.map((r) => `<tr><td><span class="dot" style="background:${Rules.TEAMS[r.team].hex[0]}"></span><b>${esc(teamName(r.team))}</b><br><span class="dl-mates">${r.members.map((m) => esc(m.name)).join(" et ")}</span></td>${cols.map((c) => `<td class="n">${c[1](r)}</td>`).join("")}</tr>`).join("") + "</table>";
+  }
+  function showEndDuo(e) {
+    G.endShown = true; G.phaseNow = "end"; const mt = teamOf(myIdx());
+    e.standings.forEach((r) => { const i = G.round.players.findIndex((p) => p.id === r.id); if (i >= 0) G.scores[i] = r.pts; }); renderBoard();
+    const won = e.win >= 0 && e.win === mt;
+    const ptsOf = (t) => { const r = e.res.find((x) => x.team === t); return r ? r.pts : 0; };
+    const rows = e.teams.map((t) => Object.assign({}, t, { gain: ptsOf(t.team), left: e.left[t.team] }));
+    rows.sort((a, b) => (b.gain - a.gain) || (a.team - b.team));
+    setTimeout(() => {
+      if (!G.round || G.phaseNow !== "end") return; const ov = $("#dl-end");
+      const head = e.win < 0 ? "Égalité sur cette manche" : won ? "Ton équipe gagne la manche" : teamName(e.win) + " gagne la manche";
+      const why = e.timeout ? "Le temps est écoulé, l'équipe qui garde le plus de motos l'emporte. " : "";
+      ov.innerHTML = `<div class="dl-card"><h2>${head}</h2><div class="sm">${why}${e.double ? "Points doubles pour cette dernière manche. " : ""}${e.i + 1 < e.total ? "La manche suivante démarre dans quelques secondes." : "C'était la dernière manche."}</div>` +
+        teamTable(rows, [["Motos en vie", (r) => r.left], ["Manche", (r) => "+" + r.gain], ["Total", (r) => r.pts]]) + "</div>";
+      ov.classList.add("show"); banner("", "", 0);
+    }, 1400);
+    if (won) sfx.win();
   }
   function showEnd(e) {
-    if (!G.round || G.endShown || G.over) return; G.endShown = true; G.phaseNow = "end"; const winner = e.res.find((r) => r.place === 1);
+    if (!G.round || G.endShown || G.over) return; if (e.duo) return showEndDuo(e); G.endShown = true; G.phaseNow = "end"; const winner = e.res.find((r) => r.place === 1);
     const tot = {}; e.standings.forEach((r) => { tot[r.id] = r; }); e.standings.forEach((r) => { const i = G.round.players.findIndex((p) => p.id === r.id); if (i >= 0) G.scores[i] = r.pts; }); renderBoard();
     const mine = e.res.find((r) => r.id === G.mineId); const won = mine && mine.place === 1;
     setTimeout(() => {
@@ -289,8 +329,15 @@
     }, 1400);
     if (won) sfx.win();
   }
+  function showOverDuo(d) {
+    $("#dl-end").classList.remove("show"); const ov = $("#dl-over"); const top = d.teams.filter((t) => t.place === 1); const mt = teamOf(myIdx());
+    const head = top.length > 1 ? "Égalité entre les deux équipes" : top[0].team === mt ? "Ton équipe remporte la partie" : esc(teamName(top[0].team)) + " remporte la partie";
+    ov.innerHTML = `<div class="dl-card"><h2>${head}</h2><div class="sm">Classement général</div>` + teamTable(d.teams, [["Manches", (r) => r.wins], ["Éliminations", (r) => r.kills], ["Points", (r) => r.pts]]) +
+      `<div class="dl-btnrow">${Kit.isHost() ? '<button class="dl-b" id="dl-again">Revanche</button>' : '<span class="sm">En attente de l\'hôte pour la revanche</span>'}<button class="dl-b g" id="dl-quit">Quitter</button></div></div>`;
+    ov.classList.add("show"); const a = $("#dl-again"); if (a) a.onclick = () => Kit.backToLobby(); $("#dl-quit").onclick = () => Kit.leave(); if (top.length > 1 || top[0].team === mt) sfx.win();
+  }
   function showOver(d) {
-    if (!G.round) return; $("#dl-end").classList.remove("show"); const ov = $("#dl-over"); const top = d.standings.filter((r) => r.place === 1);
+    if (!G.round) return; if (d.duo && d.teams) return showOverDuo(d); $("#dl-end").classList.remove("show"); const ov = $("#dl-over"); const top = d.standings.filter((r) => r.place === 1);
     const head = top.length > 1 ? "Égalité en tête" : esc(top[0].name) + " remporte la partie";
     const st = d.standings.map((r) => Object.assign({ name: r.name }, r));
     ov.innerHTML = `<div class="dl-card"><h2>${head}</h2><div class="sm">Classement général</div>` + table(st, [["Manches", (r) => r.wins], ["Éliminations", (r) => r.kills], ["Points", (r) => r.pts]]) +
@@ -347,14 +394,14 @@
     const me = cl.L.bike; const mi = cl.mine;
     // décroissance de l'écart visuel après une correction
     const vo = cl.visOff; const dk = Math.exp(-dt * 14); vo.x *= dk; vo.z *= dk; vo.y *= dk; vo.h *= dk;
-    let alive = 0;
+    let alive = 0; const ta = [0, 0];
     for (let i = 0; i < r.players.length; i++) {
       let s; if (i === mi && me) { s = ownView(cl, me); s.x += vo.x; s.z += vo.z; s.y += vo.y; s.h += vo.h; } else s = cl.remote(i);
       if (!s) continue; let d = G.disp[i];
       if (!d) d = G.disp[i] = S.cloneBike(s); else if (i !== mi) { const k = Math.min(1, dt * 22); d.x += (s.x - d.x) * k; d.z += (s.z - d.z) * k; d.y += (s.y - d.y) * k; d.h += wrap(s.h - d.h) * k; d.w = s.w; d.sp = s.sp; d.vy = s.vy; d.vyg = s.vyg; d.air = s.air; d.bst = s.bst; d.gh = s.gh; d.sh = s.sh; d.stuck = s.stuck; } else S.copyBike(s, d);
-      d.alive = i === mi ? !G.deadMine : G.alive[i]; const vis = d.alive; if (vis) alive++; G.bikes[i].set(d, dt, vis);
+      d.alive = i === mi ? !G.deadMine : G.alive[i]; const vis = d.alive; if (vis) { alive++; if (r.duo) ta[r.players[i].team]++; } G.bikes[i].set(d, dt, vis);
       const pts = cl.trail(i); G.trails[i].update(pts, vis ? { x: d.x, y: d.y, z: d.z } : null, st, cl.life);
-      const hex = COLORS[r.players[i].color % 8].hex;
+      const hex = hexOf(r.players[i]);
       if (vis && G.fx) {
         const fx = Math.cos(d.h), fz = Math.sin(d.h);
         if (d.bst > 0 && Math.random() < 0.9) G.fx.sparks(d.x - fx * 1.9, d.y, d.z - fz * 1.9, hex, -fx, -fz);
@@ -376,7 +423,8 @@
       engine(G.phaseNow === "play", me.sp);
     } else { engine(false, 0); const w = $("#dl-warn"); if (w) w.style.opacity = 0; }
     const km = $("#dl-kmh"); if (km && (G.kmhShown | 0) !== (kmh | 0)) { G.kmhShown = kmh; km.textContent = Math.round(kmh); $("#dl-spbar").style.width = clamp((kmh - S.P.V0 * vmul() * S.P.KMH) / ((S.P.VB - S.P.V0) * vmul() * S.P.KMH), 0, 1) * 100 + "%"; }
-    const al = $("#dl-alive"); if (al && G.aliveShown !== alive) { G.aliveShown = alive; al.innerHTML = "<b>" + alive + "</b> en vie"; }
+    const al = $("#dl-alive"), ak = r.duo ? ta.join("-") : alive;
+    if (al && G.aliveShown !== ak) { G.aliveShown = ak; al.innerHTML = r.duo ? teamDot(0) + "<b>" + ta[0] + "</b> contre <b>" + ta[1] + "</b>" + teamDot(1) : "<b>" + alive + "</b> en vie"; }
     camera(vdt, mi, st); speedLines(dt, me && !G.deadMine && G.phaseNow === "play" ? me.sp : 0);
     // effets d'image
     const P = R.post.par; const bo = me && !G.deadMine && me.bst > 0 ? 1 : 0; G.bk += (bo - G.bk) * Math.min(1, dt * 6); G.dk += ((G.deadMine ? 0.5 : 0) - G.dk) * Math.min(1, dt * 3); G.flash = Math.max(0, G.flash - dt * 2.2);
@@ -455,6 +503,32 @@
       prevNode.appendChild(el("p", { class: "muted small", text: "Flèches gauche et droite pour tourner, flèche haut pour accélérer, Espace pour sauter, Maj pour le boost. Sur téléphone, touche la moitié gauche ou droite de l'écran." }));
     }
     if (prevNode.parentNode !== box) box.appendChild(prevNode);
+    if (!teamNode) teamNode = el("div", { class: "dl-teams" });
+    if (teamNode.parentNode !== box) box.insertBefore(teamNode, prevNode);
+    renderTeams(teamNode, room);
+  }
+  // les équipes du 2 contre 2. Chacun change la sienne, l'hôte place aussi les autres joueurs et les bots.
+  let teamNode = null;
+  function renderTeams(node, room) {
+    node.innerHTML = ""; const st = room.settings || {};
+    if (st.mode !== "duo") { node.style.display = "none"; return; }
+    node.style.display = ""; const host = Kit.isHost(); const n = room.players.length;
+    node.appendChild(el("h4", { text: "🤝 Les équipes du 2 contre 2" }));
+    if (n !== 4) node.appendChild(el("p", { class: "dl-tw", text: "Il faut exactement 4 pilotes pour jouer en 2 contre 2, il y en a " + n + ". Ajoute un bot ou retire un joueur." }));
+    if (st.teamPick === "tirage") { node.appendChild(el("p", { class: "muted small", text: "Les équipes seront tirées au sort au lancement de la partie, puis gardées jusqu'à la fin." })); return; }
+    const cols = el("div", { class: "dl-tcols" });
+    [0, 1].forEach((t) => {
+      const mem = room.players.filter((p) => p.team === t);
+      const col = el("div", { class: "dl-tcol t" + t }, [el("div", { class: "dl-thead", text: Rules.TEAMS[t].name + " " + mem.length + " sur 2" })]);
+      mem.forEach((p) => {
+        const can = p.you || host;
+        col.appendChild(el("div", { class: "dl-tmem" }, [el("span", { class: "nm", text: p.name + (p.isBot ? " (bot)" : "") + (p.you ? " (toi)" : "") }),
+          can ? el("button", { class: "btn btn--tiny", title: "Passer dans l'autre équipe", text: "⇄", onclick: () => Kit.socket.emit("dl:team", { id: p.id, team: 1 - t }) }) : null]));
+      });
+      for (let k = mem.length; k < 2; k++) col.appendChild(el("div", { class: "dl-tmem free", text: "Place libre" }));
+      cols.appendChild(col);
+    });
+    node.appendChild(cols);
   }
   // décor vivant derrière l'accueil et le salon, coupé dès que la partie commence
   function attractWanted() { const n = document.body.dataset.screen; return (!n || n === "home" || n === "lobby") && G.quality !== "low" && !(window.PicuiteGL && PicuiteGL.compat && PicuiteGL.compat()) && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
@@ -482,6 +556,7 @@
       { title: "Ta propre traînée", text: "Elle devient dangereuse pour toi après une fraction de seconde. Ne te piège pas tout seul. Les traînées disparaissent peu à peu, de la plus ancienne à la plus récente." },
       { title: "Le boost", text: "Maj donne une courte accélération, puis une longue recharge. Il peut être désactivé dans les réglages du salon." },
       { title: "Les murs", text: "Rester bloqué plus de cinq secondes contre un mur ou un obstacle fait exploser ta moto, pour éviter de se cacher dans un coin." },
+      { title: "Le 2 contre 2", text: "Dans les réglages, choisis le mode 2 contre 2 avec exactement quatre pilotes, bots compris. Les deux équipes sont bleue et orange, et chaque pilote porte une teinte de son équipe. Une manche est gagnée quand l'autre équipe n'a plus aucune moto en vie, 3 points, et 4 si tes deux pilotes ont survécu. La traînée d'un allié reste mortelle, donc ne l'emmure pas. Quand tu tombes, la caméra suit ton allié." },
       { title: "Les arènes", text: "Six arènes avec des rampes, des ponts, des plateformes et des passages étroits. Une rampe permet de monter ou de décoller, un pont se traverse dessus comme dessous." },
     ],
     theme: { a1: "#18e6ff", a2: "#ff2ea8", bg1: "#1a0a3a", bg2: "#03050f" },

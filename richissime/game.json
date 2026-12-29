@@ -1,20 +1,20 @@
 {
  "name": "Richissime Destiny",
  "order": 3,
- "tagline": "Vis une vie entière, du CP jusqu'à la tombe.",
- "pitch": "Un jeu de vie à la BitLife, à jouer entre amis. Chaque année tu choisis un projet cohérent avec ta vie, tu vis des événements absurdes, tu tends la main (ou le croc) aux autres joueurs et tu fais des choix qui s'enchaînent vraiment. À la fin, tout le monde note la vie des autres.",
+ "tagline": "Une vie entière, du CP à la tombe.",
+ "pitch": "Fais tes choix, croise tes amis, finis riche ou ruiné.",
  "tags": [
   "1 à 6 joueurs",
   "Humour noir",
   "Aucune partie identique"
  ],
  "steps": [
-  "Tu nais, tu grandis, tu vas à l'école. Famille et don de naissance peuvent être tirés au sort.",
-  "Chaque année, quelques idées adaptées à ton âge et à ta situation. Rendez-vous, mariage, enfants, bac, démission, placements risqués, blackjack et poker pour de vrai, métiers fous.",
-  "À ta mort, ta vie défile. Les autres la notent, la meilleure moyenne gagne."
+  "Tu nais et tu grandis.",
+  "Chaque année, tu choisis.",
+  "À la fin, on note la vie des autres."
  ],
- "for": "Pour celles et ceux qui aiment rire, raconter des histoires folles et se faire des coups du sort.",
- "note": "Humour noir pour public averti. Les thèmes adultes se désactivent dans les réglages.",
+ "for": "Pour rire et raconter des vies folles.",
+ "note": "Humour noir. Thèmes adultes désactivables.",
  "colors": [
   "#1b2a4e",
   "#14213d"

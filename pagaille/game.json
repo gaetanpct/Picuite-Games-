@@ -1,19 +1,19 @@
 {
  "name": "Pagaille Party",
  "order": 7,
- "tagline": "Dix-huit mini-jeux variés, un vote à chaque manche, un plateau surprise et beaucoup de chaos.",
- "pitch": "Un party game en ligne de deux à huit joueurs, pour les soirées entre amis. À chaque manche, trois mini-jeux de familles différentes sont proposés et tout le monde vote. Il y a de la course, de la bagarre et des bombes en voiture, mais aussi des jeux de tête avec des suites logiques, des dessins à retenir et des plateaux où l'on bluffe, des équipes tirées au hasard pour un tir à la corde en rythme ou une course de bouées, et des épreuves de sang froid comme le chrono aveugle. Entre deux manches, un petit plateau surprise peut renverser le classement. Tout se comprend sans le son et les règles sont lues en dix secondes.",
+ "tagline": "Dix-huit mini-jeux et du chaos.",
+ "pitch": "Votez, jouez, renversez le classement.",
  "tags": [
   "2 à 8 joueurs",
   "15 minutes ou plus",
   "Mini-jeux et chaos"
  ],
  "steps": [
-  "Crée un salon, partage le code et choisis le nombre de manches.",
-  "À chaque manche, vote pour un des trois mini-jeux proposés.",
-  "Lis les règles, joue, et cumule les points jusqu'au podium."
+  "Choisis le nombre de manches.",
+  "Votez pour un mini-jeu.",
+  "Cumule les points."
  ],
- "for": "Pour les soirées entre amis où l'on veut rire, bluffer et se vexer pour un rien.",
+ "for": "Pour rire en groupe.",
  "colors": [
   "#ff7a1f",
   "#3a1a6e"

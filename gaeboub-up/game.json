@@ -1,19 +1,19 @@
 {
  "name": "Gaeboub-up",
  "order": 1,
- "tagline": "Le jeu de plateau où tout se négocie.",
- "pitch": "Un jeu de plateau entièrement personnalisable. Achète des propriétés, construis, ruine tes amis, et sors les contrats, les pouvoirs et les cartes destin pour renverser la partie.",
+ "tagline": "Le plateau où tout se négocie.",
+ "pitch": "Achète, construis, ruine tes amis.",
  "tags": [
   "Jusqu'à 5 joueurs",
   "Plateau personnalisable",
   "Négociation et coups bas"
  ],
  "steps": [
-  "Lance les dés et avance sur le plateau.",
-  "Achète des propriétés, perçois les loyers, construis maisons et hôtels.",
-  "Négocie des contrats, active tes pouvoirs et mène tes adversaires à la faillite."
+  "Lance les dés et avance.",
+  "Achète et encaisse les loyers.",
+  "Négocie jusqu'à la faillite des autres."
  ],
- "for": "Pour celles et ceux qui aiment négocier, bluffer et faire faillite à leurs amis.",
+ "for": "Pour négocier et bluffer.",
  "colors": [
   "#1f9d57",
   "#0e3b24"

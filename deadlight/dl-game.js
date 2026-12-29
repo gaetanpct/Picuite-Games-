@@ -30,7 +30,20 @@ class Match {
       pts: [], total: 0, wins: 0, kills: 0, deaths: [],
     }));
     this.bikes.forEach((B) => { if (B.isBot) B.bot = Bot.make(B.level, this.rng, B.idx); });
+    this.duo = this.s.mode === "duo" && this.bikes.length === 4; this.teams = null;
+    if (this.duo) this.makeTeams();
     this.trails = new S.Trails(this.life); this.pending = []; this.ev = []; this.history = []; this.res = null; this.endAt = 0; this.go = 0;
+  }
+  // le 2 contre 2. Les équipes sont fixées au lancement, choisies dans le salon ou tirées au sort, et gardées toute la partie.
+  makeTeams() {
+    const asked = this.room.players.map((p) => (p.team === 1 ? 1 : 0));
+    let tm = asked;
+    if (this.s.teamPick === "tirage" || asked.filter((t) => t === 0).length !== 2) {
+      tm = [0, 0, 1, 1]; for (let k = tm.length - 1; k > 0; k--) { const j = Math.floor(this.rng() * (k + 1)); [tm[k], tm[j]] = [tm[j], tm[k]]; }
+    }
+    const seen = [0, 0];
+    this.bikes.forEach((B, k) => { B.team = tm[k]; B.hex = Rules.TEAMS[B.team].hex[seen[B.team]++]; });
+    this.teams = [0, 1].map((t) => this.bikes.filter((B) => B.team === t).map((B) => B.idx));
   }
   humansLeft() { return this.bikes.filter((B) => !B.isBot && !B.p.left).length; }
   startRound() {
@@ -49,6 +62,7 @@ class Match {
     this.go = this.T + INTRO + COUNT; this.opt.go = this.go; this.phase = "intro"; this.res = null;
     const cfg = Rules.BONUS[pl.bonus]; this.pkNext = cfg ? this.go + Math.round(60 * (9 + this.rng() * cfg.every * 0.4)) : 1e12;
     this.bikes.forEach((B) => { if (!B.bot && B.auto) B.bot = Bot.make("moyen", this.rng, B.idx); });
+    if (this.duo) this.bikes.forEach((B) => { if (B.bot) B.bot.team = B.team; });
     toAll(this.room, "dl:round", this.roundMsg());
   }
   pickArena(style) {
@@ -58,8 +72,8 @@ class Match {
   roundMsg() {
     const pl = this.pl, o = this.opt;
     return { i: this.i, total: this.total, arena: this.arena.id, go: this.go, T: this.T, ms: Date.now(), life: this.life, boost: !!o.boost, jumps: o.jumps, sh: 1, double: !!(this.s.finalDouble && this.i === this.total - 1 && this.total > 1),
-      sz: pl.size, vm: pl.vm, zs: o.zs, zd: o.zd, zm: o.zm, bn: pl.bonus, rnd: pl.rnd, rd: { speed: pl.speed, size: pl.size, shrink: pl.shrink, life: pl.lifeId, jumps: pl.jumpsId, boost: pl.boostId, bonus: pl.bonus, style: pl.style }, pk: this.pkList(),
-      players: this.bikes.map((B) => ({ id: B.id, idx: B.idx, name: B.name, color: B.color, isBot: B.isBot, st: S.packBike(B.bike) })), scores: this.bikes.map((B) => B.total) };
+      duo: this.duo, sz: pl.size, vm: pl.vm, zs: o.zs, zd: o.zd, zm: o.zm, bn: pl.bonus, rnd: pl.rnd, rd: { speed: pl.speed, size: pl.size, shrink: pl.shrink, life: pl.lifeId, jumps: pl.jumpsId, boost: pl.boostId, bonus: pl.bonus, style: pl.style }, pk: this.pkList(),
+      players: this.bikes.map((B) => ({ id: B.id, idx: B.idx, name: B.name, color: B.color, isBot: B.isBot, team: this.duo ? B.team : undefined, hex: this.duo ? B.hex : undefined, st: S.packBike(B.bike) })), scores: this.bikes.map((B) => B.total) };
   }
   pkList() { return this.pk.map((p) => [p.id, p.k, p.x, p.z, p.y]); }
   getCode(B) {
@@ -149,7 +163,7 @@ class Match {
   }
   simulate() {
     const T = this.T, A = this.arena; const live = this.bikes.filter((B) => B.alive);
-    const view = this.bikes.map((B) => { const v = S.cloneBike(B.bike); v.idx = B.idx; v.alive = B.alive; return v; });
+    const view = this.bikes.map((B) => { const v = S.cloneBike(B.bike); v.idx = B.idx; v.alive = B.alive; if (this.duo) v.team = B.team; return v; });
     let botNs = 0; const budget = { n: 0, max: 3, ms: 0, lim: 4 };
     const prev = {};
     live.forEach((B) => {
@@ -184,14 +198,39 @@ class Match {
       dying.forEach((d) => {
         const B = d.B; B.alive = false; B.bike.alive = false; B.place = place; B.deathTick = T; this.trails.cut(B.idx);
         this.ev.push({ e: "die", i: B.idx, x: round3(B.bike.x), z: round3(B.bike.z), y: round3(B.bike.y), why: d.why, by: d.by, tk: T });
-        if (d.by >= 0 && d.by !== B.idx && this.bikes[d.by]) this.bikes[d.by].kills++;
+        if (d.by >= 0 && d.by !== B.idx && this.bikes[d.by] && !(this.duo && this.bikes[d.by].team === B.team)) this.bikes[d.by].kills++;
       });
     }
     const left = this.bikes.filter((B) => B.alive);
-    if (left.length <= 1 && (dying.length)) this.endRound(left);
+    // en 2 contre 2, la manche s'arrête quand il ne reste des motos que d'une seule équipe
+    const over = this.duo ? new Set(left.map((B) => B.team)).size <= 1 : left.length <= 1;
+    if (over && (dying.length)) this.endRound(left);
     else if (T - this.go > MAXROUND) this.endRound(left, true);
   }
+  // fin de manche en 2 contre 2. L'équipe qui garde le plus de motos gagne, trois points, quatre si ses deux pilotes sont en vie. Égalité, un point chacune.
+  endRoundDuo(left, timeout) {
+    const dbl = this.s.finalDouble && this.i === this.total - 1 && this.total > 1 ? 2 : 1;
+    const cnt = [0, 0]; left.forEach((B) => { cnt[B.team]++; });
+    const win = cnt[0] === cnt[1] ? -1 : cnt[0] > cnt[1] ? 0 : 1;
+    const tp = win < 0 ? [Rules.DUO_DRAW, Rules.DUO_DRAW] : [0, 0]; if (win >= 0) tp[win] = Rules.duoPoints(cnt[win]);
+    const res = this.bikes.map((B) => {
+      const pts = tp[B.team] * dbl; B.total += pts; if (win === B.team) B.wins++;
+      return { id: B.id, idx: B.idx, name: B.name, team: B.team, place: win < 0 || win === B.team ? 1 : 2, pts, total: B.total, kills: B.kills, alive: B.alive };
+    }).sort((a, b) => a.place - b.place || a.team - b.team || a.idx - b.idx);
+    this.res = { res, standings: this.standings(), teams: this.teamStandings(), win, left: cnt, i: this.i, total: this.total, double: dbl === 2, timeout: !!timeout, duo: true };
+    this.history.push({ i: this.i, arena: this.arena.id, win, res: res.map((r) => ({ id: r.id, place: r.place, pts: r.pts })) });
+    this.phase = "end"; this.endAt = this.T + ENDWAIT;
+    this.sendSnaps(true);
+    toAll(this.room, "dl:end", this.res);
+  }
+  teamStandings() {
+    const arr = [0, 1].map((t) => { const m = this.bikes.filter((B) => B.team === t); return { team: t, name: Rules.TEAMS[t].name, short: Rules.TEAMS[t].short, pts: m[0].total, wins: m[0].wins, kills: m.reduce((a, B) => a + B.kills, 0), members: m.map((B) => ({ id: B.id, idx: B.idx, name: B.name, hex: B.hex })) }; });
+    arr.sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.team - b.team);
+    let pl = 0; arr.forEach((r, k) => { if (k === 0 || r.pts !== arr[k - 1].pts || r.wins !== arr[k - 1].wins) pl = k + 1; r.place = pl; });
+    return arr;
+  }
   endRound(left, timeout) {
+    if (this.duo) return this.endRoundDuo(left, timeout);
     const n = this.bikes.length; const dbl = this.s.finalDouble && this.i === this.total - 1 && this.total > 1 ? 2 : 1;
     left.forEach((B) => { B.place = 1; });
     const res = this.bikes.map((B) => {
@@ -205,12 +244,12 @@ class Match {
     toAll(this.room, "dl:end", this.res);
   }
   standings() {
-    const arr = this.bikes.map((B) => ({ id: B.id, idx: B.idx, name: B.name, color: B.color, pts: B.total, wins: B.wins, kills: B.kills }));
+    const arr = this.bikes.map((B) => ({ id: B.id, idx: B.idx, name: B.name, color: B.color, team: this.duo ? B.team : undefined, hex: this.duo ? B.hex : undefined, pts: B.total, wins: B.wins, kills: B.kills }));
     arr.sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.idx - b.idx);
     let pl = 0; arr.forEach((r, k) => { if (k === 0 || r.pts !== arr[k - 1].pts || r.wins !== arr[k - 1].wins) pl = k + 1; r.place = pl; });
     return arr;
   }
-  finish() { this.over = true; this.phase = "over"; toAll(this.room, "dl:over", { standings: this.standings(), history: this.history }); }
+  finish() { this.over = true; this.phase = "over"; toAll(this.room, "dl:over", { standings: this.standings(), history: this.history, teams: this.duo ? this.teamStandings() : undefined, duo: this.duo }); }
   snapFor(B) {
     const bikes = this.bikes.map((x) => S.packBike(x.bike));
     const o = { T: this.T, ms: Date.now(), b: bikes, tp: this.pending, ev: this.ev, ph: this.phase, pk: this.pkList() };
@@ -264,9 +303,9 @@ function syncTo(room, p) {
   sendTo(room, p, "dl:round", m.roundMsg());
   sendTo(room, p, "dl:trails", m.trailsMsg());
   if (m.res) sendTo(room, p, "dl:end", m.res);
-  if (m.over) sendTo(room, p, "dl:over", { standings: m.standings(), history: m.history });
+  if (m.over) sendTo(room, p, "dl:over", { standings: m.standings(), history: m.history, teams: m.duo ? m.teamStandings() : undefined, duo: m.duo });
 }
 function onReconnect(room, p) { const g = room.g; if (!g) return; const B = bike(room, p); if (B) { B.auto = false; B.bot = null; } syncTo(room, p); }
-function onDisconnect(room, p) { const g = room.g; if (!g) return; const B = bike(room, p); if (B && !B.isBot) { B.auto = true; B.bot = Bot.make("moyen", g.m.rng, B.idx); } }
+function onDisconnect(room, p) { const g = room.g; if (!g) return; const B = bike(room, p); if (B && !B.isBot) { B.auto = true; B.bot = Bot.make("moyen", g.m.rng, B.idx); if (g.m.duo) B.bot.team = B.team; } }
 function onLeave(room, p) { const g = room.g; if (!g) return; onDisconnect(room, p); if (!room.players.some((x) => !x.isBot && !x.left)) onDestroy(room); }
 module.exports = { start, bind, onDestroy, onReconnect, onDisconnect, onLeave, canReturn: (room) => !!(room.g && room.g.m.over), Match };

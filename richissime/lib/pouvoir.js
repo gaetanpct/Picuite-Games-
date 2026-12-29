@@ -29,6 +29,8 @@ function S(p) {
   return p.pol;
 }
 const office = (p) => (p.pol && p.pol.office) || null;
+// un ministre ou un président garde son poste politique tant qu'il est en fonction
+const holdsTop = (p) => { const o = office(p); return o === "president" || o === "ministre"; };
 const isPres = (p) => office(p) === "president" || !!(p.flags && p.flags.president);
 
 // l'influence politique d'un joueur, de 0 à 1, faite de sa réputation, de son charme, de son intelligence et des trois jauges du métier
@@ -55,6 +57,9 @@ function take(g, p, off, opt) {
   opt = opt || {};
   const O = OFFICES[off]; const s = S(p);
   if (!O || p.prison) return 0;
+  // un président ne redevient pas ministre, et un autre mandat remplace proprement le précédent (drapeaux compris)
+  if (s.office === "president" && off !== "president") return 0;
+  if (s.office && s.office !== off) { p.flags["ex_" + s.office] = 1; if (s.office === "president") delete p.flags.president; }
   if (off === "president") {
     const old = (g.players || []).find((q) => q !== p && q.alive && q.flags && q.flags.president);
     if (old) leave(g, old, "defait", { by: p });
@@ -364,4 +369,4 @@ function darkYearly(g, p, rep) {
   });
 }
 
-module.exports = { DARK, trace, darkYearly, OFFICES, ORDER, S, office, isPres, clout, gaugeFactor, take, leave, label, chanceMaire, chanceDepute, chanceMinistre, chancePresidence, chanceReelection, yearly, bump, startAffaire, clearAffaire, world, tellAll, trial };
+module.exports = { holdsTop, DARK, trace, darkYearly, OFFICES, ORDER, S, office, isPres, clout, gaugeFactor, take, leave, label, chanceMaire, chanceDepute, chanceMinistre, chancePresidence, chanceReelection, yearly, bump, startAffaire, clearAffaire, world, tellAll, trial };

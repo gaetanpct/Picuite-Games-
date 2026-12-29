@@ -1,16 +1,23 @@
 {
  "name": "Vertigogo",
  "order": 7,
- "tagline": "Grimpe, saute, ne regarde pas en bas.",
- "pitch": "Une course à la verticale en 3D pour un à huit joueurs. Une tour géante faite de mondes empilés, du jardin à l'espace en passant par la plage, la rue, l'automne, la maison, la cuisine, l'usine à jouets, les toits, l'hiver, un cimetière et les nuages. On grimpe sur des objets du quotidien devenus immenses, arbres, voitures, canapés, casseroles, citrouilles, et chacun a sa propre forme, il faut viser le bon endroit. Sauts à hauteur réglable, accroche de rebord, trampolines, lits et champignons rebondissants, tapis roulants, plateformes qui bougent, tournent ou s'effritent, stalactites qui tombent et gravité faible dans l'espace. Chaque parcours est généré à partir d'une graine puis vérifié par un pilote automatique, donc il est toujours faisable. Classement en direct, cinq modes dont un parcours du jour identique pour tout le monde et une lave qui monte, et des bots à quatre niveaux.",
- "tags": ["1 à 8 joueurs", "10 à 25 minutes", "Plateforme et course"],
- "steps": [
-  "Flèche haut pour avancer, flèche bas pour reculer, flèches gauche et droite pour tourner, Q et D pour un pas de côté. Saute avec Espace, plus tu appuies longtemps, plus tu sautes haut. F, H, T et G ou la souris pour regarder autour.",
-  "Saute vers un rebord pour t'y accrocher, puis avance ou saute pour te hisser.",
-  "Atteins le sommet avant les autres. Personne ne peut te pousser, seule la gravité est ton adversaire."
+ "tagline": "Grimpe, et ne regarde pas en bas.",
+ "pitch": "Une course vers le sommet d'une tour géante en 3D.",
+ "tags": [
+  "1 à 8 joueurs",
+  "10 à 25 minutes",
+  "Plateforme et course"
  ],
- "for": "Pour celles et ceux qui aiment grimper et avoir le vertige entre amis.",
- "colors": ["#3fb6ff", "#123a73"],
+ "steps": [
+  "Les flèches pour bouger, Espace pour sauter.",
+  "Accroche-toi aux rebords.",
+  "Arrive en haut le premier."
+ ],
+ "for": "Pour avoir le vertige.",
+ "colors": [
+  "#3fb6ff",
+  "#123a73"
+ ],
  "cta": "Jouer à Vertigogo",
  "logo": "logos/vertigogo.svg"
 }

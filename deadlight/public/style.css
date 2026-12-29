@@ -170,3 +170,23 @@ body { --ink: #e8eeff; --ink-soft: #9aa9d4; --card: #0c1230; --card-2: rgba(255,
 @keyframes dl-blink { 50% { opacity: 0.45; } }
 .touch .dl-bonus { bottom: 108px; }
 @media (max-width: 700px) { .dl-rules { top: 46px; } .dl-rules span { font-size: 0.7rem; padding: 3px 10px; } }
+
+/* le 2 contre 2 */
+.dl-tdot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin: 0 7px; vertical-align: -1px; box-shadow: 0 0 8px currentColor; }
+.dl-team { background: rgba(7, 10, 26, 0.7); border-left: 4px solid #fff; padding: 3px 12px 3px 10px; margin-top: 6px; display: flex; gap: 8px; align-items: center; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.dl-team:first-child { margin-top: 0; }
+.dl-team.t0 { border-left-color: #18e6ff; color: #18e6ff; } .dl-team.t1 { border-left-color: #ffa21a; color: #ffa21a; }
+.dl-team .nm { flex: 1; } .dl-team .sc { font-family: "Lilita One", sans-serif; font-size: 1.05rem; }
+.dl-mates { font-size: 0.8rem; opacity: 0.75; }
+.dl-teams { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: rgba(8, 12, 32, 0.55); border: 1px solid rgba(255, 255, 255, 0.12); }
+.dl-teams h4 { margin: 0 0 8px; font-size: 1rem; }
+.dl-tw { margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 90, 90, 0.16); font-size: 0.85rem; }
+.dl-tcols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dl-tcol { border-radius: 12px; padding: 8px 10px; border: 2px solid rgba(255, 255, 255, 0.15); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dl-tcol.t0 { border-color: #18e6ff; } .dl-tcol.t1 { border-color: #ffa21a; }
+.dl-thead { font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.dl-tcol.t0 .dl-thead { color: #18e6ff; } .dl-tcol.t1 .dl-thead { color: #ffa21a; }
+.dl-tmem { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; min-height: 26px; }
+.dl-tmem .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-tmem.free { opacity: 0.45; font-style: italic; }
+@media (max-width: 760px) { .dl-team { font-size: 0.68rem; padding: 2px 8px; } .dl-tcols { gap: 6px; } }

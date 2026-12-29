@@ -115,6 +115,7 @@ function register(lk) {
       if (S.req) need.flag = S.req;
       need.noflag = S.set;
       if (P.voie && !(P.id === "pol" && ["pol_ministre", "pol_presidence"].includes(S.id))) { const f0 = need.fn; const VO = require("./voies"); need.fn = (p, g, x) => VO.has(p, P.voie) && (!f0 || f0(p, g, x)); }
+      if (S.id === "pol_ministre") { const f1 = need.fn; need.fn = (p, g, x) => PO.office(p) !== "president" && !(p.flags && p.flags.president) && (!f1 || f1(p, g, x)); } // un président n'est pas nommé ministre
       const fxWin = Object.assign({ flag: S.set }, S.fxWin || {});
       if (TAKE[S.id]) fxWin.run = (p, x, g) => PO.take(g, p, TAKE[S.id]);
       // les trois jauges du métier, compétence, réseau et réputation, pèsent sur la chance de passer l'échelon

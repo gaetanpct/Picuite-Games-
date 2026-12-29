@@ -1,20 +1,19 @@
 {
  "name": "Cristal Tordu",
  "order": 8,
- "tagline": "Un mot secret, des dilemmes absurdes, une grille qui se vide.",
- "pitch": "Un jeu télé de déduction. Un joueur est l'Extralucide et connaît un mot caché dans une grille, parfois le prénom d'un joueur. Il reçoit un dilemme tiré au hasard à chaque tour et doit relier son mot à l'un de ses côtés, même de loin, avec un joker pour changer de dilemme une fois par manche. Les autres éliminent autant de mots qu'ils veulent, sans minuteur, gardent leurs doutes sur des post-it et peuvent annoncer leur mot en avance pour gagner des points. Six modes, des événements qui brouillent les pistes, des robots qui raisonnent vraiment et près de trois cents dilemmes.",
+ "tagline": "Un mot secret, des dilemmes absurdes.",
+ "pitch": "Devine le mot de l'Extralucide.",
  "tags": [
   "2 à 8 joueurs",
   "15 à 30 minutes",
   "Avec robots"
  ],
  "steps": [
-  "L'Extralucide reçoit un dilemme au hasard et désigne le côté qui lui ressemble.",
-  "Les autres éliminent autant de mots qu'ils veulent, sans limite de temps.",
-  "On peut annoncer le mot en avance, sans jamais avoir éliminé le bon."
+  "L'Extralucide répond à un dilemme.",
+  "Les autres éliminent des mots.",
+  "Trouvez le bon sans l'éliminer."
  ],
- "note": "Se joue ensemble, en équipes ou chacun pour soi.",
- "for": "Pour les esprits tordus qui aiment deviner ce que pense l'autre.",
+ "for": "Pour les esprits tordus.",
  "colors": [
   "#ff5fa8",
   "#2a0a3d"

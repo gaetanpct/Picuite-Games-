@@ -41,6 +41,14 @@
     { category: "🏁 La partie", rules: [
       { id: "rounds", label: "Nombre de manches", type: "range", min: 1, max: 10, step: 1, default: 5, info: "Chaque manche se joue sur une arène tirée au sort parmi celles que tu as cochées. Les points s'additionnent, donc un joueur éliminé tôt peut remonter." },
       { id: "finalDouble", label: "Dernière manche à points doubles", type: "bool", default: true, info: "Pour que tout se joue jusqu'au bout." },
+      { id: "mode", label: "Mode de jeu", type: "cards", default: "solo", options: [
+        { value: "solo", label: "Chacun pour soi", icon: "⚔️", desc: "Tout le monde contre tout le monde, le dernier pilote en vie gagne la manche." },
+        { value: "duo", label: "2 contre 2", icon: "🤝", desc: "Deux équipes de deux pilotes, il faut exactement quatre pilotes dans le salon. Une manche est gagnée quand l'autre équipe n'a plus aucune moto en vie." },
+      ], info: "En 2 contre 2, l'équipe gagnante marque 3 points, et 4 si ses deux pilotes sont encore en vie à la fin. Si les deux équipes tombent en même temps, chacune marque 1 point. La traînée d'un allié reste mortelle." },
+      { id: "teamPick", label: "Formation des équipes", type: "cards", default: "choisies", showIf: { mode: "duo" }, options: [
+        { value: "choisies", label: "Choisies", icon: "👥", desc: "Chaque joueur choisit son équipe dans le salon, et l'hôte place les bots." },
+        { value: "tirage", label: "Tirage au sort", icon: "🎲", desc: "Les équipes sont tirées au sort au lancement de la partie." },
+      ] },
     ] },
     { category: "🌀 Le rythme", rules: [
       { id: "speed", label: "Vitesse de base", type: "cards", default: "normale", options: [
@@ -118,6 +126,14 @@
     return out;
   }
   const placePoints = (n, place) => Math.max(0, n + 1 - place);
+  // le 2 contre 2. Chaque équipe a deux teintes, une par pilote, pour qu'on reconnaisse l'équipe de loin.
+  const TEAMS = [
+    { id: 0, name: "Équipe bleue", short: "Bleus", hex: ["#18e6ff", "#3d7bff"] },
+    { id: 1, name: "Équipe orange", short: "Oranges", hex: ["#ffa21a", "#ff3b6e"] },
+  ];
+  // points d'une manche pour l'équipe gagnante, selon le nombre de ses pilotes encore en vie
+  const duoPoints = (aliveCount) => (aliveCount >= 2 ? 4 : 3);
+  const DUO_DRAW = 1;
 
   // les réglages d'une manche. Les valeurs "alea" sont tirées ici, avec le hasard du serveur, et la liste des réglages tirés est rendue pour l'annonce.
   function plan(s, rng) {
@@ -139,5 +155,5 @@
     const any = Ar.IDS.filter((id) => { const st = Ar.byId(id).style; return st === style || st === "mixte"; });
     return any.length ? any : base;
   }
-  return { SCHEMA, LEVELS, LIFE, JUMPS, SPEEDS, SIZES, SHRINK_BASE, SHRINKS, BONUS, FINAL_HALF, defaults, normalize, placePoints, plan, pool, timing, zoneMin };
+  return { SCHEMA, LEVELS, LIFE, JUMPS, SPEEDS, SIZES, SHRINK_BASE, SHRINKS, BONUS, FINAL_HALF, TEAMS, duoPoints, DUO_DRAW, defaults, normalize, placePoints, plan, pool, timing, zoneMin };
 });

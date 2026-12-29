@@ -627,7 +627,181 @@ ARCH.tribute = {
   },
 };
 
+// ============================================================
+// MOMENTS PARTAGÉS SELON LA RELATION
+// Un événement collectif peut porter une fonction rel(g, vivants) qui choisit lui-même les joueurs concernés.
+// Elle rend { seats, target } ou null quand la situation n'existe pas dans cette partie.
+// Seuls ceux qui vivent vraiment la relation (ennemis jurés, ex, créancier, alliés, grands amis, couple, pays en guerre, chef d'État)
+// reçoivent la scène, elle n'est donc jamais valable pour tout le monde.
+// ============================================================
+const REL = {};
+const lv = (g, a, b) => require("./feud").level(SK.bond(g, a, b));
+const pairsOf = (list) => { const out = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) out.push([list[i], list[j]]); return out; };
+const shuffle = (g, a) => a.slice().sort(() => g.rng() - 0.5);
+const free = (p) => p.alive && !p.prison;
+// deux joueurs liés par un critère, tirés au hasard
+function pairWhere(g, alive, test) {
+  const ok = pairsOf(alive.filter(free)).filter(([a, b]) => test(a, b, SK.bond(g, a.seat, b.seat)));
+  if (!ok.length) return null;
+  const [a, b] = ok[Math.floor(g.rng() * ok.length)];
+  return [a, b];
+}
+const isCouple = (a, b) => !!(a.partner && a.partner.player === b.seat);
+REL.ennemis = (g, alive) => { const r = pairWhere(g, alive, (a, b, bd) => lv(g, a.seat, b.seat) >= 3 && !isCouple(a, b)); return r && { seats: shuffle(g, [r[0].seat, r[1].seat]) }; };
+REL.ex = (g, alive) => { const r = pairWhere(g, alive, (a, b, bd) => !!bd.tags.ex && !isCouple(a, b)); return r && { seats: shuffle(g, [r[0].seat, r[1].seat]) }; };
+REL.creancier = (g, alive) => {
+  const ls = (g.loans || []).filter((l) => l.balance > 0 && g.players[l.from] && g.players[l.to] && free(g.players[l.from]) && free(g.players[l.to]));
+  if (!ls.length) return null;
+  const l = ls[Math.floor(g.rng() * ls.length)];
+  return { seats: [l.from, l.to] };
+};
+REL.allies = (g, alive) => {
+  const r = pairWhere(g, alive, (a, b, bd) => !!bd.tags.allie);
+  if (!r) return null;
+  const seats = [r[0].seat, r[1].seat];
+  alive.filter(free).forEach((q) => { if (!seats.includes(q.seat) && seats.length < 4 && (SK.bond(g, q.seat, seats[0]).tags.allie || SK.bond(g, q.seat, seats[1]).tags.allie)) seats.push(q.seat); });
+  return { seats };
+};
+REL.amis = (g, alive) => {
+  const r = pairWhere(g, alive, (a, b, bd) => bd.aff >= 55 && lv(g, a.seat, b.seat) <= 1);
+  if (!r) return null;
+  const seats = [r[0].seat, r[1].seat];
+  alive.filter(free).forEach((q) => { if (!seats.includes(q.seat) && seats.length < 5 && seats.every((s) => SK.bond(g, q.seat, s).aff >= 40)) seats.push(q.seat); });
+  return { seats };
+};
+REL.couple = (g, alive) => { const r = pairWhere(g, alive, (a, b) => isCouple(a, b)); return r && { seats: shuffle(g, [r[0].seat, r[1].seat]) }; };
+REL.guerre = (g, alive) => {
+  const w = g.world && g.world.war;
+  const pool = alive.filter(free);
+  if (!w || pool.length < 2) return null;
+  const by = g.players[w.by];
+  return { seats: shuffle(g, pool.map((p) => p.seat)).slice(0, 6), target: by && free(by) && pool.includes(by) ? by.seat : undefined, needTarget: true };
+};
+REL.etat = (g, alive) => {
+  const PO = require("./pouvoir");
+  const pool = alive.filter(free);
+  const chief = pool.filter((p) => ["ministre", "president"].includes(PO.office(p)));
+  if (!chief.length || pool.length < 2) return null;
+  const t = chief[Math.floor(g.rng() * chief.length)];
+  return { seats: shuffle(g, pool.map((p) => p.seat)).slice(0, 6).concat([]), target: t.seat, needTarget: true };
+};
+
+// ---- La guerre vue des autres joueurs ----
+// Le joueur qui l'a déclarée choisit de tenir ou de chercher la paix. Les autres financent l'effort, en profitent ou restent à l'écart.
+ARCH.war = {
+  role: true,
+  options(g, p, grp) {
+    const t = grp.extra.target, S = grp.stake;
+    if (p.seat === t) return [{ v: "hold", l: "Tenir bon", ic: "🛡️", d: "La guerre continue, tu mises sur la victoire.", ok: true }, { v: "peace", l: "Chercher la paix", ic: "🕊️", d: "Tu ouvres des discussions, quitte à perdre la face.", ok: true }];
+    const fund = S * 0.6;
+    return [{ v: "fund", l: "Financer l'effort de guerre", ic: "🎖️", d: "Je verse " + fmt(fund) + " pour soutenir les troupes.", cost: fund, ok: afford(p, fund) }, { v: "profit", l: "Profiter de la guerre", ic: "🛢️", d: "Je vends au plus offrant, au risque d'un scandale.", ok: true }, { v: "abstain", l: "Rester à l'écart", ic: "🏡", d: "Je fais profil bas et j'attends.", ok: true }];
+  },
+  bot(g, p, grp) {
+    const t = grp.extra.target, r = g.rng();
+    if (p.seat === t) return r < 0.62 ? "hold" : "peace";
+    const patriot = (T(p, "bonte") + T(p, "courage")) / 200, greedy = (T(p, "ambition") + (100 - T(p, "honnete"))) / 200;
+    const bd = t === undefined ? { aff: 10, riv: 0 } : SK.bond(g, p.seat, t);
+    if (r < patriot * 0.55 + bd.aff / 400 && afford(p, grp.stake * 0.6)) return "fund";
+    if (r < 0.45 + greedy * 0.4 - bd.aff / 500) return "profit";
+    return "abstain";
+  },
+  resolve(g, grp, H) {
+    const ev = grp.ev, S = grp.stake, rng = g.rng; const t = grp.extra.target; const tn = t === undefined ? "le pouvoir" : H.name(t);
+    const others = grp.seats.filter((s) => s !== t);
+    const fund = others.filter((s) => grp.choices[s] === "fund"), prof = others.filter((s) => grp.choices[s] === "profit"), abs = others.filter((s) => grp.choices[s] === "abstain");
+    const cost = S * 0.6;
+    fund.forEach((s) => { H.money(s, -cost); H.st(s, "repute", 5); H.tr(s, "bonte", 1); H.st(s, "bonheur", 1); if (t !== undefined) H.bond(s, t, { aff: 4 }); H.add(s, "🎖️ Tu finances l'effort de guerre à hauteur de " + fmt(cost) + ". " + (ev.fundLine || "On te remercie publiquement, et ton nom circule dans les bonnes conversations.")); });
+    const scandalP = 0.18 + 0.14 * Math.max(0, prof.length - 1);
+    prof.forEach((s) => {
+      if (rng() < scandalP) { const loss = S * 0.8; H.money(s, -loss); H.st(s, "repute", -10); H.tr(s, "honnete", -2); H.add(s, "🛢️ Ton commerce de guerre éclate dans la presse. Amende de " + fmt(loss) + " et réputation en miettes."); }
+      else { const gain = S * (1.2 + rng() * 1.5); H.money(s, gain); H.tr(s, "honnete", -1); H.add(s, "🛢️ Tes livraisons de guerre tombent à pic. Tu empoches " + fmt(gain) + ", sans que personne te pose de question gênante."); if (t !== undefined) H.bond(s, t, { aff: -2 }); }
+    });
+    abs.forEach((s) => { H.add(s, "🏡 Tu restes à l'écart. Ta discrétion est notée, dans un sens comme dans l'autre."); });
+    if (t !== undefined) {
+      const c = grp.choices[t];
+      if (c === "peace") { if (g.world && g.world.war) g.world.war.left = Math.max(1, g.world.war.left - 1); H.st(t, "repute", fund.length >= prof.length ? 2 : -2); H.st(t, "bonheur", 2); H.add(t, "🕊️ Tu ouvres des discussions de paix. " + (fund.length >= prof.length ? "Tes proches te soutiennent, on parle de courage." : "Tes détracteurs hurlent à la faiblesse, mais la guerre faiblit.")); }
+      else { const morale = fund.length - prof.length; H.st(t, "repute", morale >= 0 ? 4 : -3); H.st(t, "bonheur", morale >= 0 ? 2 : -3); H.add(t, "🛡️ Tu tiens bon. " + (morale >= 0 ? "Le pays se mobilise derrière toi, " + fmt(cost * fund.length) + " ont été versés pour l'effort." : "Les profiteurs gâchent l'ambiance et l'effort national patine.")); }
+    }
+    const nb = (n, one, many) => n + " " + (n > 1 ? many : one);
+    H.pub("⚔️ " + (ev.pub || "La guerre divise les joueurs") + ", " + nb(fund.length, "a financé l'effort", "ont financé l'effort") + ", " + nb(prof.length, "en a profité", "en ont profité") + " et " + nb(abs.length, "est resté à l'écart", "sont restés à l'écart") + (t === undefined ? "." : ", sous le regard de " + tn + "."));
+  },
+};
+
+// ---- Une vente d'État ----
+// Le joueur au pouvoir décide du sort d'un bien public. Les autres enchérissent ou dénoncent. La façon de vendre fait la fortune des uns et la chute de l'autre.
+ARCH.stateSale = {
+  role: true,
+  options(g, p, grp) {
+    const t = grp.extra.target, S = grp.stake;
+    if (p.seat === t) return [{ v: "auction", l: "Vendre au plus offrant", ic: "🔨", d: "Une vente publique, transparente, au meilleur prix.", ok: true }, { v: "friend", l: "Vendre à un proche", ic: "🤫", d: "Un prix d'ami et des remerciements discrets.", ok: true }, { v: "keep", l: "Garder dans le giron de l'État", ic: "🏛️", d: "Rien ne se vend, ta cote de popularité monte.", ok: true }];
+    const hi = S * 1.2, lo = S * 0.6;
+    return [{ v: "bid", l: "Enchérir fort", ic: "💰", d: "Je mise " + fmt(hi) + " pour emporter le lot.", cost: hi, ok: afford(p, hi) }, { v: "low", l: "Enchérir prudemment", ic: "🪙", d: "Je mise " + fmt(lo) + ".", cost: lo, ok: afford(p, lo) }, { v: "denounce", l: "Dénoncer la vente", ic: "📣", d: "Je préviens la presse, au cas où quelque chose sentirait mauvais.", ok: true }];
+  },
+  bot(g, p, grp) {
+    const t = grp.extra.target, r = g.rng(), S = grp.stake;
+    if (p.seat === t) { const greedy = (T(p, "ambition") + (100 - T(p, "honnete"))) / 200; return r < 0.12 ? "keep" : r < 0.12 + 0.2 + greedy * 0.45 ? "friend" : "auction"; }
+    const bd = SK.bond(g, p.seat, t), honest = T(p, "honnete") / 100, amb = T(p, "ambition") / 100;
+    if (r < 0.08 + honest * 0.14 + bd.riv / 400) return "denounce";
+    if (r < 0.5 + amb * 0.25 && afford(p, S * 1.2)) return "bid";
+    return afford(p, S * 0.6) ? "low" : "denounce";
+  },
+  resolve(g, grp, H) {
+    const ev = grp.ev, S = grp.stake, rng = g.rng; const t = grp.extra.target; const tn = H.name(t);
+    const choice = grp.choices[t];
+    const others = grp.seats.filter((s) => s !== t);
+    const strong = others.filter((s) => grp.choices[s] === "bid"), weak = others.filter((s) => grp.choices[s] === "low"), den = others.filter((s) => grp.choices[s] === "denounce");
+    const bidders = strong.concat(weak);
+    const bidOf = (s) => (grp.choices[s] === "bid" ? S * 1.2 : S * 0.6);
+    const what = ev.what || "le bien public";
+    if (choice === "keep") {
+      H.st(t, "repute", 5); H.st(t, "bonheur", 2); H.add(t, "🏛️ Tu renonces à vendre " + what + ". Les syndicats applaudissent et les marchés grincent un peu.");
+      bidders.forEach((s) => { H.st(s, "bonheur", -2); H.bond(s, t, { aff: -2 }); H.add(s, "🏛️ " + tn + " annule la vente de " + what + ". Tes fonds restent dans ta poche, ton projet aussi."); });
+      den.forEach((s) => { H.st(s, "repute", 1); H.add(s, "📣 Tu étais prêt à dénoncer, mais la vente est annulée. Tu gardes ton article pour une autre fois."); });
+      H.pub("🏛️ " + tn + " renonce à vendre " + what + ".");
+      return;
+    }
+    if (!bidders.length) {
+      H.st(t, "repute", -2); H.add(t, "🔨 Personne ne se présente pour acheter " + what + ". La vente tombe à l'eau et tu perds la face.");
+      den.forEach((s) => { H.add(s, "📣 Aucune vente n'a eu lieu, ta dénonciation tombe à plat."); });
+      H.pub("🔨 La vente de " + what + " a fait un flop, faute d'acheteur."); return;
+    }
+    let winner;
+    if (choice === "friend") {
+      winner = bidders.slice().sort((a, b) => SK.bond(g, b, t).aff - SK.bond(g, a, t).aff)[0];
+    } else {
+      const top = strong.length ? strong : weak;
+      winner = top[Math.floor(rng() * top.length)];
+    }
+    const paid = bidOf(winner) * (choice === "friend" ? 0.5 : 1);
+    const worth = bidOf(winner) * (1.15 + rng() * 0.9);
+    H.money(winner, -paid); H.money(winner, worth); H.st(winner, "bonheur", 4);
+    H.add(winner, "🔨 Tu remportes " + what + (choice === "friend" ? " à un prix d'ami, " + fmt(paid) : " pour " + fmt(paid)) + ". Quelques mois plus tard, tu en tires " + fmt(worth) + ".");
+    bidders.filter((s) => s !== winner).forEach((s) => { H.st(s, "bonheur", -2); H.bond(s, t, { riv: choice === "friend" ? 4 : 1 }); H.add(s, "🔨 Tu perds l'enchère pour " + what + (choice === "friend" ? ", et tu sens bien que les jeux étaient faits." : ".")); });
+    if (choice === "auction") {
+      const cut = paid * 0.15; H.money(t, cut); H.st(t, "repute", 4); H.add(t, "🔨 Vente publique de " + what + ", gagnée par " + H.name(winner) + ". Les caisses de l'État reçoivent " + fmt(paid) + ", ton nom est associé à une vente propre.");
+      den.forEach((s) => { H.st(s, "repute", -1); H.add(s, "📣 Ta dénonciation ne trouve rien à redire. On te trouve un peu procédurier."); });
+      H.pub("🔨 " + tn + " vend " + what + " aux enchères, " + H.name(winner) + " l'emporte.");
+    } else {
+      const caught = den.length ? 0.72 : 0.25;
+      const thanks = S * 0.5; H.money(t, thanks);
+      if (rng() < caught) {
+        const fine = S * 1.0; H.money(t, -fine); H.st(t, "repute", -15); H.tr(t, "honnete", -3); H.st(t, "bonheur", -6); H.st(winner, "repute", -8); H.money(winner, -paid * 0.4);
+        H.add(t, "🤫 Ta vente à un proche éclate au grand jour. Amende de " + fmt(fine) + ", popularité en chute libre, et " + fmt(thanks) + " de remerciements qu'il faut rendre en silence.");
+        H.add(winner, "🤫 L'affaire éclate, le prix d'ami est contesté. Tu rends " + fmt(paid * 0.4) + " et ton nom reste associé au scandale.");
+        den.forEach((s) => { H.st(s, "repute", 7); H.add(s, "📣 Ta dénonciation était la bonne. La presse reprend ton dossier mot pour mot."); H.bond(s, t, { riv: 8 }); });
+        grief(g, H.P(winner), H.P(t), "ventedetat", 0);
+        H.pub("🤫 Scandale. " + tn + " a vendu " + what + " à un proche, la presse s'en empare.");
+      } else {
+        H.add(t, "🤫 Tu vends " + what + " à un proche. Personne ne regarde de trop près, et " + fmt(thanks) + " arrivent discrètement.");
+        den.forEach((s) => { H.st(s, "repute", -2); H.add(s, "📣 Ta dénonciation manque de preuves. Tu passes pour un mauvais perdant."); });
+        H.pub("🔨 " + tn + " vend " + what + ", " + H.name(winner) + " l'emporte à un prix qui fait jaser.");
+      }
+    }
+    H.bond(winner, t, { aff: choice === "friend" ? 6 : 2 });
+  },
+};
+
 // ---- 17. Enchères à scénarios ----
 // (La mécanique d'enchères d'origine reste dans social.js, ces fiches s'y rattachent comme variantes.)
 
-module.exports = { reg, regAll, LIST, byId, ARCH, helpers, gauss, fmt, T, nm };
+module.exports = { reg, regAll, LIST, byId, ARCH, REL, helpers, gauss, fmt, T, nm };
