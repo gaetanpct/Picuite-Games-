@@ -73,6 +73,7 @@ function meView(g, p) {
   const nw = C.netWorth(p);
   return {
     seat: p.seat, name: p.name, gender: p.gender, avatar: p.avatar, alive: p.alive, age: p.age, gift: p.gift, city: p.city,
+    birth: g.round === 0 && p.birth && p.birth.text ? { ic: p.birth.ic, lab: p.birth.lab, text: p.birth.text, cash: p.birth.cash, gift: R.GIFTS[p.gift] ? { ic: R.GIFTS[p.gift].ic, l: R.GIFTS[p.gift].l, short: R.GIFTS[p.gift].short } : null } : null,
     stats: Object.keys(R.STATS).map((k) => ({ id: k, l: R.STATS[k].l, ic: R.STATS[k].ic, v: Math.round(p.stats[k]) })),
     traits: Object.keys(R.TRAITS).map((k) => ({ id: k, l: R.TRAITS[k].l, ic: R.TRAITS[k].ic, v: Math.round(p.traits[k]) })),
     liquid: require("./stake").liquidity(p), stakeCap: require("./stake").capacity(p), cash: Math.round(p.cash), dirty: Math.round(p.dirty || 0), org: p.org ? { name: p.org.name, rank: require("./justice").rankLabel(p) } : null, pris: p.prison && p.pris ? { gang: p.pris.gang, rep: Math.round(p.pris.rep), plan: Math.round(p.pris.plan), dossier: Math.round(p.pris.dossier), bribed: p.pris.bribed } : null, debt: Math.round(p.debt), net: nw, tier: C.wealthTier(nw).l, tierK: C.wealthTier(nw).k,

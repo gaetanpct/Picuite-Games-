@@ -44,7 +44,7 @@ float fogK(){ float x = vDist * uFogD; return 1.0 - exp(-x * x); }`;
     try {
       const gl2 = !!(renderer.capabilities && renderer.capabilities.isWebGL2);
       const base = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, type: T.UnsignedByteType, depthBuffer: false, stencilBuffer: false };
-      this.rt = new T.WebGLRenderTarget(4, 4, Object.assign({}, base, { depthBuffer: true, samples: gl2 && quality === "high" ? 4 : 0 }));
+      this.rt = new T.WebGLRenderTarget(4, 4, Object.assign({}, base, { depthBuffer: true, samples: gl2 ? (quality === "high" ? 4 : 0) : 0 }));
       this.lv = [0, 1, 2].map(() => ({ a: new T.WebGLRenderTarget(4, 4, base), b: new T.WebGLRenderTarget(4, 4, base) }));
       const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial()); quad.frustumCulled = false; this.quad = quad; this.sc = new T.Scene(); this.sc.add(quad); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       const mk = (fs, uni) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: uni, depthTest: false, depthWrite: false });
@@ -53,7 +53,8 @@ float fogK(){ float x = vDist * uFogD; return 1.0 - exp(-x * x); }`;
       this.mBlur = mk(`varying vec2 vUv; uniform sampler2D t; uniform vec2 d; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.2270270270;
         c += (texture2D(t, vUv + d * 1.3846153846).rgb + texture2D(t, vUv - d * 1.3846153846).rgb) * 0.3162162162;
         c += (texture2D(t, vUv + d * 3.2307692308).rgb + texture2D(t, vUv - d * 3.2307692308).rgb) * 0.0702702703; gl_FragColor = vec4(c, 1.0); }`, { t: { value: null }, d: { value: new T.Vector2() } });
-      this.mComp = mk(`varying vec2 vUv; uniform sampler2D tS, t1, t2, t3; uniform float uBloom, uVig, uAb, uRad, uDead, uTime, uFlash; uniform vec2 uRes;
+      this.mStreak = mk(`varying vec2 vUv; uniform sampler2D t; void main(){ vec3 s = vec3(0.0); for (int i = -6; i <= 6; i++) { float f = float(i); s += texture2D(t, vUv + vec2(f * 0.011, 0.0)).rgb * (1.0 - abs(f) / 7.0); } gl_FragColor = vec4(s / 8.0, 1.0); }`, { t: { value: null } });
+      this.mComp = mk(`varying vec2 vUv; uniform sampler2D tS, t1, t2, t3, t4; uniform float uBloom, uVig, uAb, uRad, uDead, uTime, uFlash; uniform vec2 uRes;
         float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         void main(){
           vec2 d = vUv - 0.5; float r2 = dot(d, d);
@@ -63,14 +64,13 @@ float fogK(){ float x = vDist * uFogD; return 1.0 - exp(-x * x); }`;
           vec3 b = texture2D(t1, vUv).rgb * 0.55 + texture2D(t2, vUv).rgb * 0.75 + texture2D(t3, vUv).rgb * 1.0;
           c += b * uBloom * (1.0 - 0.62 * smoothstep(0.45, 1.0, dot(c, vec3(0.299, 0.587, 0.114))));
           // halo horizontal de type cinéma, très doux, qui étire les lumières les plus vives
-          vec3 sk = vec3(0.0); for (int i = -6; i <= 6; i++) { float fi = float(i); sk += texture2D(t3, vUv + vec2(fi * 0.011, 0.0)).rgb * (1.0 - abs(fi) / 7.0); }
-          c += sk * vec3(0.5, 0.8, 1.0) * 0.07 * uBloom;
+          c += texture2D(t4, vUv).rgb * 8.0 * vec3(0.5, 0.8, 1.0) * 0.07 * uBloom;
           vec3 hi = max(c - 0.8, 0.0); c = min(c, vec3(0.8)) + 0.2 * (1.0 - exp(-hi / 0.2)); c = c + (c * c * (3.0 - 2.0 * c) - c) * 0.2;
           c *= 1.0 - uVig * smoothstep(0.18, 0.62, r2 * 1.6);
           float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(c * vec3(0.95, 0.985, 1.06), c * vec3(1.04, 1.0, 0.97), smoothstep(0.15, 0.7, l)); c = mix(c, vec3(l) * vec3(1.0, 0.55, 0.5), uDead);
           c += uFlash * vec3(1.0, 0.95, 0.9);
           c += (h21(vUv * uRes + fract(uTime) * 37.0) - 0.5) / 160.0;
-          gl_FragColor = vec4(c, 1.0); }`, { tS: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, uBloom: { value: 0.9 }, uVig: { value: 0.35 }, uAb: { value: 0.0 }, uRad: { value: 0 }, uDead: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 }, uRes: { value: new T.Vector2(1, 1) } });
+          gl_FragColor = vec4(c, 1.0); }`, { tS: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, t4: { value: null }, uBloom: { value: 0.9 }, uVig: { value: 0.35 }, uAb: { value: 0.0 }, uRad: { value: 0 }, uDead: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 }, uRes: { value: new T.Vector2(1, 1) } });
       this.ok = true;
     } catch (e) { this.ok = false; this.err = e; }
     this.par = { bloom: 0.9, vig: 0.35, ab: 0, rad: 0, dead: 0, flash: 0, thr: 0.62 };
@@ -92,17 +92,18 @@ float fogK(){ float x = vDist * uFogD; return 1.0 - exp(-x * x); }`;
       for (let i = 0; i < 3; i++) {
         const l = this.lv[i];
         if (i > 0) { this.mCopy.uniforms.t.value = this.lv[i - 1].a.texture; this.pass(this.mCopy, l.a); }
-        for (let k = 0; k < 2; k++) {
+        for (let k = 0; k < (i ? 2 : 1); k++) {
           this.mBlur.uniforms.t.value = l.a.texture; this.mBlur.uniforms.d.value.set(1.5 / l.w, 0); this.pass(this.mBlur, l.b);
           this.mBlur.uniforms.t.value = l.b.texture; this.mBlur.uniforms.d.value.set(0, 1.5 / l.h); this.pass(this.mBlur, l.a);
         }
       }
-      const u = this.mComp.uniforms; u.tS.value = this.rt.texture; u.t1.value = this.lv[0].a.texture; u.t2.value = this.lv[1].a.texture; u.t3.value = this.lv[2].a.texture;
+      { const l = this.lv[2]; this.mStreak.uniforms.t.value = l.a.texture; this.pass(this.mStreak, l.b); }
+      const u = this.mComp.uniforms; u.t4.value = this.lv[2].b.texture; u.tS.value = this.rt.texture; u.t1.value = this.lv[0].a.texture; u.t2.value = this.lv[1].a.texture; u.t3.value = this.lv[2].a.texture;
       u.uBloom.value = P.bloom; u.uVig.value = P.vig; u.uAb.value = P.ab; u.uRad.value = P.rad; u.uDead.value = P.dead; u.uFlash.value = P.flash; u.uTime.value = time || 0;
       this.pass(this.mComp, null);
     } catch (e) { this.ok = false; this.err = e; try { this.r.setRenderTarget(null); } catch (e2) {} }
   };
-  Post.prototype.dispose = function () { if (!this.rt) return; this.rt.dispose(); this.lv.forEach((l) => { l.a.dispose(); l.b.dispose(); }); [this.mBright, this.mCopy, this.mBlur, this.mComp].forEach((m) => m && m.dispose()); this.quad.geometry.dispose(); };
+  Post.prototype.dispose = function () { if (!this.rt) return; this.rt.dispose(); this.lv.forEach((l) => { l.a.dispose(); l.b.dispose(); }); [this.mBright, this.mCopy, this.mBlur, this.mStreak, this.mComp].forEach((m) => m && m.dispose()); this.quad.geometry.dispose(); };
 
   // ---------- reflexion du sol ----------
   // Une camera miroir sous le sol dessine le decor a l'envers dans une petite texture, que le sol relit avec un effet de brillance plus fort aux angles rasants.

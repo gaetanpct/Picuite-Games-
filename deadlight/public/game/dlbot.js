@@ -6,6 +6,12 @@
 // 3. Esquiver, les adversaires sont prolongés en ligne droite et une trajectoire qui passe derrière eux est refusée.
 // 4. Attaquer, couper la route d'un adversaire juste devant lui, puis vérifier par simulation qu'il ne peut presque
 //    plus s'en sortir (ses neuf manœuvres d'esquive, saut compris, sont toutes jouées avec la vraie physique).
+//
+// Par-dessus, chaque pilote a des limites humaines.
+// - Il voit les autres motos et leurs traînées avec un temps de retard, et devine la suite en ligne droite. Une queue de poisson le surprend donc pour de vrai.
+// - Il surveille mal ce qui se passe derrière lui, il a des moments d'inattention, et ses gestes ne sont pas parfaitement dosés.
+// - Face au danger il ne pense pas toujours à sauter ni à déclencher son bonus, et il peut paniquer.
+// - Chacun a son caractère, plus ou moins agressif, concentré et sauteur, tiré au sort au début de la partie.
 // ============================================================
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports) module.exports = factory(require("./dlsim.js"), require("./dlarenas.js"));
@@ -14,12 +20,14 @@
   const P = S.P, DT = S.DT, GR = P.GRACE;
   // horizon et every en pas de simulation, err est la chance de choisir la deuxième meilleure option,
   // vor le poids du territoire, atk celui de l'attaque, ver le nombre d'attaques vérifiées par simulation,
-  // react le temps de réaction supposé de l'adversaire, set le jeu de manœuvres (0 simple, 1 large, 2 complet)
+  // foe le temps de réaction supposé de l'adversaire, set le jeu de manœuvres (0 simple, 1 large, 2 complet)
+  // see, retard de perception le plus court et le plus long, en pas. miss, inattentions par seconde. gap, leur durée en pas. hand, imprécision du geste.
+  // aware, chance de remarquer une moto qui arrive par derrière. jump et use, chance de penser à sauter ou à utiliser son bonus face au danger. panic, chance de mal réagir.
   const LV = {
-    debutant: { horizon: 48, every: 12, err: 0.3, vor: 0, atk: 0, ver: 0, dodge: 0.5, jump: 0.3, boost: 0, acc: 0, react: 24, edge: 0.8, set: 0, pk: 0.3 },
-    moyen: { horizon: 64, every: 8, err: 0.1, vor: 0.6, atk: 0.35, ver: 0, dodge: 0.85, jump: 0.8, boost: 0, acc: 0.1, react: 16, edge: 1, set: 1, pk: 0.6 },
-    champion: { horizon: 86, every: 4, err: 0.008, vor: 1, atk: 0.85, ver: 1, dodge: 1, jump: 1, boost: 0.5, acc: 1, react: 12, edge: 1, set: 2, pk: 0.9 },
-    prodige: { horizon: 96, every: 3, err: 0, vor: 1.15, atk: 1.25, ver: 2, dodge: 1, jump: 1, boost: 1, acc: 1, react: 8, edge: 1.1, set: 2, pk: 1 },
+    debutant: { horizon: 50, every: 14, err: 0.28, vor: 0.15, atk: 0.2, ver: 0, dodge: 0.55, jump: 0.2, acc: 0.15, foe: 24, edge: 0.8, set: 0, pk: 0.35, see: [26, 48], miss: 0.15, gap: [20, 55], hand: 0.2, aware: 0.35, use: 0.35, panic: 0.3 },
+    moyen: { horizon: 64, every: 10, err: 0.1, vor: 0.6, atk: 0.5, ver: 0, dodge: 0.85, jump: 0.42, acc: 0.45, foe: 17, edge: 1, set: 1, pk: 0.6, see: [18, 33], miss: 0.07, gap: [14, 38], hand: 0.12, aware: 0.6, use: 0.6, panic: 0.15 },
+    champion: { horizon: 84, every: 6, err: 0.03, vor: 1, atk: 0.9, ver: 1, dodge: 1, jump: 0.65, acc: 0.9, foe: 14, edge: 1, set: 2, pk: 0.9, see: [12, 23], miss: 0.03, gap: [10, 26], hand: 0.055, aware: 0.82, use: 0.82, panic: 0.06 },
+    prodige: { horizon: 94, every: 4, err: 0.008, vor: 1.15, atk: 1.25, ver: 2, dodge: 1, jump: 0.82, acc: 1, foe: 10, edge: 1.1, set: 2, pk: 1, see: [8, 15], miss: 0.01, gap: [8, 16], hand: 0.025, aware: 0.94, use: 0.94, panic: 0.02 },
   };
 
   // manœuvres, une suite de phases (direction, nombre de pas), puis tout droit. j est le pas où l'on saute, moins un pour aucun saut.
@@ -47,13 +55,19 @@
   }
   const inp = { s: 0, j: false, b: false, a: false };
 
-  function make(level, rng, id) { return { id, lv: LV[level] || LV.moyen, level, rng, code: 1, nextAt: 0, opt: null, gov: 1, first: false, born: 0 }; }
+  function make(level, rng, id) {
+    const per = { agg: 0.45 + rng() * 1.2, foc: 0.7 + rng() * 0.65, hop: 0.6 + rng() * 0.8 }; // caractère
+    return reset({ id, lv: LV[level] || LV.moyen, level, rng, per, code: 1, gov: 1 }, 0, 0);
+  }
+  // remise à zéro au départ d'une manche, go est le pas du départ
+  function reset(B, go, k) { B.opt = null; B.first = false; B.born = go; B.nextAt = go + (k || 0); B.delay = 0; B.delayAt = 0; B.missTo = 0; B.em = null; B.eye = null; return B; }
 
-  // ---------- cartes partagées, recalculées tous les trois pas ----------
+  // ---------- cartes partagées, recalculées tous les trois pas, une version par retard de perception et par équipe ----------
   const CS = 8;
-  function shared(ar, trails, tick, all) {
-    const base = tick - (tick % 3); let c = trails._bot;
-    if (c && c.base === base && c.ar === ar) return c;
+  function shared(ar, trails, tick, hist, delay, team) {
+    const base = tick - (tick % 3); let cc = trails._bot;
+    if (!cc || cc.base !== base || cc.ar !== ar) cc = trails._bot = { base, ar, m: new Map() };
+    const key = delay * 8 + team + 1; let c = cc.m.get(key); if (c) return c;
     const nx = Math.ceil(ar.hx * 2 / CS), nz = Math.ceil(ar.hz * 2 / CS);
     const m = new Uint8Array(nx * nz);
     ar.surfaces.forEach((s) => {
@@ -63,20 +77,21 @@
     });
     const seen = new Set();
     trails.grid.forEach((arr) => arr.forEach((sg) => {
-      if (seen.has(sg) || base - sg.t1 > trails.life) return; seen.add(sg);
+      if (seen.has(sg) || base - sg.t1 > trails.life || sg.t1 > base - delay || (team >= 0 && trails.team && trails.team[sg.o] === team)) return; seen.add(sg);
       for (let k = 0; k <= 2; k++) { const x = sg.x0 + (sg.x1 - sg.x0) * k / 2, z = sg.z0 + (sg.z1 - sg.z0) * k / 2; const a = Math.floor((x + ar.hx) / CS), b = Math.floor((z + ar.hz) / CS); if (a >= 0 && b >= 0 && a < nx && b < nz) m[b * nx + a] = 1; }
     }));
-    // trajectoires prévues des adversaires, en ligne droite, avec la vraie physique
-    const HP = 104; const list = [];
-    all.forEach((e) => {
-      if (!e.alive) return;
+    // trajectoires prévues des adversaires. On part de ce que le pilote a eu le temps de voir, puis on prolonge en ligne droite avec la vraie physique
+    const HP = 104; const list = []; const now = hist[hist.length - 1]; const old = hist[Math.max(0, hist.length - 1 - delay)];
+    old.v.forEach((e) => {
+      if (!e.alive || !now.v[e.idx].alive) return;
       const b = S.cloneBike(e); b.air = !!e.air; b.alive = true; const xs = new Float32Array(HP + 1), zs = new Float32Array(HP + 1), ys = new Float32Array(HP + 1);
-      xs[0] = b.x; zs[0] = b.z; ys[0] = b.y; inp.s = 0; inp.j = false; inp.b = false; inp.a = b.sp > P.V0 * (ar.vm || 1) + 1 && b.bst <= 0;
+      inp.s = 0; inp.j = false; inp.b = false; inp.a = b.sp > P.V0 * (ar.vm || 1) + 1 && b.bst <= 0; for (let t = old.T; t < base; t++) S.stepBike(b, inp, ar, t, null);
+      const start = S.cloneBike(b); xs[0] = b.x; zs[0] = b.z; ys[0] = b.y; inp.s = 0; inp.j = false; inp.b = false; inp.a = b.sp > P.V0 * (ar.vm || 1) + 1 && b.bst <= 0;
       for (let k = 1; k <= HP; k++) { S.stepBike(b, inp, ar, base + k, null); xs[k] = b.x; zs[k] = b.z; ys[k] = b.y; }
-      list.push({ idx: e.idx, xs, zs, ys, bike: e });
+      list.push({ idx: e.idx, xs, zs, ys, bike: start, team: e.team === undefined ? -1 : e.team });
     });
-    c = { base, ar, m, nx, nz, dE: new Int16Array(nx * nz), dEid: -99, list, HP, stamp: 0, seen: new Int32Array(nx * nz), dist: new Int16Array(nx * nz), queue: new Int32Array(nx * nz) };
-    trails._bot = c; return c;
+    c = { base, m, nx, nz, dE: new Int16Array(nx * nz), dEid: -99, list, HP, stamp: 0, seen: new Int32Array(nx * nz), dist: new Int16Array(nx * nz), queue: new Int32Array(nx * nz) };
+    c.ar = ar; cc.m.set(key, c); return c;
   }
   // distance de chaque case pour les adversaires de id, depuis leur position dans un quart de seconde
   function prepE(sh, id) {
@@ -128,7 +143,7 @@
       if (c.stuck > 2.5) { dead = 1; deadK = k; k++; break; }
       if (trails.hit(id, px, pz, c, tick + k + 1)) { dead = 1; deadK = k; k++; break; }
       // ma propre future traînée, mortelle après 0,6 seconde
-      if (k >= 38) {
+      if (k >= 38 && !cx.mates) {
         let hit = false; const lim = k - 37;
         for (let j = 0; j <= lim; j += 3) { const dx = xs[j] - c.x, dz = zs[j] - c.z; if (dx > 1 || dx < -1 || dz > 1 || dz < -1) continue; if (c.y < ys[j] + P.TH && c.y + P.H > ys[j] && dx * dx + dz * dz < 1) { hit = true; break; } }
         if (hit) { dead = 1; deadK = k; k++; break; }
@@ -143,7 +158,7 @@
     const pl = POOL[r.slot]; const xs = pl.x, zs = pl.z, ys = pl.y; let dangerK = 1e9, dangerW = 0, atk = null;
     const shift = cx.tick - cx.sh.base, HP = cx.sh.HP;
     for (let li = 0; li < cx.sh.list.length; li++) {
-      const e = cx.sh.list[li]; if (e.idx === cx.id) continue;
+      const e = cx.sh.list[li]; if (e.idx === cx.id || (cx.blind && cx.blind[e.idx])) continue;
       const mate = !!(cx.mates && cx.mates[e.idx]);
       if (Math.hypot(e.xs[0] - cx.me.x, e.zs[0] - cx.me.z) > 120) continue;
       const jm = Math.min(HP - shift, r.k + 80);
@@ -154,9 +169,10 @@
           if (dx * dx + dz * dz > R2) continue;
           if (Math.abs(e.ys[j + shift] - ys[k]) > 1.4) continue;
           const dt = j - k;
+          if (mate) continue; // la traînée d'un allié ne fait rien
           if (dt <= -GR) { if (k < dangerK) { dangerK = k; dangerW = 0.85; } }
           else if (dt < GR + 2) { if (k < dangerK) { dangerK = k; dangerW = 0.45; } }
-          else if (!mate && (!atk || dt < atk.dt)) atk = { dt, k, e };
+          else if ((!atk || dt < atk.dt)) atk = { dt, k, e };
         }
       }
     }
@@ -190,11 +206,11 @@
     r.pre = 0;
     if (!r.dead && lv.atk > 0 && cx.near) {
       const e = cx.near; const j = Math.min(r.k, 60) + (cx.tick - cx.sh.base); const dd = Math.hypot(e.xs[j] - r.ex, e.zs[j] - r.ez);
-      s -= lv.atk * 0.3 * cx.ag * Math.min(dd, 130);
+      s -= cx.atk * 0.3 * cx.ag * Math.min(dd, 130);
     }
     if (!r.dead && !r.danger && lv.atk > 0 && r.atk) {
       const dt = r.atk.dt; const q = dt < GR + 3 ? 0.2 : dt <= 12 ? 0.8 : dt <= 48 ? 1 : dt <= 100 ? 1 - (dt - 48) / 90 : 0.3;
-      r.pre = lv.atk * 60 * q * cx.ag;
+      r.pre = cx.atk * 60 * q * cx.ag;
     }
     if (r.o.j >= 0) s -= 30; if (r.a) s -= 1; if (r.boost) s -= 4;
     r.base = s; r.score = s + r.pre; return r.score;
@@ -204,7 +220,7 @@
   const eInp = { s: 0, j: false, b: false, a: false };
   function verify(cx, r, e) {
     const { ar, trails, tick, opt } = cx; const pl = POOL[r.slot];
-    const eb0 = e.bike; const RT = cx.lv.react; const He = 56;
+    const eb0 = e.bike; const RT = cx.lv.foe; const He = 56;
     // ma trace, un point tous les trois pas
     const n = Math.min(r.k, He + 4); const pts = []; for (let k = 0; k <= n; k += 3) pts.push(k);
     const canJ = eb0.jcd <= 0 && !eb0.air && !(opt && opt.jumps >= 0 && eb0.jn >= opt.jumps);
@@ -240,8 +256,11 @@
   }
 
   // retourne un code d'entrée pour ce pas. Le pilote ne réfléchit qu'aux pas de décision.
-  function decide(B, me, ar, trails, tick, others, opt, budget) {
-    const lv = B.lv;
+  // hist, la dernière seconde vue par le serveur, une liste { T, v } où v donne l'état de chaque moto juste avant le pas T.
+  function decide(B, me, ar, trails, tick, view, opt, budget, hist) {
+    const lv = B.lv, rng = B.rng, per = B.per; if (!hist || !hist.length) hist = [{ T: tick, v: view }];
+    // un moment d'inattention, la main garde le geste en cours et rien de nouveau n'est remarqué
+    if (tick < B.missTo && B.opt) B.nextAt = Math.max(B.nextAt, B.missTo);
     // un seul pilote réfléchit par pas, les autres gardent leur manœuvre un pas de plus, pour ne jamais bloquer le serveur
     if (budget && tick >= B.nextAt && (budget.n >= budget.max || budget.ms > budget.lim)) B.nextAt = tick + 1;
     if (budget && tick >= B.nextAt) budget.n++;
@@ -251,15 +270,21 @@
       B.code = S.code(phaseS(o, k), o.j === k, !!o.boost && k === 0, !!o.a);
       return B.code;
     }
-    B.nextAt = tick + (B.first ? Math.round(lv.every * (B.gov || 1)) : 1 + (B.id % lv.every)); B.first = true; const rng = B.rng;
     const gov = B.gov || 1;
-    const all = others.slice(); all.push({ idx: B.id, x: me.x, z: me.z, h: me.h, y: me.y, sp: me.sp, w: me.w, air: me.air, alive: true, jcd: me.jcd, bcd: me.bcd, bst: me.bst, jn: me.jn, vy: me.vy, vyg: me.vyg, stuck: me.stuck });
-    const sh = shared(ar, trails, tick, all); prepE(sh, B.id);
-    // en 2 contre 2, le pilote n'attaque pas son allié, et ne compte que les adversaires pour savoir s'il en reste peu
-    const mates = B.team >= 0 ? {} : null; if (mates) others.forEach((e) => { if (e.team === B.team) mates[e.idx] = true; });
+    if (B.first && tick - B.born > 120 && rng() < lv.miss / per.foc * lv.every / 60) { B.missTo = tick + Math.round(lv.gap[0] + rng() * (lv.gap[1] - lv.gap[0])); B.nextAt = B.missTo; if (B.opt) { B.code = S.code(phaseS(B.opt, tick - B.opt.t0), false, false, !!B.opt.a); return B.code; } }
+    B.nextAt = tick + (B.first ? Math.max(2, Math.round(lv.every * gov * (0.75 + rng() * 0.5))) : 1 + (B.id % lv.every)); B.first = true;
+    // retard de perception du moment, il varie toutes les une à deux secondes
+    if (tick >= B.delayAt) { B.delay = Math.min(60, Math.max(3, 3 * Math.round((lv.see[0] + rng() * (lv.see[1] - lv.see[0])) / per.foc / 3))); B.delayAt = tick + 50 + Math.floor(rng() * 80); }
+    const delay = B.delay, team = B.team >= 0 ? B.team : -1; trails.see = tick - delay;
+    const sh = shared(ar, trails, tick, hist, delay, team); prepE(sh, B.id);
+    // en équipe, le pilote n'attaque pas son allié, et ne compte que les adversaires pour savoir s'il en reste peu
+    const others = view.filter((e) => e.idx !== B.id); const mates = team >= 0 ? {} : null; if (mates) others.forEach((e) => { if (e.team === team) mates[e.idx] = true; });
+    // ce qui arrive par derrière n'est pas toujours remarqué
+    if (!B.eye || tick >= B.eye.to) { B.eye = { to: tick + 45, seen: {} }; view.forEach((e) => { B.eye.seen[e.idx] = rng() < lv.aware * Math.min(1.05, per.foc + 0.15); }); }
+    const blind = {}; sh.list.forEach((e) => { if (e.idx === B.id || B.eye.seen[e.idx]) return; const dx = e.xs[0] - me.x, dz = e.zs[0] - me.z; const d = Math.hypot(dx, dz); if (d > 9 && dx * Math.cos(me.h) + dz * Math.sin(me.h) < -0.15 * d) blind[e.idx] = true; });
     let nAl = 0; others.forEach((e) => { if (e.alive && !(mates && mates[e.idx])) nAl++; });
-    const cx = { mates, me, ar, trails, tick, opt, pk: opt && opt.pk && opt.pk.length ? opt.pk : null, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 3 : 1, 1 + Math.min(4, Math.max(0, ((tick - (B.born || 0)) / 60 - 2) / 4))) };
-    { let bd = 1e9; sh.list.forEach((e) => { if (e.idx === B.id || (mates && mates[e.idx])) return; const d = Math.hypot(e.xs[0] - me.x, e.zs[0] - me.z); if (d < bd) { bd = d; cx.near = e; } }); }
+    const cx = { mates, blind, atk: lv.atk * per.agg, me, ar, trails, tick, opt, pk: opt && opt.pk && opt.pk.length ? opt.pk : null, H: lv.horizon, id: B.id, lv, sh, near: null, ag: Math.max(nAl <= 1 ? 3 : 1, 1 + Math.min(4, Math.max(0, ((tick - (B.born || 0)) / 60 - 2) / 4))) };
+    { let bd = 1e9; sh.list.forEach((e) => { if (e.idx === B.id || (mates && mates[e.idx]) || blind[e.idx]) return; const d = Math.hypot(e.xs[0] - me.x, e.zs[0] - me.z); if (d < bd) { bd = d; cx.near = e; } }); }
     const canJump = me.jcd <= 0 && !me.air && !(opt && opt.jumps >= 0 && me.jn >= opt.jumps);
     const res = []; let slot = 0;
     SET[lv.set].forEach((o) => { const r = run(cx, o, false, false, slot++); score(cx, r); res.push(r); });
@@ -267,15 +292,21 @@
     const st = res[0];
     // le saut est un dernier recours, seulement quand aucune manœuvre au sol ne survit ou n'évite le danger
     const groundBest = res.reduce((a, r) => (r.score > a.score ? r : a), res[0]);
-    if (canJump && lv.jump > 0 && (groundBest.dead || groundBest.danger > 0 || (st.dead && groundBest.contact > 2)) && rng() < lv.jump) JUMPS.forEach((o) => { if (slot >= 44) return; const r = run(cx, o, false, false, slot++); score(cx, r); res.push(r); });
+    const danger = groundBest.dead || groundBest.danger > 0 || (st.dead && groundBest.contact > 2);
+    // face à un danger, le pilote pense ou non à sauter et à utiliser son bonus. La décision vaut pour ce danger, il ne la rejoue pas à chaque pas
+    if (danger && (!B.em || tick > B.em.to)) B.em = { to: tick + 70, jump: rng() < lv.jump * per.hop, use: rng() < lv.use, panic: rng() < lv.panic / per.foc };
+    if (canJump && danger && B.em.jump) JUMPS.forEach((o) => { if (slot >= 40) return; const r = run(cx, o, false, false, slot++); score(cx, r); res.push(r); });
+    let fire = false;
+    if (danger && B.em.use && me.it === 2) SET[0].forEach((o) => { if (slot >= 44) return; const r = run(cx, o, false, true, slot++); score(cx, r); r.danger = 0; res.push(r); });
+    else if (danger && B.em.use && me.it === 3) fire = true;
     res.sort((a, b) => b.score - a.score);
     // vitesse et boost, essayés sur les meilleures trajectoires
-    if (lv.acc > 0 && gov < 3) {
-      const top = res.slice(0, 3); const canBoost = opt && opt.boost && me.bcd <= 0 && !me.air && me.bst <= 0 && rng() < lv.boost;
+    if (rng() < lv.acc && gov < 3) {
+      const top = res.slice(0, 3); const canBoost = me.it === 1 && !me.air && me.bst <= 0 && rng() < lv.use;
       top.forEach((b) => {
         if (b.dead || slot >= 46) return;
         const r = run(cx, b.o, true, false, slot++); score(cx, r); res.push(r);
-        if (canBoost && b.atk && slot < 47) { const r2 = run(cx, b.o, true, true, slot++); score(cx, r2); res.push(r2); }
+        if (canBoost && (b.atk || rng() < 0.04) && slot < 47) { const r2 = run(cx, b.o, true, true, slot++); score(cx, r2); res.push(r2); }
       });
       res.sort((a, b) => b.score - a.score);
     }
@@ -285,18 +316,21 @@
       for (let i = 0; i < res.length && done < lv.ver && i < 8; i++) {
         const r = res[i]; if (!r.pre || r.dead || r.danger) continue; if (r.atk.e.idx === B.id) continue;
         const f = verify(cx, r, r.atk.e); done++;
-        const bonus = f === 0 ? 300 : f >= 0.99 ? r.pre * 0.15 : lv.atk * (1 - f) * 190;
+        const bonus = f === 0 ? 300 : f >= 0.99 ? r.pre * 0.15 : cx.atk * (1 - f) * 190;
         r.score = r.base + bonus; r.verified = f;
       }
       res.sort((a, b) => b.score - a.score);
     }
-    let best = res[0];
-    if (res.length > 1 && lv.err > 0 && rng() < lv.err) best = res[1 + Math.floor(rng() * Math.min(2, res.length - 1))];
-    const o = best.o;
+    trails.see = -1;
+    let best = res[0]; const slip = danger && B.em.panic ? 0.75 : lv.err;
+    if (res.length > 1 && slip > 0 && rng() < slip) best = res[1 + Math.floor(rng() * Math.min(danger && B.em.panic ? 4 : 2, res.length - 1))];
+    if (fire) best.boost = true;
+    // le geste n'est jamais parfaitement dosé, et un saut peut partir un peu tard
+    const o = { ph: best.o.ph.map(([d, n]) => [d, Math.max(3, Math.round(n * (1 + (rng() + rng() - 1) * 1.6 * lv.hand)))]), j: best.o.j < 0 ? -1 : best.o.j + Math.floor(rng() * lv.hand * 40) };
     B.opt = { ph: o.ph, j: o.j, a: best.a, boost: best.boost, t0: tick };
     B.lastScore = best.score; B.lastVerified = best.verified;
     B.code = S.code(phaseS(o, 0), o.j === 0, !!best.boost, best.a);
     return B.code;
   }
-  return { LV, make, decide };
+  return { LV, make, reset, decide };
 });

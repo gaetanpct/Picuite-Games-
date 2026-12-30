@@ -33,10 +33,9 @@
   // ---------- les matières. Chaque fonction rend la hauteur, la variation de couleur et la rugosité autour de 0,5 ----------
   const KINDS = {
     // bitume, grain fin, taches, fissures fines
-    asphalt: { k: 2.6, f(u, v) {
-      const g = fbm(u, v, 64, 64, 2, 1), m = fbm(u, v, 6, 6, 4, 2), c = 1 - Math.abs(2 * fbm(u, v, 4, 4, 4, 3) - 1), crack = sm(0.975, 0.995, c);
-      const patch = sm(0.55, 0.7, fbm(u, v, 3, 3, 3, 9));
-      return { h: g * 0.4 + m * 0.3 - crack * 0.9, a: 0.5 + (g - 0.5) * 0.7 + (m - 0.5) * 0.7 - crack * 0.35 - patch * 0.08, r: 0.5 + (m - 0.5) * 0.6 + crack * 0.3 - patch * 0.18 };
+    asphalt: { k: 3.4, f(u, v) {
+      const w = worley(u, v, 58, 1), st = 1 - sm(0.0, 0.55, w.d1), g = fbm(u, v, 96, 96, 2, 7), m = fbm(u, v, 5, 5, 4, 2), c = 1 - Math.abs(2 * fbm(u, v, 3, 3, 4, 3) - 1), crack = sm(0.988, 0.998, c) * sm(0.5, 0.62, fbm(u, v, 2, 2, 2, 12));
+      return { h: st * 0.55 + g * 0.3 - crack * 0.8, a: 0.5 + (w.id - 0.5) * 0.42 * st + (g - 0.5) * 0.4 + (m - 0.5) * 0.55 - crack * 0.4, r: 0.55 + (m - 0.5) * 0.55 - st * 0.08 + crack * 0.3 };
     } },
     // gravier, des cailloux de teintes différentes
     gravel: { k: 6, f(u, v) {
@@ -111,35 +110,55 @@
   // la texture est posée sur le monde, sans coordonnées de texture. Le sol regarde vers le haut, les murs selon leur axe dominant
   const VERT_PARS = "varying vec3 vPW; varying vec3 vPN;\n";
   const FRAG_PARS = "uniform sampler2D pbrN; uniform sampler2D pbrM; uniform vec4 pbrP; uniform vec4 pbrQ; varying vec3 vPW; varying vec3 vPN;\n";
+  // Reflets du ciel calculés par une formule au lieu d'être lus dans une grande texture. Le sol, les murs et les objets mats n'ont pas besoin de plus,
+  // et c'était la lecture la plus chère de toute l'image. Les voitures gardent la vraie carte de reflets.
+  const SKY = PBR.sky = { skT: { value: new T.Color() }, skH: { value: new T.Color() }, skG: { value: new T.Color() }, skS: { value: new T.Color() }, skD: { value: new T.Vector3(0, 1, 0) }, skA: { value: new T.Color() }, skI: { value: 0.62 } };
+  const SKY_GLSL = "#ifdef USE_ENVMAP\nuniform vec3 skT, skH, skG, skS, skD, skA;\n" +
+    "vec3 skyLook(vec3 d, float ro){ float w = 0.06 + ro * 0.8; float up = smoothstep(-w, w, d.y); vec3 s = mix(skH, skT, pow(clamp(d.y * (1.0 - 0.45 * ro) + 0.28 * ro, 0.0, 1.0), 0.55)); vec3 g = mix(skH, skG, clamp(pow(max(-d.y, 0.0), 0.45) * (1.0 - 0.5 * ro) + 0.4 * ro, 0.0, 1.0)); vec3 c = mix(g, s, up);\n" +
+    " float k = 1.0 - ro; float sd = max(dot(d, skD), 0.0); c += skS * (pow(sd, mix(5.0, 60.0, k * k)) * mix(0.16, 1.6, k * k)); c += skA * exp(-abs(d.y - 0.12) * mix(3.0, 9.0, k)) * 0.32; return c; }\n" +
+    "uniform float skI;\nvec3 getIBLIrradiance(const in vec3 normal){ return PI * skyLook(inverseTransformDirection(normal, viewMatrix), 1.0) * envMapIntensity * skI; }\n" +
+    "vec3 getIBLRadiance(const in vec3 viewDir, const in vec3 normal, const in float roughness){ vec3 v = reflect(-viewDir, normal); v = normalize(mix(v, normal, roughness * roughness)); return skyLook(inverseTransformDirection(v, viewMatrix), roughness) * envMapIntensity * skI; }\n#endif\n";
+  PBR.cheapEnv = function (sh) { Object.assign(sh.uniforms, SKY); sh.fragmentShader = sh.fragmentShader.replace("#include <envmap_physical_pars_fragment>", SKY_GLSL).replace("#include <cube_uv_reflection_fragment>", ""); };
   PBR.apply = function (material, kind, o) {
     if (!PBR.on || !material) return material; o = o || {};
     const t = PBR.tex(kind), vat = !!o.vattr;
     const P = new T.Vector4(o.scale || 0.22, o.n != null ? o.n : 1, o.r != null ? o.r : 0.25, o.a != null ? o.a : 0.4), Q = new T.Vector4(o.s2 || 0.173, o.m2 != null ? o.m2 : (PBR.quality === "high" ? 0.7 : 0.5), o.tri === false ? 0 : 1, o.fade != null ? o.fade : 140);
-    const key = "pbr" + (vat ? "v" : "") + (o.tex ? "t" : "");
+    const key = "pbr" + (vat ? "v" : "") + (o.tex ? "t" : "") + (o.win ? "w" : "") + (o.lane ? "l" : "");
     material.userData.pbrKind = kind;
     material.onBeforeCompile = function (sh) {
       sh.uniforms.pbrN = { value: t.n }; sh.uniforms.pbrM = { value: t.m }; sh.uniforms.pbrP = { value: P }; sh.uniforms.pbrQ = { value: Q };
       sh.vertexShader = (vat ? "attribute vec3 pbrA; varying vec3 vPA;\n" : "") + VERT_PARS + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vec4 pwp = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n pwp = instanceMatrix * pwp;\n#endif\n vPW = (modelMatrix * pwp).xyz; vPN = normalize(mat3(modelMatrix) * objectNormal);" + (vat ? " vPA = pbrA;" : ""));
-      let f = (vat ? "varying vec3 vPA;\n" : "") + FRAG_PARS + sh.fragmentShader;
+      if (o.win) sh.vertexShader = "attribute float aWin; varying float vWin;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vWin = aWin;");
+      if (o.lane) { sh.vertexShader = "attribute vec2 aLane; varying vec2 vLane;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vLane = aLane;"); sh.uniforms.laneDust = { value: o.lane }; }
+      let f = (vat ? "varying vec3 vPA;\n" : "") + (o.win ? "varying float vWin;\n" : "") + (o.lane ? "varying vec2 vLane; uniform vec3 laneDust;\n" : "") + "float pbrH(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\n" + FRAG_PARS + sh.fragmentShader;
       f = f.replace("#include <color_fragment>", "#include <color_fragment>\n" +
         " vec3 pwn = abs(normalize(vPN)); vec2 pbrUv = pwn.y >= max(pwn.x, pwn.z) ? vPW.xz : (pwn.x > pwn.z ? vPW.zy : vPW.xy);\n" +
         " pbrUv *= pbrP.x; vec2 pbrUv2 = pbrUv * pbrQ.x + vec2(0.37, 0.11);\n" +
         " float pbrFade = 1.0 - smoothstep(pbrQ.w * 0.35, pbrQ.w, length(vViewPosition));\n" +
-        " vec4 pm1 = texture2D(pbrM, pbrUv); vec4 pm2 = texture2D(pbrM, pbrUv2);\n" +
+        " vec4 pm1 = vec4(0.5, 0.5, 0.5, 1.0), pm2 = pm1; bool pbrNear = pbrFade > 0.004; if (pbrNear) { pm1 = texture2D(pbrM, pbrUv); pm2 = texture2D(pbrM, pbrUv2); }\n" + // au loin la matière est lisse, on ne lit plus les textures
         (vat ? " float vaR = vPA.x, vaN = vPA.y, vaA = vPA.z;\n" : " float vaR = 0.0, vaN = 1.0, vaA = 1.0;\n") +
         " float pbrD = (pm1.r - 0.5) + (pm2.r - 0.5) * pbrQ.y; diffuseColor.rgb *= 1.0 + pbrP.w * vaA * 2.0 * pbrD * pbrFade;\n" +
-        " diffuseColor.rgb *= mix(1.0, 0.82 + 0.36 * pm1.b, 0.5 * pbrFade);");
-      f = f.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + vaR + pbrP.z * 2.0 * ((pm1.g - 0.5) + (pm2.g - 0.5) * pbrQ.y) * pbrFade, 0.04, 1.0);");
+        " diffuseColor.rgb *= mix(1.0, 0.82 + 0.36 * pm1.b, 0.5 * pbrFade); float pbrGlass = 0.0, pbrLit = 0.0, pbrWear = 0.0;\n" +
+        // façades, une grille de fenêtres calculée. Le verre reflète le ciel, quelques bureaux sont allumés, et au loin la grille se fond en une teinte moyenne au lieu de scintiller
+        (o.win ? " if (vWin > 0.5 && pwn.y < 0.5) { vec3 wn = normalize(vPN); vec2 wt = normalize(vec2(-wn.z, wn.x) + 1e-5); bool full = vWin > 1.5; vec2 wc = vec2(dot(vPW.xz, wt) / (full ? 1.5 : 2.1), vPW.y / (full ? 3.4 : 3.2)); vec2 wi = floor(wc), wf = wc - wi; vec2 wa = clamp(fwidth(wc), 0.0008, 1.0);\n" +
+          "  vec2 lo = full ? vec2(0.05, 0.07) : vec2(0.17, 0.26), hi = full ? vec2(0.95, 0.97) : vec2(0.83, 0.84); vec2 wm = smoothstep(lo - wa, lo + wa, wf) * (1.0 - smoothstep(hi - wa, hi + wa, wf)); float far = smoothstep(0.35, 0.9, max(wa.x, wa.y)); float cov = (hi.x - lo.x) * (hi.y - lo.y); pbrGlass = mix(wm.x * wm.y, cov, far);\n" +
+          "  float wr = pbrH(wi + floor(vPW.xz * 0.02) * 7.0); pbrLit = step(0.86, wr) * pbrGlass * (1.0 - far * 0.7); float bl = smoothstep(0.55, 1.0, fract(wr * 7.3)) * step(wf.y, 1.0) * step(1.0 - fract(wr * 3.7) * 0.7, wf.y);\n" +
+          "  vec3 gl0 = mix(vec3(0.035, 0.06, 0.085), vec3(0.09, 0.15, 0.19), wr); gl0 = mix(gl0, vec3(0.42, 0.42, 0.4), bl * 0.55 * (1.0 - far)); float ledge = (1.0 - smoothstep(0.0, 0.05 + wa.y, wf.y)) * (1.0 - far); diffuseColor.rgb *= 1.0 - 0.35 * ledge; diffuseColor.rgb = mix(diffuseColor.rgb, gl0, pbrGlass); }\n" : "") +
+        // usure de la route, la gomme noircit et lisse les deux passages de roues, la poussière reste sur les bords, et des pièces de goudron plus sombres apparaissent par endroits
+        (o.lane ? " if (abs(vLane.x) < 1.5) { float lx = abs(vLane.x); float lt = exp(-pow((lx - 0.4) / 0.15, 2.0)) * (0.55 + 0.9 * pm2.r) * (0.75 + 0.25 * sin(vLane.y * 0.021)); float le = smoothstep(0.8, 1.0, lx + (pm1.r - 0.5) * 0.12); pbrWear = lt; diffuseColor.rgb *= 1.0 - 0.42 * lt; diffuseColor.rgb = mix(diffuseColor.rgb, laneDust, le * 0.34);\n" +
+          "  vec2 lp = vec2((vLane.x + 1.0) * 1.5, vLane.y / 9.0); vec2 li = floor(lp); float lh = pbrH(li + 3.7); if (lh > 0.93) { vec2 q = fract(lp); vec2 e = smoothstep(vec2(0.0), vec2(0.03, 0.012), q) * smoothstep(vec2(0.0), vec2(0.03, 0.012), 1.0 - q); diffuseColor.rgb *= 1.0 - 0.3 * e.x * e.y; pbrWear += 0.3 * e.x * e.y; } }\n" : "") + "");
+      f = f.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + vaR + pbrP.z * 2.0 * ((pm1.g - 0.5) + (pm2.g - 0.5) * pbrQ.y) * pbrFade, 0.04, 1.0);\n roughnessFactor = mix(roughnessFactor - 0.16 * pbrWear, 0.07, pbrGlass); roughnessFactor = clamp(roughnessFactor, 0.05, 1.0);");
+      if (o.win) f = f.replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.0, pbrGlass);").replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.specularColor = mix(material.specularColor, vec3(0.3, 0.34, 0.38), pbrGlass);").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * pbrLit * 0.55;");
       f = f.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" +
-        " { vec3 tn1 = texture2D(pbrN, pbrUv).xyz * 2.0 - 1.0; vec3 tn2 = texture2D(pbrN, pbrUv2).xyz * 2.0 - 1.0;\n" +
-        "   vec3 tn = normalize(vec3((tn1.xy + tn2.xy * pbrQ.y) * pbrP.y * vaN * pbrFade, tn1.z));\n" +
+        " if (pbrNear) { vec3 tn1 = texture2D(pbrN, pbrUv).xyz * 2.0 - 1.0; vec3 tn2 = texture2D(pbrN, pbrUv2).xyz * 2.0 - 1.0;\n" +
+        "   vec3 tn = normalize(vec3((tn1.xy + tn2.xy * pbrQ.y) * pbrP.y * vaN * pbrFade * (1.0 - 0.94 * pbrGlass), tn1.z));\n" +
         "   vec3 q0 = dFdx(-vViewPosition); vec3 q1 = dFdy(-vViewPosition); vec2 st0 = dFdx(pbrUv); vec2 st1 = dFdy(pbrUv); vec3 N0 = normal;\n" +
         "   vec3 q1p = cross(q1, N0); vec3 q0p = cross(N0, q0); vec3 Tt = q1p * st0.x + q0p * st1.x; vec3 Bt = q1p * st0.y + q0p * st1.y;\n" +
         "   float det = max(dot(Tt, Tt), dot(Bt, Bt)); float sc = det == 0.0 ? 0.0 : inversesqrt(det);\n" +
         "   normal = normalize(mat3(Tt * sc, Bt * sc, N0) * tn); }");
-      sh.fragmentShader = f;
+      sh.fragmentShader = f; if (!o.realEnv) PBR.cheapEnv(sh);
     };
-    material.customProgramCacheKey = function () { return key; };
+    material.customProgramCacheKey = function () { return key + (o.realEnv ? "e" : ""); };
     material.needsUpdate = true; return material;
   };
 
@@ -171,6 +190,7 @@
       if (!PBR.pmrem) PBR.pmrem = new T.PMREMGenerator(renderer);
       const sc = new T.Scene(); const ac = ACCENT[B.id] || ["#000000", "#000000", 0]; const lin = (h) => new T.Color(h);
       const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, vertexShader: ENV_VS, fragmentShader: ENV_FS, uniforms: { top: { value: lin(B.sky[0]) }, hor: { value: lin(B.sky[1]) }, gnd: { value: lin(B.ground).multiplyScalar(0.55) }, sun: { value: lin(B.sun).multiplyScalar(B.stars ? 0.15 : 1) }, sdir: { value: new T.Vector3(60, 90, -30).normalize() }, acA: { value: lin(ac[0]) }, acB: { value: lin(ac[1]) }, acK: { value: ac[2] } } });
+      { const u = m.uniforms; SKY.skT.value.copy(u.top.value); SKY.skH.value.copy(u.hor.value); { const c = SKY.skT.value, l = c.r * 0.21 + c.g * 0.72 + c.b * 0.07; c.lerp(new T.Color(l, l, l), 0.4); } SKY.skG.value.copy(u.gnd.value); SKY.skS.value.copy(u.sun.value); SKY.skD.value.copy(u.sdir.value); SKY.skA.value.copy(u.acA.value).add(u.acB.value).multiplyScalar(0.5 * ac[2]); }
       sc.add(new T.Mesh(new T.SphereGeometry(50, 32, 16), m));
       const rt = PBR.pmrem.fromScene(sc, 0.03); if (PBR.envRT) PBR.envRT.dispose(); PBR.envRT = rt; scene.environment = rt.texture; m.dispose();
     } catch (e) { console.warn("reflets désactivés", e); scene.environment = null; }

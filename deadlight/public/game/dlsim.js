@@ -23,7 +23,8 @@
     G: 30,           // gravité
     JV: 12,        // vitesse de saut
     JCD: 2.8,        // délai entre deux sauts, en secondes
-    BDUR: 1.0, BCD: 9, // boost, durée et recharge
+    BDUR: 1.6,       // durée du turbo, en secondes
+    GHT: 3, SHT: 6,  // durée du fantôme et du bouclier, en secondes
     STEP: 0.35,      // marche que la moto franchit sans sauter
     TH: 0.9,         // hauteur de la traînée, basse pour qu'un saut un peu tardif passe encore (c'était 1,5)
     EVERY: 3,        // un point de traînée tous les trois pas
@@ -45,16 +46,16 @@
   }
 
   // état d'une moto, tout ce qui fait avancer la physique
-  // gh, secondes de fantôme restantes, sh, un bouclier en réserve (0 ou 1). Ils font partie de l'état envoyé, donc le navigateur les rejoue comme le serveur.
-  const FIELDS = ["x", "z", "y", "vy", "vyg", "h", "w", "sp", "jcd", "bcd", "bst", "stuck", "jn", "gh", "sh"];
-  function newBike(x, z, h, v0) { return { x, z, y: 0, vy: 0, vyg: 0, h, w: 0, sp: v0 || P.V0, air: false, jcd: 0, bcd: 0, bst: 0, stuck: 0, jn: 0, gh: 0, sh: 0, alive: true }; }
+  // gh, secondes de fantôme restantes, sh, secondes de bouclier restantes, it, le bonus gardé en réserve (0 rien, 1 turbo, 2 fantôme, 3 bouclier). Ils font partie de l'état envoyé, donc le navigateur les rejoue comme le serveur.
+  const FIELDS = ["x", "z", "y", "vy", "vyg", "h", "w", "sp", "jcd", "bcd", "bst", "stuck", "jn", "gh", "sh", "it"];
+  function newBike(x, z, h, v0) { return { x, z, y: 0, vy: 0, vyg: 0, h, w: 0, sp: v0 || P.V0, air: false, jcd: 0, bcd: 0, bst: 0, stuck: 0, jn: 0, gh: 0, sh: 0, it: 0, alive: true }; }
   function copyBike(a, b) { for (let i = 0; i < FIELDS.length; i++) b[FIELDS[i]] = a[FIELDS[i]]; b.air = a.air; b.alive = a.alive; return b; }
   function cloneBike(a) { return copyBike(a, {}); }
   // format compact pour le réseau
   function packBike(b) { const o = []; for (let i = 0; i < FIELDS.length; i++) o.push(Math.round(b[FIELDS[i]] * 10000) / 10000); o.push((b.air ? 1 : 0) | (b.alive ? 2 : 0)); return o; }
   function unpackBike(a, b) { b = b || {}; for (let i = 0; i < FIELDS.length; i++) b[FIELDS[i]] = a[i]; const f = a[FIELDS.length]; b.air = !!(f & 1); b.alive = !!(f & 2); return b; }
 
-  // entrée d'un pas, un entier. bits 0 et 1 pour la direction (0 gauche, 1 tout droit, 2 droite), bit 2 saut, bit 3 boost, bit 4 accélération tenue
+  // entrée d'un pas, un entier. bits 0 et 1 pour la direction (0 gauche, 1 tout droit, 2 droite), bit 2 saut, bit 3 bonus déclenché, bit 4 accélération tenue
   const code = (s, j, b, a) => (s + 1) | (j ? 4 : 0) | (b ? 8 : 0) | (a ? 16 : 0);
   const decode = (c) => ({ s: (c & 3) - 1, j: !!(c & 4), b: !!(c & 8), a: !!(c & 16) });
 
@@ -97,14 +98,15 @@
     return hit;
   }
 
-  // un pas de simulation pour une moto. opt.boost dit si le boost est permis, opt.jumps le nombre de sauts permis par manche, moins un pour illimité. Retourne un point de traînée ou null.
+  // un pas de simulation pour une moto. opt.jumps le nombre de sauts permis par manche, moins un pour illimité. Retourne un point de traînée ou null.
   function stepBike(b, inp, ar, tick, opt) {
     if (!b.alive) return null;
     if (b.jcd > 0) b.jcd = Math.max(0, b.jcd - DT);
-    if (b.bcd > 0) b.bcd = Math.max(0, b.bcd - DT);
-    if (inp.b && opt && opt.boost && b.bcd <= 0 && b.bst <= 0 && !b.air) { b.bst = P.BDUR; b.bcd = P.BCD; }
+    // la touche des bonus déclenche celui qui est en réserve
+    if (inp.b && b.it > 0) { if (b.it === 1) b.bst = P.BDUR; else if (b.it === 2) b.gh = P.GHT; else b.sh = P.SHT; b.it = 0; }
     const boosting = b.bst > 0; if (boosting) b.bst = Math.max(0, b.bst - DT);
     if (b.gh > 0) b.gh = Math.max(0, b.gh - DT);
+    if (b.sh > 0) b.sh = Math.max(0, b.sh - DT);
     // vm, le réglage de vitesse de base de la manche, porté par l'arène. Toutes les vitesses suivent, la rotation un peu moins pour que la moto reste pilotable.
     const vm = ar.vm || 1, V0 = P.V0 * vm;
     const target = boosting ? P.VB * vm : inp.a ? P.VA * vm : V0;
@@ -143,6 +145,8 @@
   const CELL = 6;
   function Trails(lifeSec) {
     this.life = Math.round(lifeSec * TICKRATE); this.grid = new Map(); this.last = []; this.head = []; this.ghost = []; this.n = 0;
+    this.team = null;  // équipe de chaque propriétaire. On ne touche jamais une traînée de sa propre équipe, la sienne comprise, puisqu'elles ont la même couleur
+    this.see = -1;     // pour un pilote automatique, dernier pas qu'il a eu le temps de voir. Les traînées adverses plus récentes n'existent pas encore pour lui
   }
   Trails.prototype.cellKey = function (cx, cz) { return (cx + 512) * 1024 + (cz + 512); };
   // ajoute un point pour un propriétaire. Un segment relie ce point au précédent du même propriétaire.
@@ -186,12 +190,14 @@
     const x = b.x, z = b.z;
     const c0x = Math.floor((Math.min(px, x) - 1.2) / CELL), c1x = Math.floor((Math.max(px, x) + 1.2) / CELL);
     const c0z = Math.floor((Math.min(pz, z) - 1.2) / CELL), c1z = Math.floor((Math.max(pz, z) + 1.2) / CELL);
-    const selfT = Math.round(P.SELF * TICKRATE);
+    const selfT = Math.round(P.SELF * TICKRATE); const tm = this.team, mt = tm ? tm[id] : -1, see = this.see;
     for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) {
       const a = this.grid.get(this.cellKey(cx, cz)); if (!a) continue;
       for (let i = a.length - 1; i >= 0; i--) {
         const s = a[i];
         if (tick - s.t1 > this.life) { a.splice(i, 1); continue; }
+        if (mt >= 0 && tm[s.o] === mt) continue;
+        if (see >= 0 && s.o !== id && s.t1 > see) continue;
         const age = tick - s.t1;
         if (s.o === id ? age < selfT : age < P.GRACE) continue;
         const r = segDist(s.x0, s.z0, s.x1, s.z1, x, z);
@@ -203,9 +209,10 @@
       }
     }
     // têtes des traînées des autres, et leur suite connue quand elle existe
+    if (see >= 0) return null;
     const pending = noGhost ? null : this.ghost; const hs = this._hs || (this._hs = { o: 0, x0: 0, z0: 0, y0: 0, x1: 0, z1: 0, y1: 0 });
     for (let o = 0; o < this.last.length; o++) {
-      const ln = this.last[o]; if (o === id || !ln) continue;
+      const ln = this.last[o]; if (o === id || !ln || (mt >= 0 && tm[o] === mt)) continue;
       const g = pending && pending[o];
       if (g) { for (let i = 1; i < g.length; i++) { if (segTest(hs, o, g[i - 1], g[i], px, pz, b)) return hs; } continue; }
       const h = this.head[o]; if (h && segTest(hs, o, ln, h, px, pz, b)) return hs;

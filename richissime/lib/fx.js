@@ -132,7 +132,7 @@ function applyFx(g, p, fx, x) {
     const raw = fx[key];
     const v = val(raw, p, x, g);
     if (v === undefined || v === null) continue;
-    if (NUM_STATS.includes(key)) { p.stats[key] = C.clamp(p.stats[key] + v, 0, 100); continue; }
+    if (NUM_STATS.includes(key)) { p.stats[key] = C.clamp(p.stats[key] + require("./gifts").gain(p, key, v), 0, 100); continue; }
     if (NUM_TRAITS.includes(key)) { p.traits[key] = C.clamp(p.traits[key] + v, 0, 100); continue; }
     switch (key) {
       case "argent": { let m = Math.round(v);
@@ -191,7 +191,7 @@ function applyFx(g, p, fx, x) {
       }
       case "fire": if (p.job && !require("./pouvoir").holdsTop(p)) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "licencié" }); p.job = null; } break;
       case "quit": if (p.job && !require("./pouvoir").holdsTop(p)) { p.jobHistory.push({ title: p.job.title, track: p.job.track, from: p.job.since, to: p.age, why: "démission" }); p.job = null; } break;
-      case "promote": if (p.job) { const T = R.TRACKS[p.job.track]; const nl = p.job.level + 1; if (nl < T.levels.length && (!T.gate || T.gate[nl] <= p.school.edu)) { setLevel(p, nl); x.promoted = true; } else { p.job.salary = Math.round(p.job.salary * 1.08); x.promoted = false; } } break;
+      case "promote": if (p.job) { const T = R.TRACKS[p.job.track]; const nl = p.job.level + 1; if (nl < T.levels.length && (!T.gate || T.gate[nl] <= p.school.edu)) { setLevel(p, nl); x.promoted = true; if (nl === T.levels.length - 1 && T.levels.length >= 4 && !(p.mem.tops || (p.mem.tops = {}))[p.job.track]) { p.mem.tops[p.job.track] = 1; g.news(p, "🏔️ " + p.name + " atteint le sommet de sa profession, " + p.job.title.charAt(0).toLowerCase() + p.job.title.slice(1) + ".", "info"); } } else { p.job.salary = Math.round(p.job.salary * 1.08); x.promoted = false; } } break;
       case "raise": if (p.job) {
         // les augmentations s'empilent, mais un poste ne dépasse pas le double de son salaire de référence, sauf promotion
         const T0 = R.TRACKS[p.job.track]; const cap = T0 ? T0.levels[p.job.level][1] * 2 : Infinity;

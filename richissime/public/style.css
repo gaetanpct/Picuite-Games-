@@ -711,3 +711,8 @@ html { background: #f3e9cf; }
   .lcrow { grid-template-columns: 26px 46px 1fr auto; }
   .lcrow .lckind { display: none; }
 }
+
+/* carte de naissance, première année seulement */
+.birth { margin: 8px 0 12px; padding: 9px 12px; border-radius: 12px; background: rgba(201, 161, 59, 0.12); border: 1px solid rgba(201, 161, 59, 0.45); display: flex; flex-direction: column; gap: 6px; }
+.birth p { margin: 0; display: flex; gap: 9px; align-items: flex-start; font-size: 0.86rem; line-height: 1.38; }
+.birth .bi { font-size: 1.15rem; line-height: 1.2; flex: none; }

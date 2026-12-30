@@ -433,7 +433,9 @@
     });
   }
   // Essaie des réglages de plus en plus prudents. Le mode compatibilité n'utilise qu'un contexte WebGL1 sans lissage ni transparence.
-  GL.create = function (T, canvas, quality) {
+  // opts.aa à faux quand le jeu lisse lui-même son image dans ses effets. Le lissage du canevas ne servirait alors à rien et coûterait cher.
+  GL.create = function (T, canvas, quality, opts) {
+    const AA = quality !== "low" && !(opts && opts.aa === false);
     let r = null, last = null;
     const hook = (rr) => { try { rr.debug.checkShaderErrors = true; rr.debug.onShaderError = () => GL.fail("une erreur de compilation graphique"); } catch (e) {} return rr; };
     if (GL.compat()) {
@@ -450,8 +452,8 @@
       }
     }
     const tries = [
-      { canvas, antialias: quality !== "low", alpha: true, powerPreference: "high-performance" },
-      { canvas, antialias: quality !== "low", alpha: true },
+      { canvas, antialias: AA, alpha: true, powerPreference: "high-performance" },
+      { canvas, antialias: AA, alpha: true },
       { canvas, antialias: false, alpha: true },
       { canvas, antialias: false, alpha: false, precision: "mediump", failIfMajorPerformanceCaveat: false },
     ];
@@ -501,6 +503,57 @@
     };
     return r;
   };
+  // Regroupement du décor fixe. Toutes les pièces qui ont la même matière sont fusionnées, puis rangées par carrés de terrain.
+  // La carte graphique reçoit beaucoup moins d'ordres de dessin, et ce qui est hors de l'écran (ou hors de l'ombre) n'est plus calculé du tout.
+  // Un objet marqué userData.dyn, et tout ce qu'il contient, reste intact. Rend un petit bilan.
+  GL.batch = function (T, root, opts) {
+    opts = opts || {}; const cell = opts.cell || 0, st = { before: 0, after: 0, kept: 0 }; if (GL.noBatch) return st;
+    root.updateMatrixWorld(true); const inv = new T.Matrix4().copy(root.matrixWorld).invert(), m4 = new T.Matrix4(), n3 = new T.Matrix3(), v = new T.Vector3(), c = new T.Vector3(); const buckets = new Map(), gone = [];
+    const sig = (m) => { // deux matières simples et identiques comptent pour une seule
+      if (m.type !== "MeshBasicMaterial" || (m.onBeforeCompile && m.onBeforeCompile !== T.Material.prototype.onBeforeCompile)) return m.uuid;
+      return ["b", m.color.getHex(), m.map ? m.map.uuid : 0, m.opacity, m.transparent, m.side, m.depthWrite, m.depthTest, m.polygonOffset, m.polygonOffsetFactor, m.fog, m.blending, m.vertexColors, m.wireframe, m.alphaTest, m.toneMapped].join("|");
+    };
+    const N0 = (a) => !!a.normal;
+    const walk = (o) => {
+      if (o.userData && o.userData.dyn) return; for (let i = 0; i < o.children.length; i++) walk(o.children[i]);
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || Array.isArray(o.material) || o.children.length) return;
+      const g = o.geometry, a = g && g.attributes, m = o.material; if (!a || !a.position || !m || g.drawRange.start !== 0 || isFinite(g.drawRange.count) || g.morphAttributes.position) { st.kept++; return; }
+      const ex = Object.keys(a).filter((k) => k !== "position" && k !== "normal" && k !== "color" && k !== "uv");
+      if ((m.map || m.alphaMap || m.emissiveMap) && !a.uv) { st.kept++; return; }
+      for (const k in a) if (a[k].isInterleavedBufferAttribute) { st.kept++; return; }
+      m4.multiplyMatrices(inv, o.matrixWorld); const flip = m4.determinant() < 0; n3.getNormalMatrix(m4);
+      const uv = !!(m.map || m.alphaMap || m.emissiveMap), col = !!m.vertexColors && !!a.color; const base = sig(m) + "/" + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + "/" + o.renderOrder + "/" + o.layers.mask + "/" + (uv ? 1 : 0) + (col ? 1 : 0) + (N0(a) ? 1 : 0) + ex.map((k) => k + a[k].itemSize).join();
+      const ix = g.index, n = ix ? ix.count : a.position.count; const P = a.position, N = a.normal, C = a.color, U = a.uv; const p = new Float32Array(9), q = new Float32Array(9); st.before++; gone.push(o);
+      for (let i = 0; i + 2 < n; i += 3) {
+        let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { const j = ix ? ix.getX(i + k) : i + k; v.fromBufferAttribute(P, j).applyMatrix4(m4); p[k * 3] = v.x; p[k * 3 + 1] = v.y; p[k * 3 + 2] = v.z; cx += v.x; cz += v.z; if (N) { c.fromBufferAttribute(N, j).applyMatrix3(n3).normalize(); q[k * 3] = c.x; q[k * 3 + 1] = c.y; q[k * 3 + 2] = c.z; } }
+        const key = cell ? base + "/" + Math.floor(cx / 3 / cell) + "/" + Math.floor(cz / 3 / cell) : base; let b = buckets.get(key); if (!b) { b = { o, m, uv, col, nor: !!N, p: [], n: [], c: [], u: [], ex: ex.map((k) => ({ k, sz: a[k].itemSize, d: [] })) }; buckets.set(key, b); }
+        for (let w = 0; w < 3; w++) { const k = flip ? 2 - w : w, j = ix ? ix.getX(i + k) : i + k; b.p.push(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); b.n.push(q[k * 3], q[k * 3 + 1], q[k * 3 + 2]); if (col) b.c.push(C.getX(j), C.getY(j), C.getZ(j)); if (uv) b.u.push(U.getX(j), U.getY(j)); for (let e = 0; e < b.ex.length; e++) { const E = b.ex[e], A = a[E.k]; for (let z = 0; z < E.sz; z++) E.d.push(A.array[j * E.sz + z]); } }
+      }
+    };
+    walk(root);
+    // les sommets identiques sont partagés, et les couleurs et orientations sont rangées sur moins d'octets
+    const weld = (b) => {
+      const n = b.p.length / 3; let big = false; for (let i = 0; i < b.c.length; i++) if (b.c[i] > 1) { big = true; break; }
+      const F = [[b.p, 3, 500], [b.n, 3, 100]]; if (b.col) F.push([b.c, 3, 1000]); if (b.uv) F.push([b.u, 2, 5000]); b.ex.forEach((e) => F.push([e.d, e.sz, 500]));
+      let cap = 16; while (cap < n * 2) cap *= 2; const tab = new Int32Array(cap).fill(-1), keep = new Int32Array(n), idx = new Uint32Array(n); let nv = 0;
+      for (let i = 0; i < n; i++) {
+        let h = 2166136261; for (let f = 0; f < F.length; f++) { const A = F[f][0], z = F[f][1], q = F[f][2]; for (let k = 0; k < z; k++) h = Math.imul(h ^ Math.round(A[i * z + k] * q), 16777619); } h ^= h >>> 15; let s0 = h & (cap - 1);
+        for (;;) { const j = tab[s0]; if (j < 0) { tab[s0] = nv; keep[nv] = i; idx[i] = nv++; break; } const o = keep[j]; let same = true; for (let f = 0; f < F.length && same; f++) { const A = F[f][0], z = F[f][1], q = F[f][2]; for (let k = 0; k < z; k++) if (Math.round(A[i * z + k] * q) !== Math.round(A[o * z + k] * q)) { same = false; break; } } if (same) { idx[i] = j; break; } s0 = (s0 + 1) & (cap - 1); }
+      }
+      const g = new T.BufferGeometry(), P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), C = b.col ? (big ? new Float32Array(nv * 3) : new Uint16Array(nv * 4)) : null, U = b.uv ? new Float32Array(nv * 2) : null;
+      for (let j = 0; j < nv; j++) { const i = keep[j], a = i * 3; for (let k = 0; k < 3; k++) { P[j * 3 + k] = b.p[a + k]; N[j * 4 + k] = Math.round(b.n[a + k] * 127); if (C) { if (big) C[j * 3 + k] = b.c[a + k]; else C[j * 4 + k] = Math.round(b.c[a + k] * 65535); } } if (C && !big) C[j * 4 + 3] = 65535; if (U) { U[j * 2] = b.u[i * 2]; U[j * 2 + 1] = b.u[i * 2 + 1]; } }
+      g.setAttribute("position", new T.BufferAttribute(P, 3)); if (b.nor) g.setAttribute("normal", new T.BufferAttribute(N, 4, true)); if (C) g.setAttribute("color", big ? new T.BufferAttribute(C, 3) : new T.BufferAttribute(C, 4, true)); if (U) g.setAttribute("uv", new T.BufferAttribute(U, 2));
+      b.ex.forEach((e) => { const D = new Float32Array(nv * e.sz); for (let j = 0; j < nv; j++) for (let k = 0; k < e.sz; k++) D[j * e.sz + k] = e.d[keep[j] * e.sz + k]; g.setAttribute(e.k, new T.BufferAttribute(D, e.sz)); });
+      g.setIndex(new T.BufferAttribute(nv < 65535 ? new Uint16Array(idx) : idx, 1)); g.computeBoundingSphere(); return g;
+    };
+    buckets.forEach((b) => { const x = new T.Mesh(weld(b), b.m); GL.center(x); x.castShadow = b.o.castShadow; x.receiveShadow = b.o.receiveShadow; x.renderOrder = b.o.renderOrder; x.layers.mask = b.o.layers.mask; x.updateMatrix(); x.matrixAutoUpdate = false; root.add(x); st.after++; b.p = b.n = b.c = b.u = null; });
+    const used = new Set(); root.traverse((o) => { if (o.geometry && gone.indexOf(o) < 0) used.add(o.geometry); }); gone.forEach((o) => { if (o.parent) o.parent.remove(o); if (!used.has(o.geometry)) o.geometry.dispose(); });
+    return st;
+  };
+  // place l'origine d'un morceau de décor en son milieu, pour que le tri par distance ait un sens
+  GL.center = function (m) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const c = g.boundingSphere.center.clone(); g.translate(-c.x, -c.y, -c.z); m.position.add(c); return m; };
+  // dessine d'abord ce qui est près. Les surfaces cachées derrière sont alors rejetées avant leur calcul de lumière, qui est de loin le plus coûteux
+  GL.nearFirst = function (r) { if (r && r.setOpaqueSort) r.setOpaqueSort((a, b) => (a.groupOrder !== b.groupOrder ? a.groupOrder - b.groupOrder : a.renderOrder !== b.renderOrder ? a.renderOrder - b.renderOrder : a.z !== b.z ? a.z - b.z : a.id - b.id)); return r; };
   // dessine une image sans jamais casser la boucle
   GL.frame = function (fn) {
     if (GL.cur) GL.cur.tick();

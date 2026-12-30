@@ -82,9 +82,9 @@
   // ======================================================
   const PRESETS = [
     { id: "perso", ic: "🛠️", l: "Personnalisé", d: "Tu règles tout toi-même, juste en dessous. C'est le mode de départ." },
-    { id: "classique", ic: "🎩", l: "Classique", d: "Une année à la fois, un départ moyen, la vie telle qu'elle vient.", s: { pace: "annuel", startClass: "moyenne", danger: "normal", giftMode: "choix", lifeChoices: "4", proChoices: "5", socialChoices: "5", social: "normal", aiStyle: "piquant", ending: "vote", ageCap: "none" } },
-    { id: "express", ic: "⚡", l: "Express", d: "Deux ans par deux ans, moins de choix, une partie bien plus courte.", s: { pace: "biennal", startClass: "moyenne", danger: "normal", giftMode: "choix", lifeChoices: "3", proChoices: "3", socialChoices: "3", social: "peu", aiStyle: "piquant", ending: "vote", ageCap: "70" } },
-    { id: "chaos", ic: "🎲", l: "Chaos", d: "Départ, don et dangers tirés au sort. Ce n'est pas équitable, c'est le but.", s: { pace: "annuel", startClass: "chaos", danger: "chaos", giftMode: "chaos", lifeChoices: "5", proChoices: "5", socialChoices: "8", social: "frequent", aiStyle: "enfer", ending: "vote", ageCap: "none" } },
+    { id: "classique", ic: "🎩", l: "Classique", d: "Une année à la fois, un départ moyen, la vie telle qu'elle vient.", s: { pace: "annuel", startClass: "moyenne", danger: "normal", giftMode: "choix", lifeChoices: "4", proChoices: "5", socialChoices: "5", social: "normal", aiStyle: "piquant", ageCap: "none" } },
+    { id: "express", ic: "⚡", l: "Express", d: "Deux ans par deux ans, moins de choix, une partie bien plus courte.", s: { pace: "biennal", startClass: "moyenne", danger: "normal", giftMode: "choix", lifeChoices: "3", proChoices: "3", socialChoices: "3", social: "peu", aiStyle: "piquant", ageCap: "70" } },
+    { id: "chaos", ic: "🎲", l: "Chaos", d: "Départ, don et dangers tirés au sort. Ce n'est pas équitable, c'est le but.", s: { pace: "annuel", startClass: "chaos", danger: "chaos", giftMode: "chaos", lifeChoices: "5", proChoices: "5", socialChoices: "8", social: "frequent", aiStyle: "enfer", ageCap: "none" } },
   ];
 
   function settingsPanel(room, isHost) {
@@ -98,8 +98,11 @@
     const change = (patch) => RD.emit("room:settings", { settings: Object.assign({ preset: "perso" }, patch) });
     S().meta.schema.forEach((cat) => {
       const c = h("div.setcat", h("h4", cat.category));
+      const bi = cur.pace === "biennal";
       cat.items.forEach((it) => {
-        const row = h("div.setting", h("div.lab", it.label, RD.infoBtn ? RD.infoBtn(it.label, it.info, it.type === "bool" || it.type === "range" ? [] : it.options.map((o) => o.icon + " " + o.label + " (" + o.desc + ")")) : null));
+        // un réglage qui ne sert à rien avec les autres choix n'est pas affiché
+        if (it.showIf && !Object.keys(it.showIf).every((k) => String(cur[k]) === String(it.showIf[k]))) return;
+        const row = h("div.setting", h("div.lab", bi ? it.label.replace("par année", "par étape") : it.label, RD.infoBtn ? RD.infoBtn(it.label, it.info, it.type === "bool" || it.type === "range" ? [] : it.options.map((o) => o.icon + " " + o.label + " (" + o.desc + ")")) : null));
         if (it.type === "bool") {
           const on = !!cur[it.id];
           row.appendChild(h("div.switch",

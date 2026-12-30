@@ -4,7 +4,7 @@
 // ============================================================
 (function () {
   const T = THREE; const P = DLSim.P; const G = DLGL; const U = G.U;
-  const MAXPTS = 780;
+  const MAXPTS = 200; // cinq secondes de traînée au plus, à vingt points par seconde, avec de la marge
   const clampv = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function radialTex(soft) {
@@ -79,7 +79,9 @@
     const C = this.color; const bright = C.clone().lerp(new T.Color(1, 1, 1), 0.25);
     const tint = (parts) => parts.map((p) => ({ geo: p.geo, m: p.m, c: p.c === 1 ? bright : new T.Color(p.c).lerp(C, 0.16) }));
     const bp = bikeParts(); const body = new T.Group();
-    const dm = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.72, roughness: 0.3, envMap: ENV.map, envMapIntensity: 1.35, emissive: C.clone().multiplyScalar(0.06) }); const nm = new T.MeshBasicMaterial({ vertexColors: true });
+    const dm = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.72, roughness: 0.3, envMap: ENV.map, envMapIntensity: 1.35, emissive: C.clone().multiplyScalar(0.06) });
+    // un liseré de lumière sur les bords de la carrosserie, comme si les néons de la moto l'éclairaient de près
+    dm.onBeforeCompile = (sh) => { sh.uniforms.rimC = { value: bright }; sh.fragmentShader = "uniform vec3 rimC;\n" + sh.fragmentShader.replace("#include <output_fragment>", "{ float rm = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.6); outgoingLight += rimC * rm * 0.62; }\n#include <output_fragment>"); }; dm.customProgramCacheKey = () => "dlrim"; const nm = new T.MeshBasicMaterial({ vertexColors: true });
     const dg = G.merge(tint(bp.dark)), ng = G.merge(tint(bp.neon)); this.geos = [dg, ng];
     body.add(new T.Mesh(dg, dm), new T.Mesh(ng, nm));
     this.wheels = [];
@@ -133,7 +135,9 @@
     void main(){
       float v = vT.y; float fade = vT.z; float s = vT.x;
       float rimB = pow(1.0 - v, 7.0), rimT = pow(v, 9.0);
-      float body = 0.13 + 0.05 * sin(s * 0.9 - uTime * 3.0);
+      // plasma, des filaments qui montent et ondulent dans le mur
+      float w1 = sin(s * 1.7 - uTime * 2.6 + sin(s * 0.6 + uTime) * 1.6), w2 = sin(s * 2.9 + uTime * 3.4 + v * 4.0); float fil = pow(1.0 - abs(v - 0.5 - 0.3 * w1), 14.0) * 0.34 + pow(1.0 - abs(v - 0.46 - 0.22 * w2), 20.0) * 0.26;
+      float body = 0.11 + 0.04 * sin(s * 0.9 - uTime * 3.0) + fil * smoothstep(90.0, 20.0, vDist);
       float diag = smoothstep(0.07, 0.0, abs(fract(s / 2.4 + v * 0.8) - 0.5)) * 0.12;
       float pulse = pow(0.5 + 0.5 * sin(s * 0.28 - uTime * 7.0), 8.0) * 0.28 * (0.4 + v);
       vec3 c = uCol * (body + diag + pulse + rimB * 0.8) + uHot * (rimT * 1.05 + rimB * 0.12);
@@ -173,10 +177,38 @@
       push(p.x, p.y, p.z, Math.min(1, left / fade), ldx, ldz);
     }
     if (head && pts.length) push(head.x, head.y, head.z, 1, ldx, ldz);
-    this.wall.geometry.attributes.position.needsUpdate = true; this.wall.geometry.attributes.aT.needsUpdate = true; this.flow.geometry.attributes.position.needsUpdate = true; this.flow.geometry.attributes.aT.needsUpdate = true;
+    // on n'envoie à la carte graphique que la partie utilisée des tableaux
+    [this.wall, this.flow].forEach((m) => { const A = m.geometry.attributes; [A.position, A.aT].forEach((a) => { a.updateRange.count = q * 3 * a.itemSize; a.needsUpdate = q > 0; }); m.visible = q > 1; });
     const dr = Math.max(0, q - 1) * 12; this.wall.geometry.setDrawRange(0, dr); this.flow.geometry.setDrawRange(0, dr); this.n = q;
   };
   Trail.prototype.dispose = function (scene) { [this.wall, this.flow].forEach((m) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); };
 
-  window.DLBike = { Bike, Trail, radialTex, makeEnv, env: ENV };
+  // ---------- gomme brûlée ----------
+  // Quand une moto tourne fort, atterrit ou part en turbo, ses roues laissent au sol une trace incandescente qui refroidit en trois secondes. Toutes les traces tiennent dans un seul dessin.
+  const BN = 900;
+  function Burn(scene) {
+    const g = new T.BufferGeometry(); this.pos = new Float32Array(BN * 12); this.dat = new Float32Array(BN * 16); this.col = new Float32Array(BN * 12); this.head = 0; this.lo = 1e9; this.hi = -1; this.last = {};
+    const ix = new Uint16Array(BN * 6); for (let i = 0; i < BN; i++) { const a = i * 4; ix.set([a, a + 2, a + 1, a + 1, a + 2, a + 3], i * 6); }
+    [["position", this.pos, 3], ["aD", this.dat, 4], ["aCol", this.col, 3]].forEach(([k, a, z]) => g.setAttribute(k, new T.BufferAttribute(a, z).setUsage(T.DynamicDrawUsage))); g.setIndex(new T.BufferAttribute(ix, 1)); g.setDrawRange(0, 0);
+    // aD, bord du ruban de -1 à 1, distance parcourue, heure de naissance, intensité
+    this.m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false, uniforms: { uTime: U.uTime, uFogC: U.uFogC, uFogD: U.uFogD, uFocus: U.uFocus }, extensions: { derivatives: true },
+      vertexShader: `${G.FOG_VS_DECL} attribute vec4 aD; attribute vec3 aCol; varying vec4 vD; varying vec3 vC; void main(){ ${G.FOG_VS_BODY} vD = aD; vC = aCol; gl_Position = projectionMatrix * viewMatrix * wp; gl_Position.z -= 0.00004 * gl_Position.w; }`,
+      fragmentShader: `${G.FOG_FS_DECL} varying vec4 vD; varying vec3 vC; void main(){ float a = uTime - vD.z; if (a < 0.0 || a > 3.2) discard; float e = 1.0 - abs(vD.x); float edge = smoothstep(0.0, 0.3, e); float tr = 0.55 + 0.45 * step(0.3, fract(vD.y * 3.2 + abs(vD.x) * 0.5)) * step(0.16, abs(fract(vD.x * 1.5 + 0.5) - 0.5) * 2.0);
+        float hot = exp(-a * 5.0), warm = exp(-a * 1.15); vec3 c = mix(vC, vec3(1.0, 0.92, 0.8), hot * 0.8) * (hot * 1.1 + warm * 0.5); gl_FragColor = vec4(c * edge * tr * vD.w * (1.0 - smoothstep(2.3, 3.2, a)) * (1.0 - fogK()), 1.0); }` }));
+    this.m.frustumCulled = false; this.m.renderOrder = 2; this.m.layers.set(1); scene.add(this.m); this.scene = scene;
+  }
+  // k, intensité de 0 à 1
+  Burn.prototype.lay = function (id, d, color, k) {
+    const t = U.uTime.value, L = this.last[id] || (this.last[id] = [null, null]); if (k < 0.05 || d.air) { L[0] = L[1] = null; return; }
+    const fx = Math.cos(d.h), fz = Math.sin(d.h);
+    [-1.0, 1.05].forEach((o, w) => {
+      const x = d.x + fx * o, z = d.z + fz * o, y = d.y + 0.05, q = L[w]; if (!q) { L[w] = { x, z, y, v: 0, k: 0 }; return; } const mx = x - q.x, mz = z - q.z, ml = Math.hypot(mx, mz); if (ml < 0.55) return; if (ml > 6) { L[w] = null; return; }
+      const hw = w ? 0.13 : 0.2, ux = -mz / ml * hw, uz = mx / ml * hw; const e = { x, z, y, v: q.v + ml, k: k * (w ? 0.6 : 1), l: [x - ux, y, z - uz], r: [x + ux, y, z + uz] }; if (!q.l) { q.l = [q.x - ux, q.y, q.z - uz]; q.r = [q.x + ux, q.y, q.z + uz]; }
+      const s = this.head % BN; this.head++; this.lo = Math.min(this.lo, s); this.hi = Math.max(this.hi, s); [q.l, q.r, e.l, e.r].forEach((P0, j) => { this.pos.set(P0, s * 12 + j * 3); const f = j < 2 ? q : e; this.dat.set([j % 2 ? 1 : -1, f.v, t, f.k], s * 16 + j * 4); this.col.set([color.r, color.g, color.b], s * 12 + j * 3); }); L[w] = e;
+    });
+  };
+  Burn.prototype.flush = function () { if (this.hi < 0) return; const n = this.hi - this.lo + 1, g = this.m.geometry; [["position", 12], ["aD", 16], ["aCol", 12]].forEach(([k, z]) => { const a = g.attributes[k]; a.updateRange.offset = this.lo * z; a.updateRange.count = n * z; a.needsUpdate = true; }); g.setDrawRange(0, Math.min(this.head, BN) * 6); this.lo = 1e9; this.hi = -1; };
+  Burn.prototype.dispose = function () { this.scene.remove(this.m); this.m.geometry.dispose(); this.m.material.dispose(); };
+
+  window.DLBike = { Burn, Bike, Trail, radialTex, makeEnv, env: ENV };
 })();

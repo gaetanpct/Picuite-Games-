@@ -107,8 +107,10 @@
         const f = Math.max(0, this.sl[i] / this.sm[i]); const hd = f, tl = f * f * 0.12;
         sc[o] = sk[j] * hd; sc[o + 1] = sk[j + 1] * hd; sc[o + 2] = sk[j + 2] * hd; sc[o + 3] = sk[j] * tl; sc[o + 4] = sk[j + 1] * tl; sc[o + 5] = sk[j + 2] * tl;
       }
-      const la = this.lines.geometry.attributes; la.position.needsUpdate = true; la.color.needsUpdate = true; }
-    const a = this.pts.geometry.attributes; a.position.needsUpdate = true; a.aCol.needsUpdate = true; a.aSize.needsUpdate = true; a.aA.needsUpdate = true;
+      // rien n'est envoyé à la carte graphique, ni dessiné, tant qu'il n'y a pas d'étincelle en vie
+      let on = 0; for (let i = 0; i < this.sn; i++) if (this.sl[i] > 0) { on = 1; break; } this.lines.visible = !!on; if (on) { const la = this.lines.geometry.attributes; la.position.needsUpdate = true; la.color.needsUpdate = true; } }
+    let live = 0; for (let i = 0; i < this.n; i++) if (this.life[i] > 0) { live = 1; break; } this.pts.visible = !!live;
+    if (live) { const a = this.pts.geometry.attributes; a.position.needsUpdate = true; a.aCol.needsUpdate = true; a.aSize.needsUpdate = true; a.aA.needsUpdate = true; }
     for (let i = this.shapes.length - 1; i >= 0; i--) { const s = this.shapes[i]; s.t += dt; const k = s.t / s.life; if (k >= 1) { this.scene.remove(s.m); if (s.m.material) s.m.material.dispose(); this.shapes.splice(i, 1); continue; } s.f(s.m, k); }
     this.debris.forEach((d) => {
       if (d.life <= 0) return; d.life -= dt; if (d.life <= 0) { d.m.visible = false; return; }

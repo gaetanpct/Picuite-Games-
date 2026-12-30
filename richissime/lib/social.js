@@ -7,6 +7,7 @@
 const R = require("./rules");
 const C = require("./core");
 const GF = require("./gifts");
+const AIS = (g, p) => require("./cerveau").sid(g, p); // caractère propre à ce robot
 const PERSO = require("./persona");
 const FX = require("./fx");
 const { pick, POOLS } = require("./pools");
@@ -605,13 +606,13 @@ function botRespond(g, o) {
   else if (a.kind === "faire_la_paix" || a.kind === "derniere_reconciliation") {
     // la rancune s'use, chaque refus rend l'acceptation suivante plus probable, et un caractère sage pardonne plus volontiers
     const kind = (t.traits.bonte || 50) / 400 + (t.traits.honnete || 50) / 600;
-    const p = Math.max(0.5, Math.min(0.95, 0.88 - bd.riv / 260 + bd.aff / 400 + (bd.peaceNo || 0) * 0.1 + kind - (g.settings.aiStyle === "enfer" ? 0.12 : 0) + PERSO.f(t, "forgive", 0)));
+    const p = Math.max(0.5, Math.min(0.95, 0.88 - bd.riv / 260 + bd.aff / 400 + (bd.peaceNo || 0) * 0.1 + kind - (AIS(g, t) === "enfer" ? 0.12 : 0) + PERSO.f(t, "forgive", 0)));
     yes = r < p; bd.peaceNo = yes ? 0 : (bd.peaceNo || 0) + 1;
   }
   else yes = r < 0.55 + bd.aff / 250 - bd.riv / 150 + PERSO.f(t, "accept", 0);
   if (yes && a.amount && (a.kind === "duel" || (SK.byId[a.kind] && SK.byId[a.kind].stake))) {
     // les gros paris plaisent aux flambeurs, beaucoup moins aux prudents. Certains acceptent de s'endetter.
-    const cap = STK.capacity(t), liq = STK.liquidity(t), bold = PERSO.f(t, "bet", 1) * (g.settings.aiStyle === "enfer" ? 1.8 : g.settings.aiStyle === "sage" ? 0.6 : 1), debtOk = PERSO.f(t, "debt", 0.2) * (g.settings.aiStyle === "enfer" ? 1.8 : g.settings.aiStyle === "sage" ? 0.6 : 1);
+    const cap = STK.capacity(t), liq = STK.liquidity(t), bold = PERSO.f(t, "bet", 1) * (AIS(g, t) === "enfer" ? 1.8 : AIS(g, t) === "sage" ? 0.6 : 1), debtOk = PERSO.f(t, "debt", 0.2) * (AIS(g, t) === "enfer" ? 1.8 : AIS(g, t) === "sage" ? 0.6 : 1);
     const lim = cap * (0.2 + 0.35 * bold);
     if (a.amount > lim * 1.8 && g.rng() < 0.7) yes = false;
     else if (a.amount > lim && g.rng() < 0.3) yes = false;
@@ -627,7 +628,7 @@ function botGamble(g, p) {
   const o = pick(g.rng, all);
   const t = g.players[pick(g.rng, o.targets)];
   const cap = Math.min(STK.capacity(p), 3000000);
-  const amount = Math.max(100, STK.nice(cap * (0.03 + g.rng() * 0.2) * PERSO.f(p, "bet", 1) * (g.settings.aiStyle === "enfer" ? 1.8 : g.settings.aiStyle === "sage" ? 0.6 : 1)));
+  const amount = Math.max(100, STK.nice(cap * (0.03 + g.rng() * 0.2) * PERSO.f(p, "bet", 1) * (AIS(g, p) === "enfer" ? 1.8 : AIS(g, p) === "sage" ? 0.6 : 1)));
   const v = validate(g, p, { kind: o.id, target: t.seat, amount, tier: "petit", game: (() => { const dl = duelsFor(p, t); return dl[Math.floor(g.rng() * dl.length)]; })(), rate: 8, years: 3 }, true);
   return v.ok ? v.action : null;
 }
@@ -640,24 +641,24 @@ function botAction(g, p, peaceful) {
   const heat = (o) => Math.max.apply(null, o.targets.map((s) => SK.bond(g, p.seat, s).riv));
   const mean = peaceful && !(p.traits.honnete < 35 && (p.hab ? p.hab.risk / Math.max(1, p.hab.n) : 0) >= 1.5);
   const calm = (o) => o.targets.some((s2) => { const b2 = SK.bond(g, p.seat, s2); return b2.tags.paix && g.round - b2.tags.paix <= 5 && !b2.tags.betrayed; });
-  const ws = offer.map((o) => { const sp = SK.byId[o.id]; if (mean && sp.hostile) return 0; if (sp.hostile && calm(o)) return 0; return (sp.hostile ? (g.settings.aiStyle === "sage" ? 0.08 : g.settings.aiStyle === "enfer" ? 2.4 : 0.5) * PERSO.f(p, "hostile", 1) * (1 + heat(o) / (PERSO.f(p, "grudge", false) ? 5 : 12)) * (o.id === "contrat_tueur" ? (g.settings.aiStyle === "enfer" ? Math.min(1.4, require("./cerveau").ruthless(g, p) * 0.7) : 0.35) : 1) : 1) * (sp.prio > 0 ? 2 : 1) * (sp.grp === "reaction" ? 3 : 1); });
+  const ws = offer.map((o) => { const sp = SK.byId[o.id]; if (mean && sp.hostile) return 0; if (sp.hostile && calm(o)) return 0; return (sp.hostile ? (AIS(g, p) === "sage" ? 0.08 : AIS(g, p) === "enfer" ? 2.4 : 0.5) * PERSO.f(p, "hostile", 1) * (1 + heat(o) / (PERSO.f(p, "grudge", false) ? 5 : 12)) * (o.id === "contrat_tueur" ? (AIS(g, p) === "enfer" ? Math.min(1.4, require("./cerveau").ruthless(g, p) * 0.7) : 0.35) : 1) : 1) * (sp.prio > 0 ? 2 : 1) * (sp.grp === "reaction" ? 3 : 1); });
   const tot = ws.reduce((x, y) => x + y, 0);
   if (tot <= 0) return null;
   let r = g.rng() * tot, o = offer[offer.length - 1];
-  if (g.settings.aiStyle === "enfer") o = require("./cerveau").sample(g, offer.map((x, i) => ({ x, w: ws[i] })), (y) => y.w, 2.2).x;
+  if (AIS(g, p) === "enfer") o = require("./cerveau").sample(g, offer.map((x, i) => ({ x, w: ws[i] })), (y) => y.w, 2.2).x;
   else for (let i = 0; i < offer.length; i++) { r -= ws[i]; if (r <= 0) { o = offer[i]; break; } }
   const t = g.players[PERSO.f(p, "grudge", false) ? o.targets.reduce((b, s2) => (SK.bond(g, p.seat, s2).riv > SK.bond(g, p.seat, b).riv ? s2 : b), o.targets[0]) : pick(g.rng, o.targets)];
   const sp0 = SK.byId[o.id];
-  const v = validate(g, p, { kind: o.id, target: t.seat, amount: sp0 && sp0.stake ? Math.max(100, STK.nice(Math.min(STK.capacity(p), 3000000) * (0.03 + g.rng() * 0.14) * PERSO.f(p, "bet", 1) * (g.settings.aiStyle === "enfer" ? 1.8 : g.settings.aiStyle === "sage" ? 0.6 : 1))) : Math.max(100, Math.floor(p.cash * 0.1)), tier: "petit", game: (() => { const dl = duelsFor(p, t); return dl[Math.floor(g.rng() * dl.length)]; })(), rate: 8, years: 3 });
+  const v = validate(g, p, { kind: o.id, target: t.seat, amount: sp0 && sp0.stake ? Math.max(100, STK.nice(Math.min(STK.capacity(p), 3000000) * (0.03 + g.rng() * 0.14) * PERSO.f(p, "bet", 1) * (AIS(g, p) === "enfer" ? 1.8 : AIS(g, p) === "sage" ? 0.6 : 1))) : Math.max(100, Math.floor(p.cash * 0.1)), tier: "petit", game: (() => { const dl = duelsFor(p, t); return dl[Math.floor(g.rng() * dl.length)]; })(), rate: 8, years: 3 });
   return v.ok ? v.action : null;
 }
 function botActChance(g, p) {
   let pr = 0.3;
   g.alivePlayers().forEach((q) => { if (q === p) return; if (SK.bond(g, p.seat, q.seat).riv >= 30) pr += 0.15; });
   if ((g.grievances || []).some((x) => x.v === p.seat && !x.used && x.round >= g.round - 1)) pr += 0.2;
-  pr *= g.settings.aiStyle === "sage" ? 0.7 : g.settings.aiStyle === "enfer" ? 1.5 : 1.2;
-  if (g.settings.aiStyle === "enfer") pr += 0.25 * Math.min(1.5, require("./cerveau").ruthless(g, p)); // sans pitié, les durs frappent presque chaque année
-  return Math.min(g.settings.aiStyle === "enfer" ? 0.98 : 0.9, pr);
+  pr *= AIS(g, p) === "sage" ? 0.7 : AIS(g, p) === "enfer" ? 1.5 : 1.2;
+  if (AIS(g, p) === "enfer") pr += 0.25 * Math.min(1.5, require("./cerveau").ruthless(g, p)); // sans pitié, les durs frappent presque chaque année
+  return Math.min(AIS(g, p) === "enfer" ? 0.98 : 0.9, pr);
 }
 function botFinance(g, p) { const BR = require("./cerveau"); g.finance(p.seat, { op: "invest", kind: BR.financeKind(g, p), amount: Math.floor(p.cash * BR.financeShare(g, p)) }); }
 
@@ -715,7 +716,7 @@ function yearEnd(g) {
     p.stats.bonheur = C.clamp(p.stats.bonheur + 2, 0, 100); q.stats.bonheur = C.clamp(q.stats.bonheur + 2, 0, 100);
     SK.touch(g, p.seat, q.seat, { aff: 4 });
     const brk = married ? 0.035 : 0.1;
-    if (g.rng() < brk) breakUp(g, p, q, married);
+    if (g.rng() < brk * (1 - GF.mod(p, "bond")) * (1 - GF.mod(q, "bond"))) breakUp(g, p, q, married);
   });
 }
 function breakUp(g, p, q, married) {

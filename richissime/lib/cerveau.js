@@ -57,13 +57,23 @@ const POWER = {
   sci_monde: { sage: 2.4, reveur: 1.8, comptable: 1.6, loyale: 1.4, requin: 0.8 },
 };
 
+// amb, l'ambition professionnelle. Elle pèse sur les étapes de carrière et sur la vitesse des promotions
 const STYLE = {
-  sage: { risk: 0.5, sharp: 1.1, ruth: 0.12 },
-  piquant: { risk: 1, sharp: 1.7, ruth: 0.6 },
-  enfer: { risk: 1.8, sharp: 4.5, ruth: 1.5 },
+  sage: { risk: 0.45, sharp: 1.1, ruth: 0.1, amb: 0.4 },
+  piquant: { risk: 1, sharp: 1.8, ruth: 0.6, amb: 1 },
+  enfer: { risk: 1.55, sharp: 4.2, ruth: 1.5, amb: 1.75 },
 };
-const styleOf = (g) => STYLE[(g.settings && g.settings.aiStyle) || "piquant"] || STYLE.piquant;
-const isHell = (g) => (g.settings && g.settings.aiStyle) === "enfer";
+// Le réglage du salon donne la tendance, chaque robot tire son propre caractère autour d'elle. Une table n'est donc jamais faite de robots tous pareils.
+const MIX = { sage: [["sage", 0.74], ["piquant", 0.21], ["enfer", 0.05]], piquant: [["sage", 0.33], ["piquant", 0.4], ["enfer", 0.27]], enfer: [["enfer", 0.72], ["piquant", 0.21], ["sage", 0.07]] };
+function rollStyle(g) { const m = MIX[(g.settings && g.settings.aiStyle) || "piquant"] || MIX.piquant; let r = g.rng(); for (const [id, w] of m) { r -= w; if (r <= 0) return id; } return m[0][0]; }
+const sid = (g, p) => (p && p.aiStyle) || (g.settings && g.settings.aiStyle) || "piquant";
+const styleOf = (g, p) => STYLE[sid(g, p)] || STYLE.piquant;
+const isHell = (g, p) => sid(g, p) === "enfer";
+// Tout le monde ne vise pas le sommet. Un robot peut être content de son poste, le palier dépend de son caractère
+const CONTENT = { sage: 0.8, piquant: 0.3, enfer: 0.04 };
+const settled = (g, p) => { if (!p || !p.bot || !p.plaf || !p.job) return false; const T = require("./rules").TRACKS[p.job.track]; return !!T && (p.job.level + 1) / T.levels.length >= p.plaf; };
+// ambition d'un robot, de 0,25 à 2,4. Un vrai joueur reste à 1
+const ambition = (g, p) => (p && p.bot && p.persona ? clamp(styleOf(g, p).amb * (0.72 + psy(p).power * 0.3) * (p.ambK || 1) * (settled(g, p) ? 0.08 : 1), 0.02, 2.4) : 1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // le profil d'un joueur, avec un peu de hasard stable pour l'électron libre
@@ -76,13 +86,13 @@ function psy(p) {
   return { money: j(1), repute: j(2), joy: j(3), health: j(4), honest: j(5) - 0.9, love: j(6), danger: j(7) * 1.4, power: j(8) };
 }
 // le goût du danger, multiplié par le caractère général des IA
-const appetite = (g, p) => psy(p).danger * styleOf(g).risk;
-const ruthless = (g, p) => clamp((psy(p).power * 0.5 + (1 - psy(p).honest) * 0.4 + psy(p).danger * 0.3) * styleOf(g).ruth, 0, 3);
+const appetite = (g, p) => psy(p).danger * styleOf(g, p).risk;
+const ruthless = (g, p) => clamp((psy(p).power * 0.5 + (1 - psy(p).honest) * 0.4 + psy(p).danger * 0.3) * styleOf(g, p).ruth, 0, 3);
 
 // Tirage pondéré. La netteté élève les poids à une puissance, ce qui rend l'IA décidée, voire sans demi-mesure.
-function sample(g, items, wf, sharp) {
+function sample(g, items, wf, sharp, p) {
   if (!items.length) return null;
-  const k = sharp === undefined ? styleOf(g).sharp : sharp;
+  const k = sharp === undefined ? styleOf(g, p).sharp : sharp;
   const ws = items.map((x) => Math.pow(Math.max(1e-6, Number(wf(x)) || 0), k));
   const tot = ws.reduce((a, b) => a + b, 0);
   let r = g.rng() * tot;
@@ -92,6 +102,20 @@ function sample(g, items, wf, sharp) {
 
 function num(v, p, g) { try { v = typeof v === "function" ? v(p, g) : v; } catch (e) { return 0; } return typeof v === "number" && isFinite(v) ? v : 0; }
 
+// un ambitieux vise les métiers qui mènent très haut, un gentil préfère souvent une vie simple
+const PRESTIGE = { politique: 3.4, droit: 2.8, sante: 2.6, science: 2.6, militaire: 2 };
+function glam(track) { if (PRESTIGE[track]) return PRESTIGE[track]; const T = require("./rules").TRACKS[track]; return T ? clamp(Math.log2(T.levels[T.levels.length - 1][1] / 90000), -1.2, 4) : 0; }
+// de -0,5 pour qui se contente de peu à 1,3 pour qui veut tout
+const drive = (g, p) => (p && p.bot && p.persona ? clamp(styleOf(g, p).amb * (0.6 + psy(p).power * 0.3) * (p.ambK || 1) - 0.8, -0.5, 1.3) : 0);
+function jobScore(g, p, v) {
+  try { v = typeof v === "function" ? v(p, g) : v; } catch (e) { return 0; }
+  const tr = typeof v === "string" ? v.split(":")[0] : v && v.track; const T = require("./rules").TRACKS[tr]; if (!T) return 0;
+  const d = drive(g, p), gap = glam(tr) - (p.job ? glam(p.job.track) : 0);
+  let s = 0.6 + (d < 0 && p.job ? -0.4 * Math.abs(gap) : gap * d * 1.8);
+  if (T.illicit && sid(g, p) === "sage") s -= 2.5;
+  return s;
+}
+
 // valeur d'un effet pour cette personnalité
 function fxScore(g, p, fx) {
   if (!fx) return 0;
@@ -100,6 +124,7 @@ function fxScore(g, p, fx) {
   let s = 0;
   for (const k of Object.keys(fx)) {
     if (k === "item" || k === "pub" || k === "next") continue;
+    if (k === "job") { s += jobScore(g, p, fx.job); continue; }
     // la fiche de carrière, compétence, réseau et réputation pèsent selon l'ambition, la pression se paie
     if (k === "pro") {
       const d = fx.pro; if (d && typeof d === "object") s += ps.power * 0.45 * ((d.skill || 0) + (d.net || 0) + (d.rep || 0)) / 10 - 0.25 * Math.max(0, d.heat || 0) / 10;
@@ -126,6 +151,7 @@ function fxScore(g, p, fx) {
       case "sante": s += ps.health * v / 8; break;
       case "repute": s += ps.repute * v / 8; break;
       case "honnete": s += ps.honest * v / 8; break;
+      case "promote": s += settled(g, p) ? -2.5 : 1.6 * ambition(g, p); break;
       case "charme": case "amour": s += ps.love * v / 8; break;
       case "prison": s -= (2.4 - ps.danger * 0.5) * Math.min(v, 12) / 4; break;
       case "bonte": s += (ps.honest * 0.5 - 0.1) * v / 8; break;
@@ -161,7 +187,7 @@ function pickScene(g, p, pool) {
   const sc2 = pool.map(score);
   const mn = Math.min.apply(null, sc2);
   const items = pool.map((c, i) => ({ c, w: Math.exp((sc2[i] - mn) * 0.9) }));
-  return sample(g, items, (x) => x.w, Math.min(styleOf(g).sharp, 3)).c;
+  return sample(g, items, (x) => x.w, Math.min(styleOf(g, p).sharp, 3)).c;
 }
 function voieTaste(p, c) {
   const o = c.def && c.def.o && c.def.o[0]; const id = o && o.fx && o.fx.voie;
@@ -184,17 +210,20 @@ function optionScore(g, p, x) {
     const m = pw[p.persona && p.persona.id];
     const f = m === undefined ? 0.6 : m;
     s += Math.log(Math.max(0.02, f)) * 1.4;
-    if (isHell(g) && f >= 1.5) s += 2.5; // sans pitié, aucune demi-mesure, on va au bout
+    if (isHell(g, p) && f >= 1.5) s += 2.5; // sans pitié, aucune demi-mesure, on va au bout
   }
   if (x.ill) s += ((ruthless(g, p) - 0.6) * 1.2 + (psy(p).honest < 0 ? 0.5 : -0.8)) * (p.voie && p.voie !== "ombre" ? 0.4 : 1);
-  if (x.step) s += 1.3 + psy(p).power * 0.9;
+  if (x.ill && isHell(g, p) && p.job && !((require("./rules").TRACKS[p.job.track] || {}).illicit)) s -= 1.1; // un ambitieux avec une vraie carrière risque moins bêtement la prison
+  if (x.ill && sid(g, p) === "sage") s -= 2.2; // un gentil évite franchement l'illégal
+  if (x.step && settled(g, p)) s -= 3;
+  else if (x.step) s += (1.3 + psy(p).power * 0.9) * (0.35 + 0.75 * ambition(g, p));
   return s;
 }
 function pickPro(g, p, opts) {
   const sc = opts.map((x) => optionScore(g, p, x));
   const mn = Math.min.apply(null, sc);
   const items = opts.map((x, i) => ({ x, w: Math.exp((sc[i] - mn) * 0.8) }));
-  return sample(g, items, (y) => y.w).x;
+  return sample(g, items, (y) => y.w, undefined, p).x;
 }
 // poids multiplicatif d'un projet de vie
 function projectWeight(g, p, x) {
@@ -250,10 +279,11 @@ const IMPRINT = {
 };
 function imprint(g, p) {
   if (!p || !p.bot || p._imprint || !p.persona) return;
-  p._imprint = 1; p.aiStyle = (g.settings && g.settings.aiStyle) || "piquant";
+  p._imprint = 1; p.aiStyle = rollStyle(g); p.ambK = 0.75 + g.rng() * 0.55;
+  p.plaf = g.rng() < CONTENT[p.aiStyle] ? 0.4 + g.rng() * 0.38 : 0;
   const d = IMPRINT[p.persona.id] || {};
-  const hell = isHell(g), sage = (g.settings && g.settings.aiStyle) === "sage";
-  const extra = hell && (psy(p).power >= 1 || psy(p).danger >= 1.2) ? { bonte: -14, honnete: -10, courage: 12, prudent: -12 } : sage ? { bonte: 6, honnete: 6, prudent: 6 } : {};
+  const hell = isHell(g, p), sage = sid(g, p) === "sage";
+  const extra = hell && (psy(p).power >= 1 || psy(p).danger >= 1.2) ? { bonte: -14, honnete: -10, courage: 12, prudent: -12, ambition: 14 } : sage ? { bonte: 9, honnete: 9, prudent: 8, ambition: -12 } : {};
   const all = Object.assign({}, d);
   Object.keys(extra).forEach((k) => { all[k] = (all[k] || 0) + extra[k]; });
   Object.keys(all).forEach((k) => { if (p.traits && k in p.traits) p.traits[k] = clamp(p.traits[k] + all[k], 3, 97); });
@@ -269,7 +299,7 @@ const SOCW = {
   opportuniste: { vendre_parts: 1.6, encheres_parts: 2, racheter_parts: 1.6, contrat: 2 },
 };
 const socWeight = (p, id) => (SOCW[p.persona && p.persona.id] || {})[id] || 1;
-const socRate = (g, p) => clamp(0.22 * (0.6 + psy(p).money * 0.5 + psy(p).power * 0.2) * (isHell(g) ? 1.4 : 1), 0.1, 0.7);
+const socRate = (g, p) => clamp(0.22 * (0.6 + psy(p).money * 0.5 + psy(p).power * 0.2) * (isHell(g, p) ? 1.4 : 1), 0.1, 0.7);
 
 const PROCHEW = {
   seductrice: { seduire: 3, passion: 3, geste: 2, liaison: 1.5, reconquerir: 2 },
@@ -289,4 +319,4 @@ const procheWeight = (p, id) => (PROCHEW[p.persona && p.persona.id] || {})[id] |
 // un juré tient compte de sa personnalité et du caractère des IA
 function jurorHarshness(g, p) { return (ruthless(g, p) - 0.6) * 0.25 + (psy(p).honest < 0 ? 0.04 : 0) - (PERSO.f(p, "forgive", 0)) * 0.3; }
 
-module.exports = { PSY, POWER, STYLE, styleOf, isHell, psy, appetite, ruthless, sample, fxScore, outsScore, pickScene, optionScore, pickPro, projectWeight, financeKind, financeShare, placeRate, catWeight, imprint, socWeight, socRate, procheWeight, jurorHarshness, clamp };
+module.exports = { sid, ambition, drive, glam, PSY, POWER, STYLE, styleOf, isHell, psy, appetite, ruthless, sample, fxScore, outsScore, pickScene, optionScore, pickPro, projectWeight, financeKind, financeShare, placeRate, catWeight, imprint, socWeight, socRate, procheWeight, jurorHarshness, clamp };

@@ -104,11 +104,16 @@
   const FLOOR_VS = `${G.FOG_VS_DECL} void main(){ ${G.FOG_VS_BODY} gl_Position = projectionMatrix * viewMatrix * wp; }`;
   const FLOOR_FS = `${G.FOG_FS_DECL} ${G.HASH} ${AA}
     uniform sampler2D tGlow; uniform sampler2D tAO; uniform sampler2D tRefl; uniform mat4 uReflM; uniform float uReflK; uniform vec4 uMap; uniform vec2 uHalf; uniform vec3 uGrid, uGrid2, uAcc, uFloor, uEdge;
+    float vnz(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y); }
     void main(){
       vec2 p = vWorld.xz; vec2 uvm = (p - uMap.xy) / uMap.zw; vec2 cu = clamp(uvm, 0.001, 0.999); float inMap = step(0.0, uvm.x) * step(uvm.x, 1.0) * step(0.0, uvm.y) * step(uvm.y, 1.0);
       vec3 gl = texture2D(tGlow, cu).rgb * inMap; float ao = texture2D(tAO, cu).r * inMap;
       vec2 q = uHalf - abs(p); float ed = min(q.x, q.y); float inside = smoothstep(-0.05, 0.05, ed);
-      vec3 base = uFloor * (0.7 + 0.6 * hash21(floor(p / 20.0)));
+      // bitume mouillé, un grain fin tout près, de grandes flaques lisses et un fond plus rugueux entre elles
+      float near = 1.0 - smoothstep(14.0, 60.0, vDist); float mid = 1.0 - smoothstep(90.0, 260.0, vDist);
+      float pn = vnz(p * 0.085) * 0.62 + vnz(p * 0.21 + 9.0) * 0.38; float puddle = smoothstep(0.5, 0.64, pn) * mid; float shore = smoothstep(0.42, 0.5, pn) * (1.0 - smoothstep(0.5, 0.6, pn)) * mid;
+      vec2 gr = vec2(0.0); float grain = 0.5; if (near > 0.01) { grain = vnz(p * 9.0) * 0.55 + vnz(p * 21.0) * 0.45; gr = (vec2(vnz(p * 7.0 + 3.0), vnz(p * 7.0 + 31.0)) - 0.5) * near; }
+      vec3 base = uFloor * (0.7 + 0.6 * hash21(floor(p / 20.0))) * mix(1.0, 0.72 + 0.56 * grain, near * (1.0 - puddle)); base *= 1.0 - 0.3 * shore;
       float fadeN = exp(-vDist * 0.0042); float fadeF = exp(-vDist * 0.0018);
       float minor = max(lineAA(p.x / 5.0, 1.0), lineAA(p.y / 5.0, 1.0)); float major = max(lineAA(p.x / 20.0, 1.6), lineAA(p.y / 20.0, 1.6));
       vec3 col = base; col += uGrid * minor * 0.13 * fadeN; col += uGrid2 * major * 0.7 * fadeF;
@@ -116,10 +121,10 @@
       col *= 1.0 - ao * 0.8; col += gl;
       if (uReflK > 0.002) {
         // sol mouillé, la reflexion du decor est plus forte quand on regarde le sol de biais, plus faible sur les joints de la grille et sur les dalles les plus rugueuses
-        vec4 rc = uReflM * vec4(p.x, 0.0, p.y, 1.0); vec2 ru = rc.xy / rc.w;
+        vec4 rc = uReflM * vec4(p.x, 0.0, p.y, 1.0); vec2 ru = rc.xy / rc.w; vec2 rip = vec2(sin(p.x * 2.1 + uTime * 1.7 + pn * 20.0), cos(p.y * 2.3 - uTime * 1.4 + pn * 17.0)) * 0.0011 * puddle * near; ru += rip + gr * 0.011 * (1.0 - puddle);
         float nv = clamp(normalize(cameraPosition - vWorld).y, 0.0, 1.0); float fres = 0.2 + 0.8 * pow(1.0 - nv, 2.6);
-        float wet = 0.58 + 0.42 * hash21(floor(p / 20.0) + 7.0); wet *= 1.0 - 0.55 * minor * fadeN;
-        float bl = 0.0012 + 0.0042 * (1.0 - nv) + 0.0016 * (1.0 - wet);
+        float wet = mix(0.42 + 0.3 * hash21(floor(p / 20.0) + 7.0), 1.18, puddle); wet *= 1.0 - 0.55 * minor * fadeN;
+        float bl = (0.0012 + 0.0046 * (1.0 - nv)) * (1.35 - puddle);
         vec3 rf = texture2D(tRefl, ru).rgb * 0.34 + (texture2D(tRefl, ru + vec2(bl, 0.0)).rgb + texture2D(tRefl, ru - vec2(bl, 0.0)).rgb) * 0.17 + (texture2D(tRefl, ru + vec2(0.0, bl * 1.7)).rgb + texture2D(tRefl, ru - vec2(0.0, bl * 1.7)).rgb) * 0.16;
         float k = fres * wet * uReflK * mix(0.55, 1.0, step(0.0, ed)) * (1.0 - 0.5 * smoothstep(60.0, 480.0, vDist)); col = col * (1.0 - 0.3 * k) + min(rf, vec3(0.8)) * k * 0.85;
       }
@@ -351,7 +356,7 @@
     // sol
     const floor = new T.Mesh(new T.PlaneGeometry(2600, 2600), new T.ShaderMaterial({ vertexShader: FLOOR_VS, fragmentShader: FLOOR_FS, extensions: { derivatives: true }, fog: false,
       uniforms: uni({ tGlow: { value: lm.tg }, tAO: { value: lm.ta }, tRefl: G.RU.tRefl, uReflM: G.RU.uReflM, uReflK: G.RU.uReflK, uMap: { value: lm.map }, uHalf: { value: new T.Vector2(ar.hx, ar.hz) }, uGrid: { value: col(pal.grid) }, uGrid2: { value: cE }, uAcc: { value: cA }, uFloor: { value: col(pal.floor).multiplyScalar(1.2) }, uEdge: { value: cE } }) }));
-    floor.rotation.x = -Math.PI / 2; group.add(floor);
+    floor.rotation.x = -Math.PI / 2; floor.renderOrder = 1; group.add(floor); // dessiné après les blocs et les motos, ses parties cachées ne coûtent plus rien
     // blocs et rampes
     const sU = uni({ uBlock: { value: cB }, uEdge: { value: cE }, uAcc: { value: cA }, uWin1: { value: c1 }, uWin2: { value: c2 } });
     const sm = new T.Mesh(boxGeo(ar), new T.ShaderMaterial({ vertexShader: SURF_VS, fragmentShader: SURF_FS, uniforms: sU, extensions: { derivatives: true }, fog: false })); sm.frustumCulled = false; group.add(sm);

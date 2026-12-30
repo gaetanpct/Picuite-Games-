@@ -214,9 +214,8 @@ class Game {
     };
     GF.applyStart(p);
     const cls = cfg.startClass;
-    p.cash = cls === "aisee" ? 500 : cls === "modeste" ? 40 : 150;
+    p.birth = require("./naissance").roll(this, p, cls); p.cash = p.birth.cash;
     p.flags["classe_" + cls] = 1;
-    p.journal.push({ age: this.age, text: "Tu nais dans une famille " + ({ modeste: "modeste", moyenne: "de classe moyenne", aisee: "aisée" })[cls] + ".", ic: ({ modeste: "🏚️", moyenne: "🏠", aisee: "🏰" })[cls], tag: "naissance" });
     // la famille
     const nm = (n) => n;
     C.addNpc(p, rng, "mere", { gender: "f", age: this.age + C.rint(rng, 26, 36), close: C.rint(rng, 55, 85) });
@@ -228,6 +227,7 @@ class Game {
     C.addNpc(p, rng, "rival", { age: this.age, close: C.rint(rng, 5, 30) });
     C.addNpc(p, rng, "teacher", { age: C.rint(rng, 30, 58), close: C.rint(rng, 30, 60) });
     if (rng() < 0.3) C.addNpc(p, rng, "pet", { name: pick(rng, ["Pistache", "Biscotte", "Noisette", "Réglisse", "Gaufrette"]), age: 2, close: 85 });
+    require("./naissance").tell(this, p, cls);
     // les autres joueurs sont dans la même classe
     return p;
   }
@@ -598,7 +598,7 @@ class Game {
   _botAgenda(p, silent) {
     const rng = this.rng;
     const careful = (!!silent || this._piloted(p)) && !p.bot;
-    const AI = this.settings.aiStyle === "sage" ? { shady: 0.3, ill: 0.3 } : this.settings.aiStyle === "enfer" ? { shady: 4, ill: 3.5 } : { shady: 2.5, ill: 2 };
+    const ST0 = BR.sid(this, p), AI = ST0 === "sage" ? { shady: 0.12, ill: 0.1 } : ST0 === "enfer" ? { shady: 4, ill: 3.5 } : { shady: 2.5, ill: 2 };
     AI.shady *= PERSO.f(p, "shady", 1); AI.ill *= PERSO.f(p, "ill", 1);
     const riskOk = careful && this._habRisk(p) >= 2 ? 0.12 : 0;
     const avail = this.availableProjects(p).filter((x) => !SHADY.includes(x.id) || (!careful && rng() < Math.min(0.85, 0.15 * AI.shady)) || rng() < riskOk);
@@ -609,7 +609,7 @@ class Game {
     const capW = (x) => (!CP ? 1 : (CP.g.test(x.grp || "") ? CP.w : 1) * (CP.avoid && CP.avoid.test(x.grp || "") ? 0.3 : 1) * (CP.routine && x.id === "routine" ? CP.routine : 1));
     const ws = avail.map((x) => capW(x) * habW(x) * PERSO.grpWeight(p, x.grp) * GIFTS_M.pull(p, x) * (x.step ? 3 : 1) * (/mafia|monter_en_grade|prendre_la_tete|cartel_|pari_fou/.test(x.id) ? AI.ill * 1.5 : 1) * (x.id === "routine" ? 0.3 : 1) * (x.cost && x.cost > p.cash * 0.5 ? 0.3 : 1) * (p.bot ? BR.projectWeight(this, p, x) : 1));
     let r = rng() * ws.reduce((a, b) => a + b, 0), pr = avail[avail.length - 1];
-    if (p.bot) pr = BR.sample(this, avail.map((x, i) => ({ x, w: ws[i] })), (y) => y.w, 1 + (BR.styleOf(this).sharp - 1) * 0.5).x;
+    if (p.bot) pr = BR.sample(this, avail.map((x, i) => ({ x, w: ws[i] })), (y) => y.w, 1 + (BR.styleOf(this, p).sharp - 1) * 0.5).x;
     else for (let i = 0; i < avail.length; i++) { r -= ws[i]; if (r <= 0) { pr = avail[i]; break; } }
     // pendant les années silencieuses, on garde le cap choisi par le joueur quand c'est encore possible
     const keep = (silent || careful) && p.lastPick && p.lastPick.project ? avail.find((x) => x.id === p.lastPick.project && x.id !== "routine") : null;
@@ -623,7 +623,7 @@ class Game {
     // et une option professionnelle dans la plupart des années
     let pro = null;
     const opts = this.availablePro(p).filter((x) => (!SHADY.includes(x.id) || (!careful && rng() < Math.min(0.85, 0.2 * AI.shady))) && !(careful && x.ill) && !(x.cost && x.cost > p.cash * 0.6));
-    if (opts.length && p.bot && rng() < (BR.isHell(this) ? 0.97 : 0.9)) {
+    if (opts.length && p.bot && rng() < (BR.isHell(this, p) ? 0.97 : 0.9)) {
       pro = BR.pickPro(this, p, opts).id;
     } else if (opts.length && rng() < 0.75) {
       const w = opts.map((x) => (x.step ? 3 : 1) * (x.ill ? (p.traits.honnete < 45 ? 1 : 0.25) * AI.ill : 1));
@@ -1011,7 +1011,7 @@ class Game {
       for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) { idx = i; break; } }
       return this._resolveChoice(p, pool[idx]);
     }
-    if (p.bot && pool.length > 1) return this._resolveChoice(p, BR.pickScene(this, p, BR.isHell(this) ? sc.choices.filter((c) => c.ok) : pool));
+    if (p.bot && pool.length > 1) return this._resolveChoice(p, BR.pickScene(this, p, BR.isHell(this, p) ? sc.choices.filter((c) => c.ok) : pool));
     this._resolveChoice(p, pick(this.rng, pool));
   }
 
@@ -1026,7 +1026,7 @@ class Game {
     }
     // issue
     const outs = def.o;
-    const wts = outs.map((o) => Math.max(0, typeof o.w === "function" ? o.w(p, x, this) : o.w));
+    const wts = GF.tilt(this, p, outs, outs.map((o) => Math.max(0, typeof o.w === "function" ? o.w(p, x, this) : o.w)), x, null);
     let total = 0; wts.forEach((w) => { total += w; });
     let r = rng() * (total || 1); let out = outs[outs.length - 1];
     for (let i = 0; i < outs.length; i++) { r -= wts[i]; if (r <= 0) { out = outs[i]; break; } }
@@ -1217,7 +1217,7 @@ class Game {
     // vie professionnelle et argent
     RC.cause("pro"); this._money(p, rep);
     end = RC.sec(p, "Vie de l'année");
-    RC.cause("vie"); GF.yearly(this, p, rep); end();
+    RC.cause("vie"); GF.yearly(this, p, rep); require("./naissance").yearly(this, p, rep); end();
     // vieillissement
     RC.cause("evt"); this._aging(p);
     // personnages secondaires
@@ -1319,7 +1319,7 @@ class Game {
     x.render = (t) => C.render(t, p, x);
     x.dirty = this._isIll(pr);
     const base = pr.outs.map((o) => Math.max(0, typeof o.w === "function" ? o.w(p, x, this) : o.w));
-    const info = EXP.tilt(this, p, pr, pr.outs, base, x);
+    const info = EXP.tilt(this, p, pr, pr.outs, GF.tilt(this, p, pr.outs, base, x, pr), x);
     const ws = info.ws;
     const total = ws.reduce((a, b) => a + b, 0);
     if (total <= 0) return;
@@ -1419,7 +1419,7 @@ class Game {
       RC.tk(p, "rev", "Salaire net, " + p.job.title, net);
       rep.income += net; rep.tax = (rep.tax || 0) + (sal - net);
       p.lastNetSalary = net - dirtyPart;
-      if (T.illicit && rng() < 0.08 + p.job.level * 0.03 - (p.flags.ville_achetee ? 0.05 : 0) - (p.stats.intel - 50) / 500 + require("./pro").state(p).heat / 700) {
+      if (T.illicit && rng() < 0.08 + p.job.level * 0.03 - (p.flags.ville_achetee ? 0.05 : 0) - (p.stats.intel - 50) / 500 + require("./pro").state(p).heat / 700 - GF.mod(p, "heat") * 0.12) {
         const jt = p.job.title;
         FX.applyFx(this, p, { prison: C.rint(rng, 1, 3 + p.job.level), repute: -15, bonheur: -8 }, null);
         rep.lines.push("🚔 Ton activité illégale a été découverte, tu es arrêté(e).");
@@ -1430,7 +1430,7 @@ class Game {
       const pn = p.pension - Math.round(incomeTax(p.pension) * 0.5);
       p.cash += pn; rep.income += pn; p.lastNetSalary = pn; RC.tk(p, "rev", "Pension de retraite", pn);
     } else if (C.studying(p) && !p.prison) {
-      const bourse = 2600; p.cash += bourse; rep.income += bourse; RC.tk(p, "rev", "Bourse d'études", bourse); p.lastNetSalary = Math.round((p.lastNetSalary || 0) * 0.5);
+      const bourse = 2600 + (p.cfg && p.cfg.startClass === "modeste" ? 1400 : 0); p.cash += bourse; rep.income += bourse; RC.tk(p, "rev", "Bourse d'études", bourse); p.lastNetSalary = Math.round((p.lastNetSalary || 0) * 0.5);
     } else if (p.age >= 18 && !p.job && !p.prison) {
       // aides minimales. Le niveau de vie suit le dernier salaire, il redescend quand on ne travaille plus
       const aide = 4500; p.cash += aide; rep.income += aide; RC.tk(p, "rev", "Aides sociales", aide); p.lastNetSalary = Math.round((p.lastNetSalary || 0) * 0.55);
@@ -1508,7 +1508,7 @@ class Game {
         if (a.kind === "levier" && this.bigCrash) { const call = Math.round(a.value * (1 + rng() * 1.5)); p.debt += call; rep.lines.push("📞 Appel de marge. Ton courtier te réclame " + C.fmt(call) + " en plus de la mise perdue."); rate = -0.95; }
       }
       if (K.floor !== undefined) rate = Math.max(K.floor, rate);
-      let nv = Math.max(0, Math.round(a.value * (1 + rate)));
+      let nv = Math.max(0, Math.round(a.value * (1 + rate + GF.mod(p, "place"))));
       // impôt sur les plus-values des placements financiers, avec report des pertes passées
       if (R.GAIN_TAXED.has(a.kind) && !a.empire && a.value > 0 && a.kind !== "loufoque") {
         const t = R.taxStep(nv / a.value - 1, a.carry || 0);
@@ -1545,7 +1545,7 @@ class Game {
       base += pets * 500;
       if (C.studying(p)) base *= 0.8;
       if (p.retired) base *= 0.9;
-      base *= 1 + GF.mod(p, "expense");
+      base *= 1 + GF.mod(p, "expense") + require("./naissance").habit(p);
       cost = Math.round(base);
       // quand les revenus sont faibles, on se serre la ceinture au lieu de s'endetter, sauf si on a de l'argent de côté
       cost = Math.min(cost, Math.round(Math.max(7500, 0.92 * Math.max(0, rep.income) + 0.05 * Math.max(0, p.cash))));
@@ -1633,7 +1633,7 @@ class Game {
     const base = R.baseMortality(p.age * lifespanAdj);
     const hf = C.clamp(1 + (50 - p.stats.sante) / 38, 0.35, 5);
     const dm = p.cfg.danger === "douce" ? 0.55 : p.cfg.danger === "dure" ? 1.7 : 1;
-    let pr = base * hf * dm;
+    let pr = base * hf * dm * (1 - GF.mod(p, "safe") * 0.5);
     if (p.age < 14) pr *= 0.5;
     if (p.age > 100) pr = Math.max(pr, 0.4);
     if (rng() < pr) {
@@ -1642,7 +1642,7 @@ class Game {
       return;
     }
     // un accident ou un coup du sort, même quand tout va bien
-    const acc = require("./mort").roll(this, p);
+    let acc = require("./mort").roll(this, p); if (acc && GF.mod(p, "safe") && rng() < GF.mod(p, "safe")) acc = null;
     if (acc) {
       p.dying = { cause: acc.cause, final: false, story: acc.story };
       if (rep) rep.lines.push("💥 " + acc.story);

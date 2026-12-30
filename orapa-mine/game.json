@@ -2,7 +2,7 @@
  "name": "Mine de Rien",
  "order": 9,
  "tagline": "Trouve les pierres cachées.",
- "pitch": "Envoie des rayons et déduis où elles sont.",
+ "pitch": "Envoie des sondes dans la mine, regarde où elles ressortent et de quelle couleur, puis déduis la place des pierres.",
  "tags": [
   "2 à 6 joueurs",
   "15 à 40 minutes",

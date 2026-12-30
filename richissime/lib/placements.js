@@ -205,7 +205,7 @@ function yearly(g, p, rep) {
       else if (rng() < 0.03) { rate = -0.35; line("Un cambriolage vide une partie de ta collection (" + a.name + ")."); }
       if (rate < 0 && v.shield) { rate *= 0.35; v.shield = 0; line("Ton assurance et ton coffre limitent les dégâts sur " + a.name + "."); }
       if (g.world && g.world.war) rate -= 0.02;
-      a.value = Math.max(0, Math.round(a.value * (1 + Math.max(-0.7, rate))));
+      a.value = Math.max(0, Math.round(a.value * (1 + Math.max(-0.7, rate + require("./gifts").mod(p, "place")))));
       profit = -a.value * 0.01; // assurance et stockage
     } else if (v.cat === "club") {
       const LV = ["troisième division", "deuxième division", "première division", "élite européenne"];

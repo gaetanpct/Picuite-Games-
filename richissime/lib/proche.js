@@ -22,7 +22,8 @@ function st(p, k, d) {
 }
 function pay(p, c) { p.cash -= c; }
 function log(p, text, ic, tag) { p.yearLog.push(text); p.journal.push({ age: p.age, text, ic: ic || "🫂", tag: tag || "amour" }); }
-function chance(p, n, base, k) { return clamp(base + (n.close - 50) / 200 + (p.stats.charme - 50) / 400 + (p.stats.repute - 50) / (k || 500), 0.05, 0.92); }
+const GL = require("./gifts");
+function chance(p, n, base, k) { return clamp(base + (n.close - 50) / 200 + (GL.charm(p) - 50) / 400 + GL.mod(p, "love") + (p.stats.repute - 50) / (k || 500), 0.05, 0.92); }
 
 function couple(g, p, n, base) {
   if (g.rng() < chance(p, n, base)) {
@@ -251,7 +252,7 @@ const ACTS = {
       run(g, p, n) { return couple(g, p, n, 0.3 + (mem(n).rdv ? 0.15 : 0)); } },
     { id: "rdv", l: "Un vrai premier rendez-vous", d: "Apprendre à se connaître. Ça se passe bien ou ça tourne à la catastrophe, et ça change tes chances ensuite.", k: 1,
       run(g, p, n) {
-        if (g.rng() < clamp(0.72 + (p.stats.charme - 50) / 300, 0.4, 0.9)) { bump(n, 12); st(p, "bonheur", 4); mem(n).rdv = true; return "Ton rendez-vous avec " + n.name + " était parfait. Vous ne vous quittez qu'à regret."; }
+        if (g.rng() < clamp(0.72 + GL.mod(p, "love") + (p.stats.charme - 50) / 300, 0.4, 0.9)) { bump(n, 12); st(p, "bonheur", 4); mem(n).rdv = true; return "Ton rendez-vous avec " + n.name + " était parfait. Vous ne vous quittez qu'à regret."; }
         bump(n, -4); st(p, "bonheur", -2); return "Le rendez-vous avec " + n.name + " a été un peu maladroit. Rien de grave, mais l'élan est retombé.";
       } },
     GESTE, LIAISON,
@@ -440,7 +441,7 @@ function run(g, p, sel) {
 }
 // Choix d'un robot. L'IA piquante ose davantage, l'IA sage reste calme.
 function botPick(g, p, peaceful) {
-  const style = (g.settings && g.settings.aiStyle) || "piquant";
+  const style = require("./cerveau").sid(g, p);
   const base = Math.min(0.95, (style === "sage" ? 0.15 : style === "enfer" ? 0.5 : 0.32) * (0.6 + 0.5 * require("./cerveau").psy(p).love + 0.3 * require("./cerveau").psy(p).power));
   if (g.rng() > base) return null;
   const os = offer(g, p);

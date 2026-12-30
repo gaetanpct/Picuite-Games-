@@ -69,6 +69,8 @@ function affinity(g, p, k, T, ctx) {
   if (floor && start < floor) a *= T.passion ? (exp > 0 || p.jobHistory.some((j) => j.track === k) ? 0.3 : 0.07) : 0;
   // un diplômé du supérieur ne postule pas comme plongeur sauf nécessité
   if (p.school.edu >= 4 && T.levels[0][1] < 20000 && !T.passion && !T.lunar && C.netWorth(p) > 8000) a *= 0.3;
+  // un robot ambitieux postule là où l'on monte très haut, un robot tranquille vise plus simple
+  if (p.bot) { const BR = require("./cerveau"); a *= Math.pow(2.4, BR.glam(k) * BR.drive(g, p)); }
   return a;
 }
 

@@ -12,34 +12,39 @@
 //   launder  remise sur les frais de blanchiment
 //   luck     chance annuelle d'un petit coup de pouce
 //   rank     montée plus rapide dans les organisations
+//   promo    promotions plus fréquentes, en fraction
+//   love     bonus direct sur les chances en amour et avec les proches
+//   bond     part des ruptures évitées
+//   safe     part des accidents mortels et des maladies évités
+//   place    rendement en plus sur les placements, en fraction par an
 const R_PERKS = {
-  genie: { salary: 0.06, intelKeep: 1, luck: 0 },
-  ange: { charmeKeep: 1, social: 0.04, repute: 0.3 },
-  athlete: { health: 0.5, sportKeep: 1, happy: 0.1 },
-  etoile: { luck: 0.09, heat: 0.15 },
-  heritier: { expense: -0.05, luck: 0.03 },
-  bagout: { social: 0.07, salary: 0.03, repute: 0.1 },
-  flair: { salary: 0.08, luck: 0.04 },
-  mains: { salary: 0.04, happy: 0.25, expense: -0.04 },
-  oreille: { happy: 0.2, charmeKeep: 1, social: 0.03 },
-  chef: { salary: 0.05, rank: 1, repute: 0.2 },
-  sixieme: { heat: 0.2, luck: 0.05, intelKeep: 1 },
-  baron: { heat: 0.4, launder: 0.35, rank: 1 },
+  genie: { salary: 0.1, intelKeep: 1, promo: 0.3 },
+  ange: { charmeKeep: 1, social: 0.14, repute: 0.5, love: 0.2, bond: 0.55 },
+  athlete: { health: 0.9, sportKeep: 1, happy: 0.2, safe: 0.35 },
+  etoile: { luck: 0.15, heat: 0.25, safe: 0.15 },
+  heritier: { expense: -0.08, luck: 0.03, place: 0.008 },
+  bagout: { social: 0.18, salary: 0.04, repute: 0.4, love: 0.1, bond: 0.2, promo: 0.2 },
+  flair: { salary: 0.1, luck: 0.05, promo: 0.35, place: 0.02 },
+  mains: { salary: 0.08, happy: 0.35, expense: -0.12 },
+  oreille: { happy: 0.35, charmeKeep: 1, social: 0.08, love: 0.08, bond: 0.3 },
+  chef: { salary: 0.08, rank: 1, repute: 0.5, promo: 0.75 },
+  sixieme: { heat: 0.4, luck: 0.05, intelKeep: 1, safe: 0.3 },
+  baron: { heat: 0.55, launder: 0.45, rank: 1 },
 };
 
 const GIFTS = {
-  genie: { l: "Petit génie", ic: "🧠", adj: "brillant", short: "+20 Intelligence, salaires plus hauts, l'esprit reste vif toute la vie.", d: "Départ avec +20 Intelligence. Ensuite, +6 % sur tous tes salaires et l'âge n'abîme jamais ton intelligence. Défaut, un esprit qui tourne trop, ton bonheur baisse un peu chaque année et tu te blesses plus souvent par distraction.", stats: { intel: 20 }, flaw: { happy: -0.35 } },
-  ange: { l: "Gueule d'ange", ic: "✨", adj: "charmant", short: "+20 Charme, réputation qui monte, le charme ne se fane pas.", d: "Départ avec +20 Charme et +5 Réputation. Ensuite, ta réputation gagne un peu chaque année, tes actions sociales réussissent plus souvent et le charme ne s'use pas avec l'âge. Défaut, tu as des goûts de luxe, tes dépenses de vie montent de 5 %.", stats: { charme: 20, repute: 5 }, flaw: { expense: 0.05 } },
-  athlete: { l: "Corps d'athlète", ic: "💪", adj: "robuste", short: "+15 Santé, +10 Forme, vieillit mieux et vit plus longtemps.", d: "Départ avec +15 Santé et +10 Forme. Ensuite, ton corps vieillit plus lentement, ta forme ne s'use pas et tu es un peu plus heureux. Défaut, les études te coûtent, tu démarres avec 5 points d'intelligence en moins et tu te blesses un peu plus.", stats: { sante: 15, sport: 10, intel: -5 }, flaw: { injury: 0.05 } },
-  etoile: { l: "Né sous une bonne étoile", ic: "🍀", adj: "veinard", short: "Survit à une mort certaine, petits coups de chance, la police te rate.", d: "Tu survis une fois à une mort certaine. Ensuite, des coups de pouce arrivent régulièrement et la police te repère moins. Défaut, tu comptes sur la chance, tes salaires sont réduits de 3 %.", flags: ["ange_gardien"], flaw: { salary: -0.03 } },
-  heritier: { l: "Héritier", ic: "🏦", adj: "privilégié", short: "8 000 € à 18 ans, un héritage plus tard, une vie moins chère.", d: "Une tante riche te lègue 8 000 € à tes 18 ans, puis une part d'héritage vers 45 ans. Tes dépenses de vie baissent de 5 %. Défaut, on te prête moins de mérite, ta réputation perd un peu chaque année tant que tu n'as rien prouvé.", flags: ["fiducie"], flaw: { repute: -0.15 } },
-  bagout: { l: "Bagou d'or", ic: "🗣️", adj: "volubile", short: "+10 Charme, +15 Sociabilité, tes actions envers les autres réussissent plus souvent.", d: "Départ avec +10 Charme et +15 Sociabilité. Ensuite, tes actions envers les autres joueurs réussissent plus souvent, tes salaires montent de 3 % et ta réputation progresse. Défaut, tu parles trop, la jauge de prudence part avec 10 points en moins.", stats: { charme: 10 }, traits: { sociable: 15, prudent: -10 }, flags: ["bagout"], flaw: {} },
-  flair: { l: "Flair des affaires", ic: "💼", adj: "flairé", short: "Salaires plus hauts de 8 %, bonnes occasions plus fréquentes.", d: "Tu sens l'argent. Salaires plus hauts de 8 %, et de bonnes occasions de placement arrivent plus souvent. Défaut, tu es obsédé par les chiffres, ton bonheur et ta sociabilité en souffrent un peu.", traits: { sociable: -8 }, flaw: { happy: -0.2 } },
-  mains: { l: "Mains d'or", ic: "🛠️", adj: "habile", short: "Bricole tout, dépense moins, plus heureux au quotidien.", d: "Tu répares, construis et inventes. Dépenses de vie réduites de 4 %, salaires plus hauts de 4 % et un bonheur qui remonte tout seul. Défaut, tu es pudique avec l'argent, ton charme perd 5 points au départ.", stats: { charme: -5, creatif: 0 }, traits: { creatif: 15 }, flaw: {} },
-  oreille: { l: "Oreille absolue", ic: "🎼", adj: "mélomane", short: "Don pour la musique, bonheur plus stable, le charme ne s'use pas.", d: "Tu entends tout, les notes comme les gens. Bonheur plus stable, charme qui ne s'use pas avec l'âge, tes actions sociales réussissent un peu plus. Défaut, tu as un esprit rêveur, ta prudence part avec 10 points en moins.", traits: { creatif: 15, prudent: -10 }, flaw: {} },
-  chef: { l: "Âme de chef", ic: "🎖️", adj: "meneur", short: "Monte plus vite en grade, réputation en hausse, +5 % de salaire.", d: "Les autres te suivent. Tu montes plus vite en grade dans les carrières et les organisations, ta réputation progresse et tes salaires gagnent 5 %. Défaut, tu es fier, ton bonheur baisse quand ta réputation chute.", traits: { courage: 10 }, flaw: {} },
-  sixieme: { l: "Sixième sens", ic: "🔮", adj: "intuitif", short: "Sent le danger, la police te rate plus souvent, l'esprit reste vif.", d: "Tu sens les pièges avant qu'ils se referment. La police te repère moins, des coups de chance arrivent et ton intelligence ne s'use pas. Défaut, l'anxiété te ronge, ton bonheur baisse un peu chaque année.", traits: { prudent: 10 }, flaw: { happy: -0.25 } },
-  baron: { l: "Âme de baron", ic: "🕴️", adj: "ambitieux", short: "Fait pour le milieu, mais la route est risquée et la chute se paie cher.", d: "Le milieu t'ouvre ses portes dès 14 ans, tes premiers coups rapportent plus, la police met du temps à te voir et le blanchiment coûte 35 % moins cher. Défaut très lourd, l'honnêteté te pèse, ton bonheur baisse chaque année tant que tu vis dans la légalité et ta réputation reste fragile. Une vie honnête reste possible.", stats: { repute: -5 }, traits: { courage: 15 }, flaw: { happy: -0.25, repute: -0.1 } },
+  genie: { l: "Petit génie", ic: "🧠", adj: "brillant", short: "Tu apprends plus vite, tu réussis mieux tes études et tu montes plus vite en poste.", d: "Ton intelligence grimpe plus vite et ne retombe presque pas. Études, examens et choix de réflexion tournent plus souvent bien, promotions plus rapides et salaires plus hauts de 10 %. Défaut, un esprit qui tourne trop, ton bonheur baisse un peu chaque année et tu te blesses par distraction.", stats: { intel: 20 }, flaw: { happy: -0.35 } },
+  ange: { l: "Gueule d'ange", ic: "✨", adj: "charmant", short: "On te dit oui plus souvent en amour, et on te quitte deux fois moins.", d: "Tes rendez-vous, tes déclarations et tes scènes d'amour réussissent bien plus souvent, tes couples cassent deux fois moins et ta réputation monte toute seule. Défaut, tu as des goûts de luxe, tes dépenses de vie montent de 5 %.", stats: { charme: 20, repute: 5 }, flaw: { expense: 0.05 } },
+  athlete: { l: "Corps d'athlète", ic: "💪", adj: "robuste", short: "Sport et santé te réussissent, tu vieillis mieux et tu évites bien des accidents.", d: "Tes choix de sport et de santé tournent plus souvent bien, ton corps s'use lentement et un accident ou une maladie mortelle sur trois t'épargne. Défaut, tu démarres avec 5 points d'intelligence en moins et tu te blesses un peu plus.", stats: { sante: 15, sport: 10, intel: -5 }, flaw: { injury: 0.05 } },
+  etoile: { l: "Né sous une bonne étoile", ic: "🍀", adj: "veinard", short: "La chance penche de ton côté partout, un peu à chaque fois.", d: "Tous tes choix risqués ont un peu plus de chances de bien finir, surtout au jeu. De petits gains tombent régulièrement et tu survis une fois à une mort certaine. Défaut, tu comptes sur la chance, tes salaires sont réduits de 3 %.", flags: ["ange_gardien"], flaw: { salary: -0.03 } },
+  heritier: { l: "Héritier", ic: "🏦", adj: "privilégié", short: "8 000 € à 18 ans, un héritage plus tard, et l'argent te réussit mieux.", d: "Une tante riche te lègue 8 000 € à tes 18 ans, puis une part d'héritage vers 45 ans. Tes choix d'argent tournent un peu mieux et tes dépenses baissent de 8 %. Défaut, on te prête moins de mérite, ta réputation perd un peu chaque année.", flags: ["fiducie"], flaw: { repute: -0.15 } },
+  bagout: { l: "Bagou d'or", ic: "🗣️", adj: "volubile", short: "Tu convaincs presque tout le monde, amis, rivaux, patrons et électeurs.", d: "Tes actions envers les autres joueurs et tes scènes avec tes proches réussissent bien plus souvent. Tu décroches aussi plus vite des promotions. Défaut, tu parles trop, ta prudence part avec 10 points en moins.", stats: { charme: 10 }, traits: { sociable: 15, prudent: -10 }, flags: ["bagout"], flaw: {} },
+  flair: { l: "Flair des affaires", ic: "💼", adj: "flairé", short: "Tu sens l'argent, meilleures affaires, meilleurs placements, promotions plus rapides.", d: "Tes choix d'argent et de travail tournent plus souvent bien, tes placements rapportent plus et tu montes plus vite en poste, avec des salaires plus hauts de 10 %. Défaut, tu es obsédé par les chiffres, ton bonheur en souffre un peu.", traits: { sociable: -8 }, flaw: { happy: -0.2 } },
+  mains: { l: "Mains d'or", ic: "🛠️", adj: "habile", short: "Les métiers manuels te sourient et ta vie coûte bien moins cher.", d: "Tes choix de métier manuel et de bricolage réussissent plus souvent, tes dépenses de vie baissent de 12 % et ton bonheur remonte tout seul. Défaut, ton charme perd 5 points au départ.", stats: { charme: -5, creatif: 0 }, traits: { creatif: 15 }, flaw: {} },
+  oreille: { l: "Oreille absolue", ic: "🎼", adj: "mélomane", short: "Musique, scène et arts te réussissent, et tes couples tiennent mieux.", d: "Tes choix artistiques tournent bien plus souvent bien, ton bonheur est stable et tes couples cassent moins. Défaut, tu as un esprit rêveur, ta prudence part avec 10 points en moins.", traits: { creatif: 15, prudent: -10 }, flaw: {} },
+  chef: { l: "Âme de chef", ic: "🎖️", adj: "meneur", short: "Tu montes en grade presque deux fois plus vite que les autres.", d: "Promotions presque deux fois plus fréquentes, choix de carrière qui tournent mieux et réputation qui grimpe. Défaut, tu es fier, ton bonheur baisse quand ta réputation chute.", traits: { courage: 10 }, flaw: {} },
+  sixieme: { l: "Sixième sens", ic: "🔮", adj: "intuitif", short: "Tu sens les pièges venir, les gros malheurs te ratent souvent.", d: "Les pires issues, prison, ruine, accident, ont presque deux fois moins de chances de tomber sur toi, et la police te repère moins. Défaut, l'anxiété te ronge, ton bonheur baisse un peu chaque année.", traits: { prudent: 10 }, flaw: { happy: -0.25 } },
+  baron: { l: "Âme de baron", ic: "🕴️", adj: "ambitieux", short: "Le milieu t'ouvre ses portes, tes coups passent et la police te cherche ailleurs.", d: "Dès 14 ans le milieu te connaît. Tes choix illégaux réussissent bien plus souvent, la police te repère deux fois moins et le blanchiment coûte presque moitié moins cher. Défaut lourd, l'honnêteté te pèse, ton bonheur baisse tant que tu vis dans la légalité.", stats: { repute: -5 }, traits: { courage: 15 }, flaw: { happy: -0.25, repute: -0.1 } },
 };
 
 // anciens identifiants vers les nouveaux
@@ -107,6 +112,46 @@ function applyStart(p) {
   p.launderDiscount = Math.max(p.launderDiscount || 0, mod(p, "launder"));
 }
 
+// ---------- La main invisible ----------
+// Dans le domaine du don, les bonnes issues pèsent plus lourd et les mauvaises moins, toute la vie. Rien ne l'annonce à l'écran, ça se sent.
+// Les points de départ se perdent vite, pas ce penchant.
+const DOM = {
+  love: { fx: ["rel", "becomes", "amour", "charme"], grp: /^(amour|coeur|couple)$/ },
+  people: { fx: ["repute", "sociable", "bonte", "pub"], grp: /^(social|famille|amitie|carriere|pro_scene|politique)$/ },
+  mind: { fx: ["intel", "dipl", "school", "grade", "spe"], grp: /^(ecole|etudes|culture|pro_etudes|pro_bureau)$/ },
+  body: { fx: ["sante", "sport"], grp: /^(sport|sante|pro_sport)$/ },
+  money: { fx: ["argent", "dette", "placer", "sell"], grp: /^(argent|pro_patron|pro_libre)$/ },
+  work: { fx: ["promote", "demote", "fire", "job", "pro"], grp: /^(travail|emploi|carriere|parcours|pro_)/ },
+  hands: { fx: ["creatif"], grp: /^(pro_terrain|loisir)$/ },
+  arts: { fx: ["creatif"], grp: /^(arts|pro_scene)$/ },
+  dark: { fx: ["sale", "prison", "record"], grp: /^(louche|pro_ombre|pro_mafia|prison)$/ },
+  play: { fx: [], grp: /^casino$/ },
+};
+// domaine vers [poids des bonnes issues, poids des mauvaises]
+const TILT = {
+  genie: { mind: [1.7, 0.5], work: [1.2, 0.85] }, ange: { love: [1.9, 0.45], people: [1.35, 0.7] }, athlete: { body: [1.7, 0.5] }, etoile: { all: [1.22, 0.8], play: [1.45, 0.75] },
+  heritier: { money: [1.3, 0.75] }, bagout: { people: [1.7, 0.5], love: [1.35, 0.7], work: [1.15, 0.9] }, flair: { money: [1.65, 0.55], work: [1.3, 0.75] }, mains: { hands: [1.75, 0.5], work: [1.15, 0.85] },
+  oreille: { arts: [1.85, 0.45], love: [1.2, 0.8] }, chef: { work: [1.6, 0.55], people: [1.25, 0.8] }, sixieme: { grave: [1, 0.52] }, baron: { dark: [1.75, 0.45] },
+};
+function tilt(g, p, outs, ws, x, pr) {
+  const t = p && p.gift && TILT[fix(p.gift)]; if (!t || !outs || outs.length < 2) return ws;
+  const EXP = require("./experience"); let tones; try { tones = outs.map((o) => EXP.tone(o, p, x, g)); } catch (e) { return ws; }
+  if (!tones.some((v) => v > 0) && !tones.some((v) => v < 0)) return ws; if (Math.min(...tones) === Math.max(...tones)) return ws;
+  let good = 1, bad = 1; const grp = (pr && pr.grp) || "";
+  for (const k of Object.keys(t)) {
+    if (k === "all") { good = Math.max(good, t[k][0]); bad = Math.min(bad, t[k][1]); continue; }
+    if (k === "grave") continue; const d = DOM[k]; if (!d) continue;
+    const hit = (grp && d.grp.test(grp)) || (k === "dark" && pr && pr.ill) || outs.some((o) => o.fx && d.fx.some((f) => o.fx[f] !== undefined)); if (!hit) continue;
+    good = Math.max(good, t[k][0]); bad = Math.min(bad, t[k][1]);
+  }
+  return ws.map((w, i) => { let m = tones[i] > 0 ? good : tones[i] < 0 ? bad : 1; if (t.grave && tones[i] < 0 && outs[i].fx) { const f = outs[i].fx; if (f.prison || f.mort || f.die || f.fire || f.record || (typeof f.sante === "number" && f.sante <= -8) || (typeof f.argent === "number" && f.argent < -5000)) m = t.grave[1]; } return w * m; });
+}
+// les qualités liées au don montent plus vite et redescendent moins
+const GAIN = { genie: { intel: [1.4, 0.45] }, ange: { charme: [1.4, 0.45], repute: [1.15, 0.85] }, athlete: { sante: [1.3, 0.7], sport: [1.4, 0.45] }, bagout: { charme: [1.2, 0.7], repute: [1.25, 0.75] }, oreille: { bonheur: [1.2, 0.75] }, mains: { bonheur: [1.15, 0.8] }, chef: { repute: [1.4, 0.7] }, sixieme: { intel: [1.1, 0.7] } };
+function gain(p, k, v) { const t = p && p.gift && GAIN[fix(p.gift)]; const m = t && t[k]; return m ? v * (v > 0 ? m[0] : m[1]) : v; }
+// ce que les autres ressentent face à quelqu'un, le charme et le don
+function charm(p) { return p.stats.charme; }
+
 // effets annuels. Appelé chaque année vécue par chaque joueur vivant.
 function yearly(g, p, rep) {
   const C = require("./core");
@@ -131,4 +176,4 @@ function yearly(g, p, rep) {
   if (id === "flair" && p.age >= 18 && rng() < 0.05) { const g2 = Math.round(1000 + (p.lastNetSalary || 20000) * 0.2); p.cash += g2; rep.income += g2; rep.lines.push("💼 Tu repères une bonne affaire et empoches " + C.fmt(g2) + "."); }
 }
 
-module.exports = { GIFTS, OLD, fix, mod, applyStart, yearly, R_PERKS, pull, fits, sceneMult, socPull };
+module.exports = { tilt, gain, charm, TILT, GIFTS, OLD, fix, mod, applyStart, yearly, R_PERKS, pull, fits, sceneMult, socPull };

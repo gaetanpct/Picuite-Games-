@@ -8,5 +8,5 @@ module.exports = [
   { n: "Penélope Cruz", g: "f" }, { n: "Antoine Dupont", g: "m" }, { n: "Kylian Mbappé", g: "m" }, { n: "Vladimir Poutine", g: "m" }, { n: "Donald Trump", g: "m" },
   { n: "Pablo Escobar", g: "m" }, { n: "Al Capone", g: "m" }, { n: "Stephen Hawking", g: "m" }, { n: "Manuel Ferreira", g: "m" }, { n: "Lana Rhoades", g: "f" },
   { n: "Gollum", g: "m" }, { n: "Saddam Hussein", g: "m" }, { n: "Kim Jong-un", g: "m" },
-  { n: "Gaétan BDGland", g: "m" },
+  { n: "Gaétan BDGland", g: "m" }, { n: "Gattouz", g: "m" },
 ];

@@ -50,7 +50,7 @@ function jobswitch(g, p) {
   const t2 = EM.titleFor(p.job.track, p.job.level, T.levels[p.job.level][0], e2.city).toLowerCase(), w2 = EM.chez(p.job.track, e2.boss);
   choices.push(Ch("Garder ton poste de " + t2 + " " + w2 + " pour " + C.fmt(sal2) + " par an", T.ic,
     [O(1, "Même métier, autre employeur, meilleure paye. Ton ancien patron te souhaite bonne chance avec un visage d'enterrement.", { job: { track: p.job.track, level: p.job.level, mul: sal2 / T.levels[p.job.level][1], boss: e2.boss, city: e2.city, club: e2.club }, bonheur: 3 })]));
-  if (rng() < 0.6) {
+  if (rng() < 0.6 || require("./cerveau").drive(g, p) > 0.2) {
     const alt = jobs.offers(g, p, { n: 1 })[0];
     if (alt) {
       const AT = R.TRACKS[alt.track];

@@ -355,6 +355,8 @@
       five ? h("div.capline", [["carriere", "💼", "Carrière"], ["argent", "💰", "Argent"], ["amour", "💞", "Amour"], ["aventure", "🧭", "Aventure"], ["calme", "🌿", "Calme"]].map(([k, ic, l]) => h("button" + (val("cap", A.cap || "carriere") === k ? ".sel" : ""), { type: "button", on: { click: () => { RD.play("select"); setVal("cap", k); RD.render(); } } }, ic + " " + l))) : null,
       m.prison ? h("p.softnote", "⛓️ Tu es en prison. Les projets sont limités à la vie derrière les barreaux.") : null,
       st.deadline ? RD.timerBar(st.deadline, 45000) : null,
+      // première année seulement, d'où tu viens et ce que ton don change
+      m.birth ? h("div.birth", h("p", h("span.bi", m.birth.ic), h("span", h("b", "Tu nais dans " + m.birth.lab + ", avec " + RD.money(m.birth.cash) + ". "), m.birth.text)), m.birth.gift ? h("p", h("span.bi", m.birth.gift.ic), h("span", h("b", "Ton don, " + m.birth.gift.l + ". "), m.birth.gift.short)) : null) : null,
       warBar, bar, h("div.tabbody", body),
       h("div.validate", picks.length ? h("div.picks", picks.map((p) => h("span.pick", p))) : h("div.picks.muted", "Rien de choisi, une année tranquille."), h("button.btn.big", { type: "button", on: { click: submit } }, "Valider mon année")));
   };

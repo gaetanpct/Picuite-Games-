@@ -3498,3 +3498,105 @@ Cette mise à jour suppose que la v100 est déjà déposée. Elle ne touche que 
 - vertigogo/game.json, modifié.
 - zoomalou/game.json, modifié.
 - Rien à supprimer.
+
+## Cent sixième mise à jour, Deadlight en équipes de deux et robots plus humains, 3D allégée et embellie, Richissime avec un milieu de naissance, des dons et des caractères qui comptent
+
+### Ce qui change
+
+Deadlight
+- Les coéquipiers ont exactement la même couleur et ne meurent plus sur les traînées de leur couleur, la leur comprise.
+- Nouveau mode 2 contre 2 contre 2, avec une troisième équipe verte. Barème avec trois équipes, 3 points au vainqueur, 4 si les deux sont vivants, 1 point au deuxième.
+- Traînées de 1,5, 3 ou 5 secondes. Celle de 8 secondes n'existe plus.
+- Sauts par manche, 1, 2, 3 ou au hasard. Vitesse folle, vitesse de rétrécissement et réglage du boost retirés.
+- Le boost vient d'un bonus ramassé, gardé en réserve et déclenché avec E. Un message le rappelle à l'écran, et un bouton existe sur téléphone.
+- Robots réécrits, avec un temps de réaction, des moments d'inattention, une main imprécise, de la panique et un caractère propre à chacun.
+
+Zoomalou et Deadlight en 3D
+- Zoomalou, décor regroupé par secteur, objets éclairés sans reflet coûteux, fumée et étincelles dans un seul objet, nuages en images planes, lissage moins cher.
+- Zoomalou, asphalte neuf avec usure au passage des roues, immeubles avec de vraies fenêtres, ombre de contact sous la voiture, traces à bandes de roulement pour les quatre roues.
+- Deadlight, sol mouillé avec flaques et reflets, liseré sur les motos, filaments dans les traînées, traces de pneus brûlantes qui refroidissent.
+- Vertigogo et Bouskaille, objets proches dessinés en premier, sans changement visible.
+
+Richissime Destiny
+- Réglages « Temps pour voter » et « Comment se termine la partie » retirés. Le vote est toujours là et sans limite de temps.
+- « Décisions clés par étape » n'apparaît qu'avec le rythme deux ans par deux ans, et les intitulés suivent le rythme choisi.
+- Chaque robot a son caractère, gentil, intermédiaire ou piquant. Le réglage du salon donne seulement la tendance.
+- La Gazette annonce quand quelqu'un atteint le sommet de sa profession.
+- Milieu de naissance avec somme variable, phrase d'histoire et petits effets jusqu'à l'âge adulte.
+- Dons renforcés toute la vie, expliqués une fois en petit la première année.
+- Prénom Gattouz ajouté.
+
+Accueil
+- Les douze présentations font trois lignes.
+
+### Mesuré
+
+- Deadlight, queue de poisson mortelle dans 75 % des cas pour Apprenti, 50 % Habitué, 17 % Champion, 10 % Prodige. Avant, 5 % puis 0 %.
+- Zoomalou, une image de Mégapole passe de 346 à 259 millisecondes et une image de rallye de 300 à 228, sur une machine sans carte graphique.
+- Deadlight, données envoyées à la carte graphique par image, de 944 à 230 kilo-octets.
+- Richissime, 216 vies de robots. Très grande carrière pour 19 % des gentils, 45 % des intermédiaires et 55 % des piquants. Prison pour 10, 25 et 57 %.
+- Richissime, 40 parties d'audit sans défaut relevé.
+- Départ modeste de 5 à 130 €, moyen de 90 à 380 €, aisé de 320 à 1300 €, avec environ 4 % de départs aisés entre 4300 et 6000 €.
+
+### Non vérifié
+
+- Aucun essai sur une vraie carte graphique ni avec plusieurs vrais joueurs.
+- L'effet de chaque don est mesuré sur une vingtaine de vies seulement, ce qui donne une tendance et pas un chiffre sûr.
+
+### Libertés prises
+
+- Quatre niveaux de robots conservés dans Deadlight.
+- Un seul bonus en réserve, le nouveau remplace l'ancien. Bouclier actif 6 secondes.
+- Deux sauts par manche au départ.
+- Les caractères des robots de Richissime s'appellent « Gentils », « Un mélange » et « Piquants ».
+
+### Ce qu'il faut déposer sur GitHub
+
+- README.md, modifié.
+- bouskaille/game.json, modifié.
+- bouskaille/public/js/game.js, modifié.
+- common/public/kit.js, modifié.
+- deadlight/dl-game.js, modifié.
+- deadlight/game.json, modifié.
+- deadlight/public/game/dlbot.js, modifié.
+- deadlight/public/game/dlnet.js, modifié.
+- deadlight/public/game/dlrules.js, modifié.
+- deadlight/public/game/dlsim.js, modifié.
+- deadlight/public/js/bike.js, modifié.
+- deadlight/public/js/fx.js, modifié.
+- deadlight/public/js/game.js, modifié.
+- deadlight/public/js/gl.js, modifié.
+- deadlight/public/js/scene.js, modifié.
+- deadlight/public/style.css, modifié.
+- deadlight/server.js, modifié.
+- gaeboub-up/game.json, modifié.
+- goliathicus/game.json, modifié.
+- hands-over/game.json, modifié.
+- mauvaises-langues/game.json, modifié.
+- orapa-mine/game.json, modifié.
+- pagaille/game.json, modifié.
+- richissime/game.json, modifié.
+- richissime/lib/cerveau.js, modifié.
+- richissime/lib/engine.js, modifié.
+- richissime/lib/fx.js, modifié.
+- richissime/lib/gifts.js, modifié.
+- richissime/lib/jobs.js, modifié.
+- richissime/lib/naissance.js, nouveau.
+- richissime/lib/placements.js, modifié.
+- richissime/lib/pro.js, modifié.
+- richissime/lib/proche.js, modifié.
+- richissime/lib/settings.js, modifié.
+- richissime/lib/social.js, modifié.
+- richissime/lib/stars.js, modifié.
+- richissime/lib/sys.js, modifié.
+- richissime/lib/view.js, modifié.
+- richissime/public/js/agenda.js, modifié.
+- richissime/public/js/lobby.js, modifié.
+- richissime/public/style.css, modifié.
+- sucre-ou-sale/game.json, modifié.
+- vertigogo/game.json, modifié.
+- vertigogo/public/js/game.js, modifié.
+- zoomalou/game.json, modifié.
+- zoomalou/public/js/pbr.js, modifié.
+- zoomalou/public/js/render.js, modifié.
+- Rien à supprimer.

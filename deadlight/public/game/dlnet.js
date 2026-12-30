@@ -43,15 +43,15 @@
   // ---------- manche ----------
   Client.prototype.reset = function (r, mineId) {
     const me = r.players.find((p) => p.id === mineId); this.round = r; this.mine = me ? me.idx : -1; this.ar = Ar.forRound(r.arena, r.sz, r.vm); this.go = r.go; this.life = Math.round(r.life * 60);
-    this.opt = { boost: !!r.boost, jumps: typeof r.jumps === "number" ? r.jumps : -1, shrink: !!r.sh, go: r.go, zs: r.zs, zd: r.zd, zm: r.zm }; this.pk = r.pk || []; this.n = r.players.length;
+    this.opt = { jumps: typeof r.jumps === "number" ? r.jumps : -1, shrink: !!r.sh, go: r.go, zs: r.zs, zd: r.zd, zm: r.zm }; this.pk = r.pk || []; this.n = r.players.length;
     this.snaps = []; this.srvPts = r.players.map(() => []); this.predPts = []; this.hist = new Array(256).fill(null); this.ring = new Array(256).fill(null);
     this.L = { tick: -1, bike: me ? S.unpackBike(me.st) : null }; this.sent = -1; this.lastSnapT = -1; this.visOff = { x: 0, z: 0, y: 0, h: 0 };
     this.lateSeen = 0; this.extra = Math.max(0, this.extra - 1); this.first = r.players.map((p) => S.unpackBike(p.st));
-    this.events = []; this.ended = false; this.pdie = null; this.nopred = false; this.ctr = new S.Trails(r.life);
+    this.events = []; this.ended = false; this.pdie = null; this.nopred = false; this.team = r.teams ? r.players.map((p) => p.team) : null; this.ctr = new S.Trails(r.life); this.ctr.team = this.team;
   };
   Client.prototype.setTrails = function (msg) {
     if (!this.round) return; this.srvPts = this.round.players.map((_, i) => (msg.pts[i] || []).map((p) => ({ x: p[0], z: p[1], y: p[2], tk: p[3] })));
-    this.ctr = new S.Trails(this.round.life); this.srvPts.forEach((arr, i) => arr.forEach((p) => this.ctr.add(i, p)));
+    this.ctr = new S.Trails(this.round.life); this.ctr.team = this.team; this.srvPts.forEach((arr, i) => arr.forEach((p) => this.ctr.add(i, p)));
   };
   // ---------- ma moto, jouée en avance ----------
   Client.prototype.advance = function (getCode) {
@@ -100,7 +100,7 @@
     if (e && e.t === T) {
       const b = e.st; const err = Math.hypot(b.x - s.x, b.z - s.z) + Math.abs(b.y - s.y) * 0.5 + Math.abs(wrap(b.h - s.h)) * 3;
       this.stats.sumErr += err; this.stats.nErr++; if (err > this.stats.maxErr) this.stats.maxErr = err;
-      if (err > 0.02 || Math.abs(b.sp - s.sp) > 0.2 || b.air !== s.air || Math.abs(b.w - s.w) > 0.03 || Math.abs(b.bst - s.bst) > 0.05 || Math.abs(b.gh - s.gh) > 0.05 || b.sh !== s.sh) this.reconcile(s, T);
+      if (err > 0.02 || Math.abs(b.sp - s.sp) > 0.2 || b.air !== s.air || Math.abs(b.w - s.w) > 0.03 || Math.abs(b.bst - s.bst) > 0.05 || Math.abs(b.gh - s.gh) > 0.05 || Math.abs(b.sh - s.sh) > 0.05 || b.it !== s.it) this.reconcile(s, T);
     } else if (L.tick < T) { S.copyBike(s, L.bike); L.tick = T; }
   };
   Client.prototype.reconcile = function (s, T) {

@@ -170,12 +170,15 @@ function tick(g, p, rep) {
   // une vraie compétence fait progresser plus vite, même sans choix précis cette année
   p.job.perf = clamp(p.job.perf + S.skill / 45, 0, 100);
   const nl = p.job.level + 1;
+  // un robot ambitieux arrivé au bout d'un petit métier va chercher plus haut ailleurs
+  if (p.bot && p.age < 58) { const BR = require("./cerveau"), dr = BR.drive(g, p); if (dr > 0.15 && nl >= T.levels.length - 1 && BR.glam(p.job.track) < 1.9 && p.age - p.job.since >= 3 && rng() < 0.12 + 0.22 * dr) p.forced.push({ id: "sys:jobswitch" }); }
   if (nl >= T.levels.length || (T.gate && T.gate[nl] > p.school.edu)) return;
   const yrs = p.age - p.job.since;
   // compétence, réseau et réputation pèsent lourd, et une carrière bien huilée monte vraiment vite
   let ch = (S.skill - 20) / 300 + (p.job.perf - 62) / 480 + S.rep / 600 + (S.net - 15) / 900 + (p.stats.repute - 50) / 650;
   if (yrs < 2) ch *= 0.25;
-  ch = clamp(ch, 0, 0.34);
+  const GFT = require("./gifts"), amb = require("./cerveau").ambition(g, p); ch *= (1 + GFT.mod(p, "promo")) * amb;
+  ch = clamp(ch, 0, 0.34 * Math.max(1, Math.min(1.45, 1 + GFT.mod(p, "promo") * 0.5 + (amb - 1) * 0.3)));
   if (rng() < ch) {
     const FX = require("./fx");
     const before = p.job.title;
