@@ -91,7 +91,7 @@
 
     // bottes de paille sur le bord extérieur des virages, et public derrière
     const crowdSpots = [];
-    cs.forEach((c) => {
+    if (!tr.chemin) cs.forEach((c) => {
       if (Math.abs(c.ang) < 0.55 || bad(c.a)) return; const outer = c.dir > 0 ? 1 : -1; let dist = 0;
       for (let i = Math.max(1, c.a - 3); i <= Math.min(n - 3, c.b + 3); i++) {
         if (bad(i)) continue; const seg = Math.hypot(X[i + 1] - X[i], Z[i + 1] - Z[i]); dist += seg; if (dist < 1.45) continue; dist = 0;
@@ -117,7 +117,7 @@
     });
 
     // barrières de bois le long des bas-côtés ouverts
-    for (let i = 2; i < n - 3; i += 2) {
+    for (let i = 2; i < n - 3 && !tr.chemin; i += 2) {
       if (!(VW[i] > 0.3 && VW[i + 2] > 0.3) || bad(i)) continue;
       [-1, 1].forEach((sd) => {
         const u = sd * (edge(i) + 0.35); const x0 = px(i, u), z0 = pz(i, u), u2 = sd * (edge(i + 2) + 0.35), x1 = px(i + 2, u2), z1 = pz(i + 2, u2); const len = Math.hypot(x1 - x0, z1 - z0); const ang = Math.atan2(x1 - x0, z1 - z0);
@@ -137,21 +137,12 @@
     return group;
   };
 
-  // ---------- gués, une nappe d'eau peu profonde qui reflète le ciel et ondule ----------
-  function fords(tr, B) {
-    const n = tr.n; const pos = [], idx = []; let vcount = 0; const SEG = 6;
-    for (let i = 1; i < n - 1; i++) {
-      if (tr.surf[i] !== 7) continue; let j = i; while (j < n - 1 && tr.surf[j + 1] === 7) j++;
-      const a = Math.max(0, i - 1), b = Math.min(n - 1, j + 1);
-      for (let q = a; q <= b; q++) { const w = tr.w[q] + 0.5; for (let s = 0; s <= SEG; s++) { const u = w * (1 - 2 * s / SEG); pos.push(tr.x[q] - Math.cos(tr.h[q]) * u, tr.y[q] + 0.04, tr.z[q] + Math.sin(tr.h[q]) * u); } }
-      const rows = b - a + 1;
-      for (let r = 0; r < rows - 1; r++) for (let s = 0; s < SEG; s++) { const v0 = vcount + r * (SEG + 1) + s, v1 = v0 + 1, v2 = v0 + SEG + 1, v3 = v2 + 1; idx.push(v0, v2, v1, v1, v2, v3); }
-      vcount += rows * (SEG + 1); i = j;
-    }
-    if (!pos.length) return null;
-    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const tint = tr.biome === "jungle" ? "#2f4a3a" : tr.biome === "orage" ? "#1f2c3c" : tr.biome === "dunes" ? "#5a6a60" : "#3f5a70";
-    const mat = new T.MeshStandardMaterial({ color: new T.Color(tint), roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0.78, envMapIntensity: 0.9, depthWrite: false, side: T.DoubleSide });
+  // ---------- gués ----------
+  // matière de l'eau, une nappe peu profonde qui reflète le ciel et ondule
+  const WM = {};
+  function waterMat(tint) {
+    if (WM[tint]) return WM[tint];
+    const mat = new T.MeshStandardMaterial({ color: new T.Color(tint), roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0.78, envMapIntensity: 0.9, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     mat.onBeforeCompile = function (sh) {
       sh.uniforms.wTime = (window.ZoomPBR && ZoomPBR.timeU) || { value: 0 };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\n varying vec3 vWp;").replace("#include <begin_vertex>", "#include <begin_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;");
@@ -161,6 +152,26 @@
         "   normal = normalize(normal + (viewMatrix * vec4(dn, 0.0)).xyz); }");
     };
     mat.customProgramCacheKey = function () { return "ford"; };
+    WM[tint] = mat; return mat;
+  }
+
+  function mudMat() { if (!WM.mud) WM.mud = new T.MeshStandardMaterial({ color: new T.Color("#3b2a1b"), roughness: 0.55, metalness: 0, envMapIntensity: 0.25, transparent: true, opacity: 0.96, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); return WM.mud; }
+  R.waterMat = waterMat; R.mudMat = mudMat;
+
+  function fords(tr, B) {
+    const n = tr.n; const pos = [], idx = []; let vcount = 0; const SEG = 6;
+    for (let i = 1; i < n - 1; i++) {
+      if (tr.surf[i] !== 7) continue; let j = i; while (j < n - 1 && tr.surf[j + 1] === 7) j++;
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, j + 1);
+      for (let q = a; q <= b; q++) { const w = tr.chemin ? tr.w[q] + (tr.vw[q] || 0) * 0.8 : tr.w[q] + 0.5; for (let s = 0; s <= SEG; s++) { const u = w * (1 - 2 * s / SEG); pos.push(tr.x[q] - Math.cos(tr.h[q]) * u, tr.y[q] + (tr.chemin ? 0.09 : 0.04), tr.z[q] + Math.sin(tr.h[q]) * u); } }
+      const rows = b - a + 1;
+      for (let r = 0; r < rows - 1; r++) for (let s = 0; s < SEG; s++) { const v0 = vcount + r * (SEG + 1) + s, v1 = v0 + 1, v2 = v0 + SEG + 1, v3 = v2 + 1; idx.push(v0, v2, v1, v1, v2, v3); }
+      vcount += rows * (SEG + 1); i = j;
+    }
+    if (!pos.length) return null;
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const tint = tr.chemin ? "#3f5a70" : tr.biome === "jungle" ? "#2f4a3a" : tr.biome === "orage" ? "#1f2c3c" : tr.biome === "dunes" ? "#5a6a60" : "#3f5a70";
+    const mat = waterMat(tr.chemin ? "#4a7a96" : tint);
     const m = new T.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 2; return m;
   }
 
