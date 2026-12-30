@@ -3664,6 +3664,71 @@ Deadlight
 - zoomalou/zoom-game.js, modifié.
 - Rien à supprimer.
 
+## Cent dixième mise à jour, deux motos avec leurs pilotes et un rallye plein de surprises
+
+### Ce qui change
+
+**Zoomalou, le Frelon, moto sportive du mode course**
+
+- Une sportive basse et agressive, avec un pilote en combinaison qui se couche sur le réservoir en ligne droite, se penche et pose le genou en virage.
+- Elle tourne en s'inclinant, avec un petit temps pour basculer. Freiner la redresse. Genou au sol, un turbo se charge et part quand on la relève. Lâcher la direction la remet dans l'axe.
+- Forte accélération, roue avant qui se lève, roue arrière qui s'allège au gros freinage. Un mur pris trop fort jette le pilote à terre, il repart au bout d'une seconde.
+
+**Zoomalou, la Sauterelle, moto tout-terrain du rallye**
+
+- Une motocross haute sur pattes, avec de longues suspensions et un pilote debout sur les cale-pieds.
+- En l'air, les gaz lèvent l'avant, le frein le baisse et la direction couche la moto. Une réception dans la pente donne un petit élan, une réception de travers coûte de la vitesse, une très mauvaise fait tomber.
+- Elle est fine et passe entre les arbres. Freiner juste avant une bosse puis remettre les gaz fait sauter plus haut.
+
+**Zoomalou, le rallye**
+
+- La piste se sépare parfois en deux, avec une coupe plus courte mais abîmée ou un simple tour d'obstacle.
+- Des pontons de planches passent au dessus du vide. Beaucoup ont un trou au milieu et un bout relevé pour le sauter. Un panneau jaune les annonce. Chaque trajet a au moins un ponton.
+- Des ravins, des fossés, des marches et des virages relevés s'ajoutent. Le tracé a moins de lignes droites.
+- Sortir de la piste ralentit beaucoup moins. Couper un virage dans l'herbe est possible, sans être rentable.
+- La mini carte montre les embranchements et les pontons.
+
+### Mesuré
+
+- Les quatre voitures de course de la version 109 roulent exactement pareil, 40 courses rejouées sur 40 donnent le même temps. Les quatre voitures de rallye aussi, au millimètre près, tant qu'une roue ne touche pas l'herbe.
+- Pontons, 165 essais pris depuis le point de contrôle d'avant, à fond, sans un seul raté. En roulant à moins de 40 à l'heure, on peut tomber dans le trou.
+- Robots en rallye, toutes les courses finies aux trois niveaux.
+- 160 courses rejouées par le serveur, aucun écart.
+- Couper tous les virages de 4 mètres dans l'herbe coûte encore 0,3 à 0,4 seconde sur un trajet, contre 3,5 avant dans la campagne.
+- Au niveau Champion, le Frelon gagne 20 courses sur 80 à cinq véhicules.
+- Un joueur simulé maladroit tombe avec la Sauterelle environ 0,6 fois par trajet en facile, 2 fois en moyen et 3 fois en très difficile.
+- En course, ce même joueur est aussi rapide avec le Frelon qu'avec le Bolide aux difficultés 1 à 3, et 4 secondes plus lent aux difficultés 4 et 5, surtout à cause des chutes.
+
+### Non vérifié
+
+- Le bruit des moteurs des deux motos, réglé sans pouvoir l'écouter.
+- La sensation en main, avec un vrai clavier et un vrai écran à 60 images par seconde. Les réglages viennent de joueurs simulés.
+- Une partie à plusieurs vrais joueurs sur Render.
+
+### Libertés prises
+
+- Les noms Frelon et Sauterelle, et des marques inventées sur les motos. Le style s'inspire des sportives et des motocross du commerce, sans logo réel.
+- Les chutes, avec une seconde d'arrêt. Les voitures n'en ont pas.
+- Le turbo du genou au sol et le petit élan des bonnes réceptions.
+- Les ravins, fossés, marches et virages relevés, en plus des pontons et des routes qui se séparent.
+- Les robots prennent un peu moins souvent la moto que les voitures.
+
+### Ce qu'il faut déposer sur GitHub
+
+- README.md, modifié.
+- zoomalou/fichiers.json, modifié.
+- zoomalou/zoom-bot.js, modifié.
+- zoomalou/zoom-game.js, modifié.
+- zoomalou/public/index.html, modifié.
+- zoomalou/public/game/car.js, modifié.
+- zoomalou/public/game/chemin.js, modifié.
+- zoomalou/public/game/rules.js, modifié.
+- zoomalou/public/js/chemin3d.js, modifié.
+- zoomalou/public/js/game.js, modifié.
+- zoomalou/public/js/motos.js, nouveau.
+- zoomalou/public/js/render.js, modifié.
+- Rien à supprimer.
+
 ## Cent neuvième mise à jour, le mode course plus agréable à tenir, de vraies glisses, et Deadlight plus lisible
 
 ### Ce qui change

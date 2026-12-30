@@ -65,7 +65,7 @@ function chooseCar(room, def) {
       { v: fav, why: "c'est dans ses goûts" },
     ];
     let sc = parts.reduce((a, p) => a + p.v, 0);
-    if (id === last) sc -= 2.2; sc -= 0.7 * hist.slice(-3, -1).filter((x) => x === id).length; sc += (rr() - 0.5) * 0.8;
+    if (c.bike) sc -= 0.6; if (id === last) sc -= 2.2; sc -= 0.7 * hist.slice(-3, -1).filter((x) => x === id).length; sc += (rr() - 0.5) * 0.8;
     return { id, sc, why: carReason(parts) };
   });
   const mx = Math.max.apply(null, scored.map((x) => x.sc)); const w = scored.map((x) => Math.exp((x.sc - mx) / 0.75)); let r = rr() * w.reduce((a, b) => a + b, 0);
@@ -178,10 +178,10 @@ function stepLive(room, def, P, now) {
     const want = Math.floor((now - L.at) / (Car.DT * 1000 * TS)); let guard = 0;
     while (L.n < want && !r.finished && L.n < L.lv.maxTicks && !r.stuck && guard++ < 40) {
       if (room.settings.mode === "contact") { r.draftT = Car.draftTarget(r, othersOf(room, def.id, now)); L.lv.neighbours(nearOf(room, def.id, now, r)); }
-      L.lv.step(); L.n++; if ((L.n - 1) % 6 === 0) L.frames.push(r.x, r.y, r.z, r.hd, r.pitch, r.rail ? 2 : r.air ? 1 : 0, r.boostT > 0 ? 1 : 0, r.idx);
+      L.lv.step(); L.n++; if ((L.n - 1) % 6 === 0) L.frames.push(r.x, r.y, r.z, r.hd, r.pitch, r.rail ? 2 : r.down > 0 ? 3 : r.air ? 1 : 0, r.boostT > 0 ? 1 : 0, r.idx);
       botContacts(room, def, P, r, now);
     }
-    P.feed = { x: r.x, y: r.y, z: r.z, vx: r.vx, vz: r.vz, h: r.hd, p: r.pitch, a: r.rail ? 2 : r.air ? 1 : 0, b: r.boostT > 0 ? 1 : 0, i: r.idx, car: P.car };
+    P.feed = { x: r.x, y: r.y, z: r.z, vx: r.vx, vz: r.vz, h: r.hd, p: r.pitch, a: r.rail ? 2 : r.down > 0 ? 3 : r.air ? 1 : 0, b: r.boostT > 0 ? 1 : 0, i: r.idx, car: P.car };
     if (r.finished) { L.frames.push(r.x, r.y, r.z, r.hd, r.pitch, 0, 0, r.idx); L.done = true; P.done = true; P.feed = null; P.live = null; acceptTime(room, def.id, +r.finishTime.toFixed(2), null, P.car, L.frames); }
     else if (r.stuck) { L.done = true; P.done = true; P.feed = null; P.live = null; g.api.sysChat(room, def.name + " est bloqué et abandonne, pénalité."); }
     else if (L.n >= L.lv.maxTicks || now > g.raceEnd + 500) { L.done = true; P.done = true; P.feed = null; P.live = null; }
@@ -580,7 +580,7 @@ function bind(socket, h, api) {
   socket.on("z:pos", safe((d) => {
     if (!inGame() || !d) return; const g = ctx.room.g; const P = g.players[pid()]; if (!P) return;
     const n = (v) => (typeof v === "number" && isFinite(v) ? v : 0);
-    P.pos = { c: n(d.c), x: n(d.x), y: n(d.y), z: n(d.z), vx: n(d.vx), vz: n(d.vz), h: n(d.h), p: n(d.p), a: Number(d.a) === 2 ? 2 : d.a ? 1 : 0, b: d.b ? 1 : 0, i: n(d.i), car: P.car, t: Date.now() };
+    P.pos = { c: n(d.c), x: n(d.x), y: n(d.y), z: n(d.z), vx: n(d.vx), vz: n(d.vz), h: n(d.h), p: n(d.p), a: Number(d.a) === 2 ? 2 : Number(d.a) === 3 ? 3 : d.a ? 1 : 0, b: d.b ? 1 : 0, i: n(d.i), car: P.car, t: Date.now() };
   }));
   socket.on("z:end", safe((d) => { if (!inGame()) return; endAttempt(ctx.room, pid(), d || {}, toast); }));
   socket.on("z:giveup", safe(() => {

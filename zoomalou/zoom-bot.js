@@ -69,6 +69,8 @@ const fallOf = (car, v) => 1 / (1 + Math.pow(Math.abs(v) / (car.vmax * (car.cv |
 const lineCache = new WeakMap();
 // choix de voie aux embranchements. Par défaut la voie dont le temps estimé est le plus court
 function forkGuess(tr) {
+  // rallye. La seconde piste est comparée en longueur, avec le prix de la boue et des bosses
+  if (tr.chemin) return (tr.brs || []).map((B) => { let a = 0, b = 0, pa = null, pb = null; for (let i = B.a; i <= B.b; i++) { const q = B.u[i - B.a], x = tr.x[i], z = tr.z[i], x2 = x - Math.cos(tr.h[i]) * q, z2 = z + Math.sin(tr.h[i]) * q; if (pa) { a += Math.hypot(x - pa[0], z - pa[1]); b += Math.hypot(x2 - pb[0], z2 - pb[1]); } pa = [x, z]; pb = [x2, z2]; } return b * (B.mud ? 1.09 : B.deck ? 1.0 : 1.01) < a ? 1 : 0; }).join("");
   return (tr.forks || []).map((f) => {
     const est = [0, 1].map((k) => { let L = 0, px = null, pz = null; for (let i = f.a; i <= f.b; i++) { const g = Track.forkGeo(f, i); const u = k === 0 ? (g.a0 + g.a1) / 2 : (g.b0 + g.b1) / 2; const x = tr.x[i] + -Math.cos(tr.h[i]) * u, z = tr.z[i] + Math.sin(tr.h[i]) * u; if (px != null) L += Math.hypot(x - px, z - pz); px = x; pz = z; }
       const t = f.lanes[k].t; const sl = t === "terre" ? 0.86 : t === "obst" ? 0.88 : t === "etroit" || t === "tunnel" ? 0.96 : t === "saut" ? 0.95 : t === "turbo" ? 1.08 : t === "large" ? 1.02 : t === "corniche" ? 0.9 : t === "tranchee" ? 0.98 : t === "viaduc" ? 1.02 : 1; return L / sl; });
@@ -90,6 +92,7 @@ function baseLine(tr, clear, fk, ck, rk) {
     if (tr.flags[i] & FL.MAG) { lo[i] = 0; hi[i] = 0; }
     const ln = Track.laneAt(tr, i); if (ln) { lo[i] = Math.max(lo[i], ln[0]); hi[i] = Math.min(hi[i], ln[1]); if (lo[i] > hi[i]) { const mid = (lo[i] + hi[i]) / 2; lo[i] = hi[i] = mid; } }
   }
+  if (tr.chemin) (tr.brs || []).forEach((B, k) => { if (fk.charAt(k) !== "1") return; for (let i = B.a; i <= B.b; i++) { const q = B.u[i - B.a], hw = Math.max(0.15, (B.deck ? 3.3 - 1.75 : B.w - 1.5)) / Math.max(0.5, B.c[i - B.a]), t = Math.min(1, Math.abs(q) / 3); lo[i] = lo[i] * (1 - t) + (q - hw) * t; hi[i] = hi[i] * (1 - t) + (q + hw) * t; if (lo[i] > hi[i]) lo[i] = hi[i] = q; } });
   // embranchements. Le pilote se place du côté de sa voie avant le butoir, puis reste dans la voie et dans son couloir libre
   (tr.forks || []).forEach((f, k) => {
     const side = fk.charAt(k) === "1" ? 1 : 0; let first = -1;
@@ -180,6 +183,7 @@ function buildPlan(tr, car, th, ref) {
   for (let i = 0; i < n; i++) {
     let s = tr.surf[i]; let cap = car.vmax; let cf = 1; let nwL = false;
     if (fmap && fmap[i] >= 0 && (tr.flags[i] & Track.FLAG.FORK)) { const ln = tr.forks[fmap[i]].lanes[(th.fk || "").charAt(fmap[i]) === "1" ? 1 : 0]; if (ln && ln.s) s = ln.s; if (ln && ln.nw) nwL = true; }
+    if (tr.chemin && tr.brs) for (let k = 0; k < tr.brs.length; k++) if (i >= tr.brs[k].a && i <= tr.brs[k].b && (th.fk || "").charAt(k) === "1") s = tr.brs[k].surf;
     if (s === 1) { cap *= 0.93; cf = clamp(th.dirtK * (0.72 + 0.3 * car.dirt), 0.4, 1.2); } else if (s === 8) { cap *= 0.97; cf = clamp(th.dirtK * (0.8 + 0.25 * car.dirt), 0.4, 1.2); } else if (s === 9) { cap *= 0.9; cf = clamp(th.dirtK * (0.6 + 0.3 * car.dirt), 0.4, 1.2); } else if (s === 10) { cap *= 0.96; cf = clamp(th.dirtK * (0.7 + 0.3 * car.dirt), 0.4, 1.2); } else if (s === 4) { cap *= 0.62; cf = 0.9; } else if (s === 2) cf = clamp(th.iceK * (0.35 + 1.1 * car.ice), 0.3, 1.1);
     if (tr.rally) { if (s === 7) { cap *= 0.8; cf = 0.78; } let rg = rgk; if (tr.chemin) { const zph = tr.zphys[tr.zn[i]] || {}; const zg = zph.grip || 1; rg = (zg >= 1 ? 1 : 0.35 + 0.65 * zg) * (1 - 0.1 * (zph.wet || 0)); } cf *= rg; }
     const bkI = tr.bank ? Math.abs(tr.bank[i]) : 0; const carK = bkI > 0.02 ? bankCar(car, bkI) : car;
@@ -198,6 +202,7 @@ function buildPlan(tr, car, th, ref) {
   // un saut demande une vitesse minimale au bord. Le pilote ne freine jamais avant la réception
   const gapMin = new Float64Array(n);
   (tr.gaps || []).forEach((g) => { const need = Math.min(car.vmax * 0.97, g.vreq * 1.1 + 1.5); for (let i = Math.max(0, g.cp - 1); i <= Math.min(n - 1, g.land + 8); i++) { gapMin[i] = Math.max(gapMin[i], need); } });
+  (tr.ponts || []).forEach((p) => { if (!(p.G > 0) || (p.br >= 0 && (th.fk || "").charAt(p.br) !== "1")) return; for (let i = Math.max(0, Math.floor(p.a) - 6); i <= p.g1; i++) gapMin[i] = Math.max(gapMin[i], 21); });
   (tr.cuts || []).forEach((c, k) => { if ((th.ck || "").charAt(k) !== "1") return; const need = Math.min(car.vmax * 0.985, c.vreq * 1.05 + 0.8); for (let i = Math.max(0, c.lip - 34); i <= Math.min(n - 1, c.lip + 2); i++) gapMin[i] = Math.max(gapMin[i], need); });
   return { lx, lz, profA, profB, gapMin, ck: th.ck || "" };
 }
@@ -208,10 +213,11 @@ function drive(r, L, th, lv, rnd, mem) {
   if (r.tr.piste) return drive3(r, L, th, lv, rnd, mem);
   // un raccourci raté, le pilote ne le retente plus et reprend le détour
   if (mem.cutK != null && r.cut < 0) { if (r.resets > mem.cutRs) mem.L = buildPlan(r.tr, r.car, Object.assign({}, th, { ck: (th.ck || "").replace(/1/g, "0") }), null); mem.cutK = null; }
+  if (r.tr.chemin && th.fk && r.resets > (mem.brR || 0)) { mem.brR = r.resets; const q = (r.tr.brs || []).findIndex((B) => (mem.lastI || 0) > B.a - 4 && (mem.lastI || 0) < B.b + 4); if (q >= 0 && th.fk.charAt(q) === "1") { th = mem.th = Object.assign({}, mem.th || th, { fk: (mem.th || th).fk.slice(0, q) + "0" + (mem.th || th).fk.slice(q + 1) }); mem.L = buildPlan(r.tr, r.car, th, null); } } mem.lastI = r.idx;
   if (mem.L) L = mem.L;
   const tr = r.tr, car = r.car; const n = tr.n; const spd = Math.hypot(r.vx, r.vz); const fx = Math.sin(r.hd), fz = Math.cos(r.hd); const vf = r.vx * fx + r.vz * fz;
   const idx = Math.min(n - 3, Math.max(0, r.idx));
-  const Ld = th.look0 + th.lookK * Math.max(vf, 0);
+  const Ld = th.look0 + (th.lookK + (car.bike ? 0.07 : 0)) * Math.max(vf, 0);
   const ti = Math.min(n - 2, idx + Ld / STEP); let T = pointAt(L, ti);
   // avant un raccourci qu'il compte prendre, le pilote vise l'axe du saut pour décoller bien droit
   if (L.ck && tr.cuts) for (let q = 0; q < tr.cuts.length; q++) { const c = tr.cuts[q]; if (L.ck.charAt(q) !== "1" || idx < c.lip - 32 || idx > c.lip + 0.6) continue;
@@ -234,7 +240,7 @@ function drive(r, L, th, lv, rnd, mem) {
   if (r.cut >= 0) { mem.cutK = r.cut; mem.cutRs = r.resets; const c = tr.cuts[r.cut]; return { steer: clamp(-wrap(c.h - r.hd) * 2.5, -1, 1), thr: 1, brk: 0, rst: 0 }; }
   if (r.rail) { const u = -r.ux; const psiT = clamp(0.12 * u, -0.3, 0.3); steer = clamp(-(psiT - r.hd) * 3, -1, 1); mem.sat = false; }
   else if (vf < 7) steer = clamp(-alpha * 2.2, -1, 1);
-  else { const omega = 2 * vf * Math.sin(alpha) / dist; let wmax = car.turn * fallOf(car, vf); if (car.aLat) wmax = Math.min(wmax, car.aLat * 0.97 / Math.max(1, vf)); steer = -th.sg * omega / Math.max(0.15, wmax); mem.sat = Math.abs(steer) > 1.08; if (th.slideK > 0 && vf > 18 && Math.abs(steer) > th.slideOn && !r.air) { steer *= 1 + th.slideK; mem.sat = false; } steer = clamp(steer, -1, 1); }
+  else { const omega = 2 * vf * Math.sin(alpha) / dist; let wmax = car.turn * fallOf(car, vf); if (car.aLat) wmax = Math.min(wmax, car.aLat * 0.97 / Math.max(1, vf)); steer = -th.sg * omega / Math.max(0.15, wmax); mem.sat = Math.abs(steer) > 1.08; if (th.slideK > 0 && vf > 18 && Math.abs(steer) > th.slideOn && !r.air) { steer *= 1 + th.slideK; mem.sat = false; } if (car.bike && !r.air) { steer = clamp(steer, -1, 1); steer += (steer - (r.ln || 0) / car.LM) * 1.1; } else if (car.bike) steer = 0; steer = clamp(steer, -1, 1); }
   mem.noise = mem.noise * 0.96 + (rnd() - 0.5) * lv.noise * 0.5; steer = clamp(steer + mem.noise, -1, 1);
   const ia = Math.min(n - 2, idx + Math.max(0, vf) * 0.12 / STEP); const prof = r.boostT > 0 ? L.profB : L.profA; const k0 = Math.floor(ia); const vt0 = prof[k0] + (prof[k0 + 1] - prof[k0]) * (ia - k0);
   let vt = vt0 * mem.pace; if (mem.sat) vt *= 0.93; if (L.gapMin[k0] > vt) vt = L.gapMin[k0];
@@ -328,11 +334,12 @@ function drive3(r, L, th, lv, rnd, mem) {
   const tr = r.tr, H = tr.piste.H, car = r.car, n = tr.n; if (mem.cutK != null && r.resets > mem.cutRs) { mem.L = plan3(tr, car, Object.assign({}, th, { ck: (th.ck || "").replace(/1/g, "0") }), null); mem.cutK = null; } if (mem.L) L = mem.L;
   if (L.ck && tr.cuts.length && r.air) tr.cuts.forEach((c, k) => { if (L.ck.charAt(k) === "1" && Math.abs(r.idx - c.lip) < 4) { mem.cutK = k; mem.cutRs = r.resets; } });
   const spd = Math.sqrt(r.vx * r.vx + r.vy * r.vy + r.vz * r.vz); const vf = r.vx * r.fx + r.vy * r.fy + r.vz * r.fz; const rx = r.fy * r.nz - r.fz * r.ny, ry = r.fz * r.nx - r.fx * r.nz, rz = r.fx * r.ny - r.fy * r.nx;
-  const idx = clamp(r.idx, 0, n - 3); const Ld = th.look0 + th.lookK * Math.max(vf, 0); const ti = Math.min(n - 2, idx + Ld / STEP), k = Math.floor(ti); let ut = L.u[k] + (L.u[k + 1] - L.u[k]) * (ti - k);
+  const idx = clamp(r.idx, 0, n - 3); const Ld = th.look0 + (th.lookK + (car.bike ? 0.1 : 0)) * Math.max(vf, 0); // une moto se prépare plus tôt
+  const ti = Math.min(n - 2, idx + Ld / STEP), k = Math.floor(ti); let ut = L.u[k] + (L.u[k + 1] - L.u[k]) * (ti - k);
   let nbCap = 99; if (mem.nb && mem.nb.length && !r.rail && !r.air && mem.react > 0) { const hw = Math.max(0, tr.w[Math.floor(idx)] - 3.2); let sh = 0; for (const o of mem.nb) { const dx = o.x - r.x, dz = o.z - r.z; const f = dx * r.fx + dz * r.fz, l = dx * rx + dz * rz, al = Math.abs(l), sg = l >= 0 ? 1 : -1, ov = o.vx * r.fx + o.vz * r.fz; if (f < -2 && f > -15 && al < 3.6 && ov > vf - 4) sh += sg * Math.min(1.6, 3.8 - al) * mem.react * (mem.block || 0.6); else if (f > 1.5 && f < 11 && al < 2.8) { sh -= sg * Math.min(1.5, 3 - al) * mem.react; if (vf > ov + 1 && f < 7) nbCap = Math.min(nbCap, ov + 3 + f * 0.5); } } ut = clamp(ut + clamp(sh, -hw, hw) * Math.min(1, hw / 1.4), -tr.w[k] + 1.5, tr.w[k] - 1.5); }
   Piste.surface(tr, H, ti, ut, r.tick, SF3); const dx = SF3.px - r.x, dy = SF3.py - r.y, dz = SF3.pz - r.z; const lat = dx * rx + dy * ry + dz * rz, fw = dx * r.fx + dy * r.fy + dz * r.fz, dist = Math.max(2, Math.hypot(lat, fw)); const sinH = lat / dist, vl = r.vx * rx + r.vy * ry + r.vz * rz, sinV = spd > 6 && vf > 0 ? sinH - vl / spd : sinH; const al = fw < 0 ? (lat >= 0 ? 1 : -1) : sinH * (1 - th.slipMix) + sinV * th.slipMix;
   let steer; if (vf < 7) steer = clamp(al * 2.4, -1, 1);
-  else { const ld = clamp(r.loadG, 0, 3), tk = Math.max(0.4, 1 + 0.32 * (ld - 1) * (ld > 1 ? 1 : 0.8)), q = vf / (car.vmax * (car.cv || 0.68) * tk); let wm = car.turn / (1 + q * Math.sqrt(q) * (0.93 + 0.07 * q) * 0.85); wm = Math.min(wm, car.aLat * Car.gripOf(ld) / vf); steer = th.sg * 2 * vf * al / dist / Math.max(0.15, wm); if (r.magK) steer -= Piste.curveAt(H, r.idx, r.u) * vf / Math.max(0.15, wm); mem.sat = Math.abs(steer) > 1.12; if (th.slideK > 0 && vf > 18 && Math.abs(steer) > th.slideOn && !r.air) { steer *= 1 + th.slideK; mem.sat = false; } steer = clamp(steer, -1, 1); }
+  else { const ld = clamp(r.loadG, 0, 3), tk = Math.max(0.4, 1 + 0.32 * (ld - 1) * (ld > 1 ? 1 : 0.8)), q = vf / (car.vmax * (car.cv || 0.68) * tk); let wm = car.turn / (1 + q * Math.sqrt(q) * (0.93 + 0.07 * q) * 0.85); wm = Math.min(wm, car.aLat * Car.gripOf(ld) / vf); steer = th.sg * 2 * vf * al / dist / Math.max(0.15, wm); if (r.magK) steer -= Piste.curveAt(H, r.idx, r.u) * vf / Math.max(0.15, wm); mem.sat = Math.abs(steer) > 1.12; if (th.slideK > 0 && vf > 18 && Math.abs(steer) > th.slideOn && !r.air) { steer *= 1 + th.slideK; mem.sat = false; } if (car.bike) { steer = clamp(steer, -1, 1); steer += (steer - (r.ln || 0) / car.LM) * 1.5; } steer = clamp(steer, -1, 1); }
   mem.noise = mem.noise * 0.96 + (rnd() - 0.5) * Math.min(0.32, lv.noise) * (r.rail ? 0.25 : 0.5); steer = clamp(steer + mem.noise, -1, 1);
   const ia = Math.min(n - 2, idx + Math.max(0, vf) * 0.1 / STEP), k0 = Math.floor(ia), pr = r.boostT > 0 || vf > car.vmax ? L.B : L.A; let vt = pr[k0] + (pr[k0 + 1] - pr[k0]) * (ia - k0); { const px = PACE_X[lv.id] || PACE_X.moyen, s = clamp((vt / car.vmax - 0.72) / 0.26, 0, 1); vt *= Math.pow(mem.pace, px[0] + (px[1] - px[0]) * s); } if (mem.sat) vt *= 0.94; const nd = L.need[k0]; if (nd > vt) vt = nd; if (nbCap < vt && !nd) vt = Math.max(nbCap, vt * 0.7);
   if (mem.stun > 0) { mem.stun--; const q = mem.stun / (mem.stunLen || 1); vt *= 1 - 0.2 * q; steer *= 1 - 0.4 * q; }
