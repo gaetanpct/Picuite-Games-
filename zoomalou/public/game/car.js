@@ -4,9 +4,9 @@
 // pour vérifier son temps.
 // ============================================================
 (function (root, factory) {
-  if (typeof module !== "undefined" && module.exports) module.exports = factory(require("./track.js"));
-  else root.ZoomCar = factory(root.ZoomTrack);
-})(typeof window !== "undefined" ? window : globalThis, function (Track) {
+  if (typeof module !== "undefined" && module.exports) module.exports = factory(require("./track.js"), require("./chemin.js"));
+  else root.ZoomCar = factory(root.ZoomTrack, root.ZoomChemin);
+})(typeof window !== "undefined" ? window : globalThis, function (Track, Chemin) {
   const DT = 1 / 60;
   const S = Track.SURF;
 
@@ -33,11 +33,11 @@
   // wallScrape. Part de vitesse perdue à chaque pas passé collé au mur, mais jamais en dessous de wallFloor mètres par seconde pour qu'on puisse toujours repartir. wallGuide la part de redressement du cap par le mur
   // glissade, frein touché en braquant. gCap multiplie la limite, gBrake le freinage, gGrip la force qui ramène la voiture dans l'axe
   const TECH = { lat: 0.68, latCap: 56, bMax: 0.42, bGl: 0.9, bFade: 0.22, slipDrag: 0.25, gSlip: 0.35, wallBase: 0.06, wallRef: 4, wallScrape: 0.012, wallFloor: 6, wallGuide: 0.05, gSteer: 0.25, gMinV: 20, gCap: 1.2, gBrake: 0.3, gGrip: 0.55 };
-  // voitures du mode rallye, semi tout terrain. Elles perdent peu sur la terre, la neige ou le gravier mais n'ont pas la pointe d'un bolide
-  CARS.terrier = { id: "terrier", name: "Terrier", icon: "🚙", color: "#3f8a4a", role: "Le 4x4", vmax: 47.5, acc: 21, brake: 36, turn: 2.6, grip: 5.8, dirt: 1.0, ice: 0.45, drift: 1.0, bounce: 0, wall: 0.8, hill: 0.9, cv: 0.76, boostK: 1, mass: 1.2, trait: "Le même appétit sur tous les sols", desc: "Un 4x4 qui ne s'inquiète ni de la boue, ni de la neige, ni du gravier. Il n'est le meilleur nulle part mais il ne perd presque rien quand le sol se dérobe. Solide et facile à placer." };
-  CARS.mammouth = { id: "mammouth", name: "Mammouth", icon: "🛻", color: "#c8822a", role: "Le pick-up", vmax: 48.5, acc: 24, brake: 37, turn: 2.45, grip: 6.3, dirt: 1.0, ice: 0.5, drift: 0.7, bounce: 0, wall: 0.65, hill: 0.8, cv: 0.74, boostK: 0.9, mass: 1.5, trait: "Du couple et de la masse, mais il tourne lourd", desc: "Un pick-up costaud qui repart fort et digère les côtes et les chocs. Il tourne large et il faut le lancer avant le virage. Sa masse pousse les autres voitures." };
-  CARS.puce = { id: "puce", name: "Puce", icon: "🏁", color: "#e8453c", role: "La petite", vmax: 45.5, acc: 20, brake: 36, turn: 2.8, grip: 4.2, dirt: 0.78, ice: 0.3, drift: 1.4, bounce: 0, wall: 1.2, hill: 1.15, cv: 0.8, boostK: 1.1, mass: 0.7, trait: "Légère et vive, elle glisse volontiers", desc: "Une petite sportive légère qui pivote dans les épingles et dérape à volonté pour un gros turbo de sortie. Elle souffre sur les sols meubles et casse plus vite." };
-  CARS.panthere = { id: "panthere", name: "Panthère", icon: "🐆", color: "#8a55c8", role: "La rapide", vmax: 50, acc: 19, brake: 36, turn: 2.5, grip: 5.3, dirt: 0.66, ice: 0.25, drift: 1.1, bounce: 0, wall: 1.3, hill: 1.2, cv: 0.7, boostK: 1, mass: 1.0, trait: "La plus rapide, mais elle déteste les sols meubles", desc: "Un grand SUV sportif qui file sur le gravier tassé et la piste dure. Elle perd beaucoup sur la boue, le sable et la neige profonde, et elle casse vite." };
+  // voitures du rallye. sus règle la suspension. T débattement en mètres, f souplesse en hertz (plus bas, plus mou), z amortissement, rough ce que coûte un sol cassé
+  CARS.terrier = { id: "terrier", name: "Terrier", icon: "🚙", color: "#3f8a4a", role: "Le 4x4", vmax: 48, acc: 24, brake: 36, turn: 2.6, grip: 5.8, dirt: 0.98, ice: 0.42, drift: 1.0, bounce: 0, wall: 0.8, hill: 0.85, cv: 0.76, boostK: 1, mass: 1.2, sus: { T: 0.46, f: 1.55, z: 0.5, rough: 0.7 }, trait: "De grosses suspensions, il avale les bosses", desc: "Le vrai tout-terrain. Ses longues suspensions avalent les bosses et les trous, et il garde sa motricité dans la boue et la neige. Il penche beaucoup en virage et sa pointe est moyenne." };
+  CARS.mammouth = { id: "mammouth", name: "Mammouth", icon: "🛻", color: "#c8822a", role: "Le pick-up", vmax: 48.5, acc: 26, brake: 37, turn: 2.4, grip: 6.1, dirt: 0.95, ice: 0.45, drift: 0.7, bounce: 0, wall: 0.6, hill: 0.65, cv: 0.73, boostK: 0.9, mass: 1.5, sus: { T: 0.42, f: 1.4, z: 0.42, rough: 0.85 }, trait: "Du couple dans les côtes, mais il tangue", desc: "Un pick-up costaud. Il grimpe mieux que tout le monde, encaisse les chocs et pousse les autres. Ses suspensions molles le font tanguer après chaque bosse, il faut le laisser se poser avant de tourner." };
+  CARS.puce = { id: "puce", name: "Puce", icon: "🏁", color: "#e8453c", role: "La petite", vmax: 48, acc: 27, brake: 38, turn: 3.05, grip: 5.2, dirt: 0.86, ice: 0.32, drift: 1.4, bounce: 0, wall: 1.2, hill: 1.0, cv: 0.84, boostK: 1.1, mass: 0.7, sus: { T: 0.3, f: 2.05, z: 0.45, rough: 1.05 }, trait: "Légère et vive, elle saute partout", desc: "La petite sportive de rallye. Elle tourne sur un mouchoir et se glisse entre les obstacles, idéale quand ça serpente. Légère et ferme, elle décolle sur la moindre bosse et tu la perds vite si tu insistes." };
+  CARS.panthere = { id: "panthere", name: "Panthère", icon: "🐆", color: "#8a55c8", role: "La rapide", vmax: 52.5, acc: 24, brake: 37, turn: 2.5, grip: 5.6, dirt: 0.8, ice: 0.28, drift: 1.0, bounce: 0, wall: 1.3, hill: 1.1, cv: 0.72, boostK: 1, mass: 1.0, sus: { T: 0.27, f: 2.0, z: 0.55, rough: 1.3 }, trait: "La plus rapide, mais ses suspensions talonnent", desc: "Un SUV de sport qui file dès que la piste est roulante. Elle est basse et ferme, donc les trous la font talonner et la ralentissent. À toi de choisir la ligne la plus lisse." };
   // limite d'adhérence en virage de chaque voiture, en m/s2. Déduite du braquage d'origine pour que chacune garde son caractère
   Object.keys(CARS).forEach((id) => {
     const c = CARS[id]; let best = 0;
@@ -87,7 +87,7 @@
       rail: false, mag: -1, ux: 0, uz: 0, wasSolid: true, spin: 0, lane: -1, laneF: -1, draft: 0, draftT: 0, drTier: 0, batt: 0, boostLv: 1, onVerge: false, ringEvt: 0, cut: -1, bank: 0,
       opts: opts || {},
     };
-    r.y = sampleAt(tr, r.idx).y; return r;
+    r.y = sampleAt(tr, r.idx).y; if (tr.chemin) settle(r); return r;
   }
   // place sur la ligne de départ, de la gauche vers la droite de la route, pour n pilotes
   function gridSlot(tr, i, n) {
@@ -122,7 +122,7 @@
     // en sortie de piste avec le retour au départ, tout est à refaire depuis la ligne
     if (r.out && r.opts && r.opts.leave === "zero") { r.cp = 0; r.cpIdx = tr.start.idx; r.cpHd = tr.start.h; }
     r.out = false; const s = sampleAt(tr, r.cpIdx);
-    r.x = s.x; r.z = s.z; r.y = s.y; r.hd = s.h; r.vx = 0; r.vz = 0; r.vy = 0; r.air = false; r.idx = r.cpIdx; r.prevIdx = r.cpIdx; r.boostT = 0; r.driftT = 0; r.climb = 0; r.resets++; if (r.lastFailCp === r.cpIdx) r.cpFails++; else { r.lastFailCp = r.cpIdx; r.cpFails = 1; } r.lastResetTick = r.tick; r.rail = false; r.mag = -1; r.wasSolid = true; r.pitch = 0; r.lane = -1; r.laneF = -1; r.drTier = 0; r.batt = 0; r.boostLv = 1; r.cut = -1;
+    r.x = s.x; r.z = s.z; r.y = s.y; r.hd = s.h; r.vx = 0; r.vz = 0; r.vy = 0; r.air = false; r.idx = r.cpIdx; r.prevIdx = r.cpIdx; r.boostT = 0; r.driftT = 0; r.climb = 0; r.resets++; if (r.lastFailCp === r.cpIdx) r.cpFails++; else { r.lastFailCp = r.cpIdx; r.cpFails = 1; } r.lastResetTick = r.tick; r.rail = false; r.mag = -1; r.wasSolid = true; r.pitch = 0; r.lane = -1; r.laneF = -1; r.drTier = 0; r.batt = 0; r.boostLv = 1; r.cut = -1; if (tr.chemin) settle(r);
   }
 
   const STUCK_FAILS = 5, STUCK_TICKS = 50 * 60; // cinq retours au même point de contrôle, ou cinquante secondes sans avancer
@@ -172,8 +172,8 @@
         const o = l[q]; if (r.air && r.y > o.y + o.h) continue;
         const dx = r.x - o.x, dz = r.z - o.z, R = o.r + OBS_CAR, d2 = dx * dx + dz * dz; if (d2 >= R * R) continue;
         const d = Math.sqrt(d2) || 1e-4, nx = dx / d, nz = dz / d; r.x = o.x + nx * R; r.z = o.z + nz * R;
-        const vn = r.vx * nx + r.vz * nz;
-        if (vn < 0) { const rest = 0.2 + car.bounce; r.vx -= (1 + rest) * vn * nx; r.vz -= (1 + rest) * vn * nz; const hit = -vn; const ck = r.tr.crashK || 1; const keep = 1 - Math.min(0.65, hit * 0.04 * ck * car.wall); r.vx *= keep; r.vz *= keep; r.hits++; if (hit > r.wallHit) r.wallHit = hit; }
+        const vn = r.vx * nx + r.vz * nz; if (o.soft < 0.3 && vn < -5) { r.vx *= 0.97; r.vz *= 0.97; o.hitT = r.tick; r.x -= nx * (R - d); r.z -= nz * (R - d); continue; } // un piquet pourri casse
+        if (vn < 0) { const rest = 0.2 + car.bounce; r.vx -= (1 + rest) * vn * nx; r.vz -= (1 + rest) * vn * nz; const hit = -vn; const ck = r.tr.crashK || 1; const keep = 1 - Math.min(0.65, hit * 0.04 * ck * car.wall) * (o.soft == null ? 1 : o.soft); r.vx *= keep; r.vz *= keep; r.hits++; if (hit > r.wallHit) r.wallHit = hit; }
       }
     }
   }
@@ -247,6 +247,106 @@
     progress(r);
   }
 
+  // ---------- LE RALLYE, une vraie suspension ----------
+  // La caisse est portée par quatre roues. Chaque roue suit le sol sous elle, un ressort et un amortisseur la relient à la caisse.
+  // La caisse monte, descend, tangue et penche toute seule. L'adhérence dépend du poids sur les roues. Une voiture qui décolle ne tourne plus et n'accélère plus
+  const WX = 0.86, WZ = 1.38, IP = 1.55, IR = 0.62, HCG = 0.42; // demi voie, demi empattement, inerties en tangage et en roulis, hauteur du centre de gravité
+  const WH = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
+  const _gw = [0, 0, 0, 0];
+  // hauteur du sol sous chaque roue. fx fz l'avant de la voiture, rx rz sa droite
+  function wheelsGround(r, ps, u, out) {
+    const tr = r.tr; const fx = Math.sin(r.hd), fz = Math.cos(r.hd), rx = -Math.cos(r.hd), rz = Math.sin(r.hd); const tx = Math.sin(ps.h), tz = Math.cos(ps.h), nx = -Math.cos(ps.h), nz = Math.sin(ps.h);
+    for (let k = 0; k < 4; k++) { const ox = rx * WX * WH[k][0] + fx * WZ * WH[k][1], oz = rz * WX * WH[k][0] + fz * WZ * WH[k][1]; out[k] = Chemin.ground(tr, r.idx + (ox * tx + oz * tz) / STEP, u + ox * nx + oz * nz, r.x + ox, r.z + oz); }
+    return out;
+  }
+  // pose la voiture au repos sur ses roues
+  function settle(r) {
+    const ps = sampleAt(r.tr, r.idx); const u = (r.x - ps.x) * -Math.cos(ps.h) + (r.z - ps.z) * Math.sin(ps.h); const g = wheelsGround(r, ps, u, [0, 0, 0, 0]);
+    r.y = (g[0] + g[1] + g[2] + g[3]) / 4; r.pitch = (g[0] + g[1] - g[2] - g[3]) / (4 * WZ); r.roll = (g[1] + g[3] - g[0] - g[2]) / (4 * WX); r.vy = 0; r.wp = 0; r.wr = 0; r.gw = g.slice(); r.load = 1; r.comp = [0, 0, 0, 0]; r.airT = 0; r.ax = 0; r.ay = 0; r.air = false; r.shakeK = 0; r.dirt = r.dirt || 0;
+  }
+  // hauteur à montrer. Quand les ressorts s'écrasent la caisse descend, mais les roues restent sur le sol
+  function visY(r) { const g = r.gw ? (r.gw[0] + r.gw[1] + r.gw[2] + r.gw[3]) / 4 : r.y; const d = r.y - g; return d < 0 ? g + d * 0.35 : r.y; }
+  function stepRally(r, inp) {
+    const tr = r.tr, car = r.car, g = tr.gravity, SU = car.sus || CARS.terrier.sus;
+    const fx = Math.sin(r.hd), fz = Math.cos(r.hd), rx = -Math.cos(r.hd), rz = Math.sin(r.hd);
+    let vf = r.vx * fx + r.vz * fz, vl = r.vx * rx + r.vz * rz; const sp = sampleAt(tr, r.idx); const u0 = (r.x - sp.x) * -Math.cos(sp.h) + (r.z - sp.z) * Math.sin(sp.h);
+    const cg = Chemin.groundState(tr, r.idx, u0, r.x, r.z, r.air); r.onVerge = !r.air && cg.verge; const ph = cg.ph;
+    let surf = r.air ? S.ASPHALT : sp.surf; if (r.onVerge) surf = S.VERGE; else if (cg.pud) surf = cg.pud === 1 ? S.WATER : S.MUD; r.onSurf = surf;
+    // le sol. Il joue surtout sur l'adhérence, on roule vite partout
+    const D = car.dirt; let gripMul = 1, vmax = car.vmax, accMul = 1, drag = 0.06;
+    if (surf === S.DIRT) { gripMul = 0.62 + 0.36 * D; drag = 0.08; }
+    else if (surf === S.GRAVEL) { gripMul = 0.56 + 0.36 * D; vmax *= 0.99; drag = 0.08; }
+    else if (surf === S.MUD) { gripMul = 0.3 + 0.42 * D; vmax *= 0.8 + 0.12 * D; accMul = 0.62 + 0.3 * D; drag = 0.62 - 0.25 * D; }
+    else if (surf === S.WATER) { gripMul = 0.42 + 0.3 * D; vmax *= 0.84; accMul = 0.85; drag = 0.85; }
+    else if (surf === S.SNOW) { gripMul = 0.4 + 0.34 * D; vmax *= 0.97; accMul = 0.8 + 0.15 * D; drag = 0.11; }
+    else if (surf === S.ICE) { gripMul = 0.12 + car.ice * 0.45; accMul = 0.6; drag = 0.03; }
+    else if (surf === S.VERGE) { const t = Math.min(1, cg.d / 26); const e = Math.min(1, cg.d / 3); gripMul = (0.42 + 0.34 * D) * (1 - 0.3 * t); vmax *= (0.93 - 0.14 * e) * (1 - 0.82 * t); accMul = (0.88 - 0.12 * e) * (1 - 0.6 * t); drag = 0.3 + 0.35 * e + 1.7 * t; }
+    if (r.draft > 0.01) { vmax *= 1 + 0.07 * r.draft; accMul += 0.35 * r.draft; }
+    // le poids sur les roues. Au creux d'une bosse les pneus mordent, au sommet ils n'ont plus rien
+    const lf = Math.max(0, Math.min(1.45, r.load)), hold = r.air ? 0 : lf;
+    r.steerV += (inp.steer - r.steerV) * Math.min(1, DT * 13); const st = r.steerV;
+    const sgnV = vf >= 0 ? 1 : -1, sf = Math.min(1, Math.abs(vf) / 6), fall = 1 / (1 + Math.pow(Math.abs(vf) / (car.vmax * (car.cv || 0.68)), 1.6) * 0.85);
+    let yaw = -st * car.turn * sf * fall * sgnV * (r.air ? 0.16 : 0.3 + 0.7 * Math.min(1, hold));
+    const gl = !r.air && inp.brk && Math.abs(st) > TECH.gSteer && vf > 14 && surf !== S.ICE; r.gliss = gl; r.scrub = 0;
+    if (!r.air && vf > 3) { const beta = Math.atan2(vl, vf), bm = gl ? 0.95 : 0.5; if (yaw * beta > 0 && Math.abs(beta) > bm) yaw *= Math.max(0, 1 - (Math.abs(beta) - bm) / TECH.bFade); }
+    if (gl) yaw *= 1.12;
+    r.hd += yaw * DT; if (r.spin) { r.hd += r.spin * DT; r.spin *= 0.9; if (Math.abs(r.spin) < 0.03) r.spin = 0; }
+    if (r.boostT > 0) { const bk = (car.boostK || 1) * (r.boostLv || 1); vmax = Math.min(VCAP, vmax * (1 + 0.16 * bk)); accMul += 0.7 * bk; r.boostT--; if (r.boostT <= 0) r.boostLv = 1; }
+    const vf0 = vf, vl0 = vl;
+    if (hold > 0.02) {
+      const tm = Math.min(1.15, hold);
+      if (inp.thr) { const k = 1 - Math.pow(Math.max(0, vf) / vmax, car.accPow || 2); vf += car.acc * accMul * Math.max(0, k) * tm * DT; if (vf > vmax) vf -= (vf - vmax) * Math.min(1, DT * 2); }
+      if (inp.brk) { const bg = 0.45 + 0.55 * Math.min(1, gripMul); if (vf > 0.4) vf = Math.max(0, vf - car.brake * bg * (gl ? TECH.gBrake : 1) * tm * DT); else vf = Math.max(-12, vf - car.acc * 0.55 * DT); }
+      if (!inp.thr && !inp.brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.6 * DT); if (!inp.thr && vf > vmax) vf -= (vf - vmax) * Math.min(1, DT * 1.5);
+      vf -= vf * drag * DT;
+      // la pente tire la voiture, de face comme de côté
+      const sl = Math.max(-0.7, Math.min(0.7, r.pitch)), sr = Math.max(-0.8, Math.min(0.8, r.roll)); vf -= g * sl * 0.8 * (car.hill || 1) * DT; vl -= g * sr * 0.5 * DT;
+      // ce qu'un sol cassé vole comme vitesse, selon le travail des amortisseurs
+      if (vf > 6) vf -= Math.min(vf * 0.03, (r.diss || 0) * (SU.rough || 1) * 0.9 / Math.max(10, vf) * DT);
+      const grip = car.grip * gripMul * (gl ? 0.62 : 1), lin = grip * Math.abs(vl), cap = car.aLat * capMul(gripMul) * hold * (gl ? TECH.gCap : 1);
+      const dvl = Math.min(Math.abs(vl), Math.min(lin, cap) * DT); vl -= Math.sign(vl) * dvl; if (lin <= cap) vf -= Math.sign(vf) * dvl * 0.12;
+      if (lin > cap) { r.scrub = Math.min(1.5, (lin - cap) / Math.max(4, cap)); vf -= Math.sign(vf) * cap * Math.min(1, Math.abs(vl) / Math.max(12, Math.abs(vf))) * TECH.slipDrag * (gl ? TECH.gSlip : 1) * DT; }
+      if ((gl || Math.abs(vl) > 0.2 * Math.max(8, Math.abs(vf))) && Math.abs(vf) > 15 && surf !== S.ICE && surf !== S.VERGE) { r.driftT++; r.drTier = driftTier(r.driftT); }
+      else { if (r.drTier > 0) giveBoost(r, Math.min(BOOST_MAX, Math.round(DRIFT_TIERS[r.drTier - 1].boost * 0.8 * car.drift))); r.driftT = 0; r.drTier = 0; }
+    }
+    r.ax += ((vf - vf0) / DT - r.ax) * 0.25; r.ay += ((vl - vl0) / DT - r.ay) * 0.25;
+    r.vx = fx * vf + rx * vl; r.vz = fz * vf + rz * vl;
+    { const nfx = Math.sin(r.hd), nfz = Math.cos(r.hd), nrx = -Math.cos(r.hd), nrz = Math.sin(r.hd); const a = r.vx * nfx + r.vz * nfz, b = r.vx * nrx + r.vz * nrz; if (!r.air) { r.vx = nfx * a + nrx * b; r.vz = nfz * a + nrz * b; } }
+    r.x += r.vx * DT; r.z += r.vz * DT;
+    const pj = project(tr, r.x, r.z, r.idx); r.prevIdx = r.idx; r.idx = pj.idx; let ps = sampleAt(tr, r.idx); const rrx = -Math.cos(ps.h), rrz = Math.sin(ps.h); let u = (r.x - ps.x) * rrx + (r.z - ps.z) * rrz; r.wallHit = 0;
+    { const hl = Chemin.edgeAt(tr, r.idx) + tr.chemin.hard; if (u > hl || u < -hl) { const sg = u > 0 ? 1 : -1; const push = u - sg * hl; r.x -= rrx * push; r.z -= rrz * push; const vn = r.vx * rrx + r.vz * rrz; if (vn * sg > 0) { r.vx -= vn * rrx; r.vz -= vn * rrz; } u = sg * hl; } }
+    if (tr.obs.length) { const x0 = r.x, z0 = r.z; collideObs(r, tr); if (r.x !== x0 || r.z !== z0) u = (r.x - ps.x) * rrx + (r.z - ps.z) * rrz; }
+    // ---- la suspension, en deux demi pas ----
+    const w2 = (2 * Math.PI * SU.f) * (2 * Math.PI * SU.f), cc = 2 * SU.z * 2 * Math.PI * SU.f, sag = g / w2; const G1 = wheelsGround(r, ps, u, _gw), G0 = r.gw; const h = DT / 2; let loadSum = 0, diss = 0, touch = 0, bot = 0;
+    for (let q = 0; q < 2; q++) {
+      let F = 0, MP = 0, MR = 0; const tt = (q + 1) / 2;
+      for (let k = 0; k < 4; k++) {
+        const sx = WH[k][0], sz = WH[k][1]; const gy = G0[k] + (G1[k] - G0[k]) * tt; const by = r.y + r.pitch * WZ * sz + r.roll * WX * sx, bv = r.vy + r.wp * WZ * sz + r.wr * WX * sx; const cp = sag + gy - by; if (cp <= 0) { r.comp[k] = 0; continue; }
+        const gv = (G1[k] - G0[k]) / DT; const cv = Math.max(-9, Math.min(9, gv - bv)); touch++;
+        let f = w2 * cp + (cv > 0 ? 0.75 : 1.25) * cc * cv; if (cp > SU.T) { const o = cp - SU.T; f += 1500 * o + (cv > 0 ? 14 * cv : 0); bot = Math.max(bot, cv > 0 ? cv : 0); } if (f < 0) f = 0; if (f > g * 9) f = g * 9;
+        F += f / 4; MP += f / 4 * WZ * sz; MR += f / 4 * WX * sx; diss += cc * cv * cv / 8; r.comp[k] = cp;
+      }
+      // l'accélération et le virage déplacent le poids
+      const on = touch ? 1 : 0; r.vy += (F - g) * h; r.wp += (MP + on * r.ax * HCG * 0.5) / IP * h; r.wr += (MR + on * r.ay * HCG * 0.42) / IR * h; if (!touch) { const tp = Math.max(-0.42, Math.min(0.3, r.vy / Math.max(14, Math.abs(vf)) * 0.7)); r.wp += ((tp - r.pitch) * 9 - r.wp * 4.2) * h; r.wr += (-r.roll * 8 - r.wr * 4.5) * h; }
+      r.y += r.vy * h; r.pitch += r.wp * h; r.roll += r.wr * h; loadSum += F / g / 2;
+    }
+    // la caisse reste à peu près parallèle au sol qu'elle touche, et un choc de suspension ne la lance jamais plus haut que le sol ne monte
+    { const on = touch > 0, gp = on ? (G1[0] + G1[1] - G1[2] - G1[3]) / (4 * WZ) : 0, gr = on ? (G1[1] + G1[3] - G1[0] - G1[2]) / (4 * WX) : 0; const a0 = Math.max(-0.85, gp - 0.34), a1 = Math.min(0.85, gp + 0.34), b0 = Math.max(-0.8, gr - 0.3), b1 = Math.min(0.8, gr + 0.3);
+      if (r.pitch < a0) { r.pitch += (a0 - r.pitch) * 0.5; if (r.wp < 0) r.wp = 0; } else if (r.pitch > a1) { r.pitch += (a1 - r.pitch) * 0.5; if (r.wp > 0) r.wp = 0; } if (r.roll < b0) { r.roll += (b0 - r.roll) * 0.5; if (r.wr < 0) r.wr = 0; } else if (r.roll > b1) { r.roll += (b1 - r.roll) * 0.5; if (r.wr > 0) r.wr = 0; }
+      if (on) { const mv = Math.max((G1[0] + G1[1] - G0[0] - G0[1]) / 2, (G1[2] + G1[3] - G0[2] - G0[3]) / 2) / DT; const top = Math.max(1.5, mv * 0.92 + 1.3); if (r.vy > top) r.vy = top; } }
+    // la caisse ne traverse jamais le sol
+    { const mg = (G1[0] + G1[1] + G1[2] + G1[3]) / 4; if (r.y < mg - SU.T - 0.12) { r.y = mg - SU.T - 0.12; if (r.vy < 0) r.vy = Math.max(r.vy * 0.2, (mg - (G0[0] + G0[1] + G0[2] + G0[3]) / 4) / DT * 0.3); } }
+    for (let k = 0; k < 4; k++) G0[k] = G1[k];
+    r.load += (loadSum - r.load) * 0.55; r.diss = diss; r.shakeK = Math.min(1, diss / 260);
+    const wasAirT = r.airT; if (!touch) r.airT++; else r.airT = 0; const wasAir = r.air; r.air = r.airT > 3; r.landed = 0;
+    if (touch && wasAirT > 7) { const imp = Math.max(0, bot * 1.1 + wasAirT * 0.05); r.landed = Math.max(3.2, imp); const ls = 1 - Math.min(0.2, Math.max(0, bot - 2.2) * 0.028 * (tr.crashK || 1) * (SU.rough || 1)); r.vx *= ls; r.vz *= ls; r.landEvt = r.tick; }
+    else if (bot > 3.4 && touch) { const ls = 1 - Math.min(0.035, (bot - 3.4) * 0.006 * (SU.rough || 1)); r.vx *= ls; r.vz *= ls; r.bumpEvt = r.tick; r.bumpK = Math.min(1, bot / 9); }
+    if (wasAir && !r.air) r.climb = 0; if (surf === S.MUD) r.dirt = Math.min(1, r.dirt + 0.004); else if (surf === S.WATER) r.dirt = Math.max(0, r.dirt - 0.02); else if (!r.air && surf !== S.SNOW) r.dirt = Math.min(1, r.dirt + 0.00012);
+    // chute dans le vide
+    if (tr.chemin.vm && r.y < ps.y - 17) { resetToCheckpoint(r); return; } if (r.y < tr.groundY - 40) { resetToCheckpoint(r); return; }
+    const spd = Math.hypot(r.vx, r.vz); if (spd > r.maxSpeed) r.maxSpeed = spd; progress(r);
+  }
+
   function step(r, inp) {
     if (r.finished) return;
     const tr = r.tr, car = r.car, g = tr.gravity, gAir = airGOf(tr) * (car.glide || 1);
@@ -268,6 +368,7 @@
     if (r.draftT != null) r.draft += ((r.draftT || 0) * 0.25 - r.draft) * 0.05;
     if (r.rail) { stepRail(r, inp); return; }
     if (r.cut >= 0) { stepCut(r, inp); return; }
+    if (tr.chemin) { stepRally(r, inp); return; }
     const fx = Math.sin(r.hd), fz = Math.cos(r.hd), rx = -Math.cos(r.hd), rz = Math.sin(r.hd);
     let vf = r.vx * fx + r.vz * fz, vl = r.vx * rx + r.vz * rz;
     const sp = sampleAt(tr, r.idx);
@@ -275,18 +376,30 @@
     const u0 = (r.x - sp.x) * -Math.cos(sp.h) + (r.z - sp.z) * Math.sin(sp.h);
     const vwArr = tr.vw; const i0w = Math.max(0, Math.min(tr.n - 1, Math.round(r.idx))); const vw0 = vwArr ? vwArr[i0w] : 0;
     r.onVerge = !r.air && vw0 > 0.3 && Math.abs(u0) > sp.w - 0.25;
+    // rallye, l'état du sol sous les roues (zone, distance au bord, flaque). Ne touche pas les circuits
+    const cg = tr.chemin && !r.air ? Chemin.groundState(tr, r.idx, u0, r.x, r.z, r.air) : null; if (cg) r.onVerge = cg.verge;
     let surf = r.air ? S.ASPHALT : sp.surf;
     const fm = tr.forks && tr.forks.length ? Track.forkMap(tr)[Math.floor(Math.min(tr.n - 1, Math.max(0, r.idx)))] : -1;
     if (fm >= 0 && r.laneF === fm && r.lane >= 0 && !r.air) { const ln = tr.forks[fm].lanes[r.lane]; if (ln && ln.s && (sp.flags & Track.FLAG.FORK)) surf = ln.s; }
-    if (r.onVerge) surf = S.VERGE;
+    if (r.onVerge) surf = S.VERGE; else if (cg && cg.pud) surf = cg.pud === 1 ? S.WATER : S.MUD;
     r.onSurf = surf;
-    const ph = r.phys || (r.phys = (Track.BIOMES[tr.biome] && Track.BIOMES[tr.biome].phys) || {});
+    const ph = tr.chemin ? tr.zphys[tr.zn[Math.max(0, Math.min(tr.n - 1, Math.round(r.idx)))]] : (r.phys || (r.phys = (Track.BIOMES[tr.biome] && Track.BIOMES[tr.biome].phys) || {}));
     let gripMul = ph.grip || 1, vmax = car.vmax * (ph.vmax || 1), accMul = ph.accel || 1, drag = 0.0;
     if (surf === S.DIRT) { gripMul = car.dirt * (tr.rally ? (ph.grip || 1) : 1); vmax *= tr.rally ? 0.95 : 0.93; drag = 0.35; }
     else if (surf === S.WATER) { gripMul = 0.72 * (ph.grip || 1) * (0.7 + 0.3 * car.dirt); vmax *= 0.8; accMul *= 0.85; drag = 0.9; }
     else if (surf === S.ICE) { gripMul = car.ice; drag = 0.05; }
     else if (surf === S.SLOW) { gripMul = 0.9; vmax *= 0.62; accMul = 0.75; drag = 1.1; }
     else if (surf === S.VERGE) { gripMul = Math.min(1, car.dirt * 0.75); vmax *= ph.lava ? 0.55 : 0.8; accMul *= ph.lava ? 0.6 : 0.88; drag = ph.lava ? 1.4 : 0.6; }
+    if (tr.chemin) {
+      if (surf === S.GRAVEL) { gripMul = (1 - (1 - car.dirt) * 0.5) * (ph.grip || 1); vmax *= 0.97; drag = 0.25; }
+      else if (surf === S.MUD) { gripMul = car.dirt * 0.85 * (ph.grip || 1); vmax *= 0.9; accMul *= 0.9; drag = 0.7; }
+      else if (surf === S.SNOW) { gripMul = (0.6 + 0.4 * car.dirt) * (ph.grip || 1); vmax *= 0.96; accMul *= 0.96; drag = 0.3; }
+      // bas-côté puis hors route. Plus on s'éloigne du bord, plus on ralentit, jusqu'à presque l'arrêt
+      if (cg && (cg.verge || cg.d > 0)) {
+        const vg = ph.verge || { v: 0.82, g: 0.75, d: 0.6 }; const t = Math.min(1, cg.d / 24); const tt = t * (0.55 + 0.45 * t);
+        gripMul = Math.min(1, (0.55 + 0.45 * car.dirt)) * vg.g * (1 - 0.35 * tt); vmax = car.vmax * (ph.vmax || 1) * vg.v * (1 - 0.92 * tt); accMul = (ph.accel || 1) * 0.88 * (1 - 0.82 * tt); drag = vg.d + 1.8 * tt;
+      }
+    }
     // virage relevé. La route penchée tient la voiture, on tourne plus fort et on glisse moins
     const bk0 = !r.air && tr.bank ? Math.abs(Track.bankAt(tr, r.idx)) : 0; if (bk0 > 0.01) gripMul *= 1 + 1.5 * bk0;
     // aspiration, derrière une autre voiture en mode contact
@@ -344,7 +457,7 @@
     const rrx = -Math.cos(ps.h), rrz = Math.sin(ps.h); let u = (r.x - ps.x) * rrx + (r.z - ps.z) * rrz;
     const iw = Math.max(0, Math.min(tr.n - 1, Math.round(r.idx))); const vw = vwArr ? vwArr[iw] : 0;
     // la barrière recule derrière le bas-côté
-    const lim = ps.w + (vw > 0.05 ? vw : 0) - HALF_W; const nowall = !!(ps.flags & Track.FLAG.NOWALL);
+    const lim = ps.w + (vw > 0.05 ? vw : 0) - HALF_W; const nowall = !!(ps.flags & Track.FLAG.NOWALL) || !!tr.chemin;
     let loU = -lim, hiU = lim;
     // embranchement. Une fois le terre-plein assez large, chaque voiture reste dans la voie où elle est entrée
     let laneDy = 0, laneNW = false; const fk = tr.forks && tr.forks.length ? Track.forkMap(tr)[Math.floor(Math.min(tr.n - 1, Math.max(0, r.idx)))] : -1;
@@ -378,6 +491,8 @@
       { const ck = r.tr.crashK || 1; const sp0 = Math.hypot(r.vx, r.vz); const want = Math.max(sp0 * (1 - Math.min(0.06, TECH.wallScrape * ck * car.wall)), Math.min(sp0, TECH.wallFloor)); const sc = sp0 > 1e-6 ? want / sp0 : 1; r.hd += wrap(ps.h - r.hd) * TECH.wallGuide; r.vx *= sc; r.vz *= sc; }
       u = tgt;
     }
+    // rallye, pas de barrière. Très loin du bord la voiture est déjà presque à l'arrêt, une limite invisible l'empêche d'aller plus loin
+    if (tr.chemin) { const hl = Chemin.edgeAt(tr, r.idx) + tr.chemin.hard; if (u > hl || u < -hl) { const sg = u > 0 ? 1 : -1; const push = u - sg * hl; r.x -= rrx * push; r.z -= rrz * push; const vn = r.vx * rrx + r.vz * rrz; if (vn * sg > 0) { r.vx -= vn * rrx; r.vz -= vn * rrz; } u = sg * hl; } }
     if (tr.obs && tr.obs.length) collideObs(r, tr);
     // tremplin. Au bout de la rampe la voiture décolle toujours avec la même vitesse verticale, c'est ce qui rend les sauts calculables
     if (!r.air && tr.kicks && tr.kicks.length && Math.hypot(r.vx, r.vz) > 3) {
@@ -388,11 +503,11 @@
       for (let q = 0; q < tr.cuts.length; q++) { const c = tr.cuts[q]; if (r.prevIdx < c.lip + 0.5 && r.idx >= c.lip + 0.5 && u >= c.u0 - 0.25 && u <= c.u1 + 0.25) { r.air = true; r.vy = c.vk; r.climb = 0; r.y = ps.y + 0.55; r.cut = q; r.kickEvt = r.tick; r.cutEvt = r.tick; progress(r); return; } }
     }
     // hauteur et envol
-    const offroad = ((nowall || r.out) && Math.abs(u) > ps.w + 0.2) || (laneNW && (u > hiU + HALF_W + 0.2 || u < loU - HALF_W - 0.2)); let solid = ps.solid && !offroad; const bkn = tr.bank ? Track.bankAt(tr, r.idx) : 0; r.bank = bkn; const gy = solid ? ps.y + laneDy + u * bkn : -1e9;
+    const offroad = !tr.chemin && (((nowall || r.out) && Math.abs(u) > ps.w + 0.2) || (laneNW && (u > hiU + HALF_W + 0.2 || u < loU - HALF_W - 0.2))); let solid = ps.solid && !offroad && !(tr.chemin && tr.chemin.vm && Chemin.voidAt(tr, r.idx, u)); const bkn = tr.bank ? Track.bankAt(tr, r.idx) : 0; r.bank = bkn; const gy = solid ? ps.y + laneDy + (tr.chemin ? Chemin.offsetAt(tr, r.idx, u, r.x, r.z) : u * bkn) : -1e9;
     if (!r.air) {
       const freeY = r.y + r.climb * DT - 0.5 * gAir * DT * DT;
       const bkTol = bkn ? Math.abs(bkn) * Math.abs(r.vx * rrx + r.vz * rrz) * DT * 1.6 + 0.04 : 0; // sur un virage relevé la route descend sous la voiture quand elle glisse vers l'intérieur, ce n'est pas un saut
-      if (!solid || (gy < freeY - (0.012 + SNAP + bkTol) && Math.hypot(r.vx, r.vz) > 6)) { r.air = true; r.vy = r.climb - gAir * DT; r.y = freeY; }
+      if (!solid || (gy < freeY - (0.012 + (tr.chemin ? 0.12 : SNAP) + bkTol) && Math.hypot(r.vx, r.vz) > 6)) { r.air = true; r.vy = r.climb - gAir * DT; r.y = freeY; }
       else { r.climb = (gy - r.y) / DT; if (r.climb > 30) r.climb = 30; if (r.climb < -30) r.climb = -30; r.y = gy; }
     } else {
       r.vy -= gAir * DT; r.y += r.vy * DT;
@@ -411,6 +526,8 @@
     crossRings(r, tr, u);
     // chute dans le vide ou hors du pont, on revient au point de contrôle quand on touche le sol
     if (r.air && !solid && r.y < tr.groundY + 0.4) { resetToCheckpoint(r); return; }
+    // chute d'une falaise, on revient à la dernière porte après avoir tombé de 16 mètres
+    if (tr.chemin && tr.chemin.vm && r.air && r.y < ps.y - 16) { resetToCheckpoint(r); return; }
     if (r.y < tr.groundY - 6) resetToCheckpoint(r);
     const spd = Math.hypot(r.vx, r.vz); if (spd > r.maxSpeed) r.maxSpeed = spd;
     // visuel
@@ -443,5 +560,5 @@
     for (let q = 0; q < others.length; q++) { const o = others[q]; const dx = o.x - r.x, dz = o.z - r.z; const ahead = dx * fx + dz * fz; const lat = Math.abs(dx * -Math.cos(r.hd) + dz * Math.sin(r.hd)); if (ahead < 3.5 || ahead > 17 || lat > 2.4 || Math.abs((o.y || 0) - r.y) > 2) continue; const k = 1 - Math.max(0, ahead - 5) / 12; if (k > best) best = k; }
     return Math.round(best * 4);
   }
-  return { DT, CARS, CAR_ORDER, RALLY_ORDER, orderFor, DRIFT_TIERS, TECH, capMul, draftTarget, HALF_W, OBS_CAR, project, sampleAt, newRun, gridSlot, nudge, contactVs, step, resetToCheckpoint, packInput, unpackInput, quant, replay };
+  return { settle, visY, DT, CARS, CAR_ORDER, RALLY_ORDER, orderFor, DRIFT_TIERS, TECH, capMul, draftTarget, HALF_W, OBS_CAR, project, sampleAt, newRun, gridSlot, nudge, contactVs, step, resetToCheckpoint, packInput, unpackInput, quant, replay };
 });

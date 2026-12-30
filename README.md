@@ -3600,3 +3600,66 @@ Accueil
 - zoomalou/public/js/pbr.js, modifié.
 - zoomalou/public/js/render.js, modifié.
 - Rien à supprimer.
+
+## Cent septième mise à jour, le rallye de Zoomalou refait depuis zéro et un pilote couché sur la moto de Deadlight
+
+### Ce qui change
+
+Zoomalou, le rallye
+- Le paysage est fabriqué d'abord, avec ses collines et ses creux. La piste vient ensuite se poser dessus et suit le terrain. Une montée existe parce qu'il y a une colline.
+- Plus de route surélevée, plus de bitume, plus de barrières. Il reste seulement une vieille clôture en bois par endroits dans la campagne, et elle casse quand on la touche.
+- Cinq paysages, forêt, campagne, montagne, bord de falaise et neige, dans un ordre tiré au sort. On ne peut tomber qu'au bord de la falaise.
+- Sol texturé, terre, herbe, gravier, roche, boue, neige et glace, avec des ornières creusées au passage des roues.
+- Sur la piste, bosses, sommets qui font décoller, creux, racines, bourbiers, flaques, gués, souches, rochers, troncs couchés et arbres plantés au milieu à contourner d'un côté ou de l'autre.
+- Suspension calculée roue par roue. La voiture penche, plonge, rebondit et perd de l'adhérence quand elle s'allège.
+- Quatre voitures aux réglages différents. La fiche du garage montre leur suspension.
+- Boue projetée par les pneus, eau dans les gués, poussière, neige soulevée, fumée d'échappement, traces au sol qui suivent le relief, boue emportée sur le sec pendant une quarantaine de mètres, carrosserie qui se salit et que l'eau rince.
+- Sons de sol, de choc de suspension et d'éclaboussure. Le crissement de pneus du bitume a disparu en rallye.
+- Portes marquées par des fanions dans l'herbe, banderoles de départ et d'arrivée, petits panneaux en bois avant les gros virages.
+- Un circuit dessiné à la main et joué en rallye passe lui aussi par le nouveau terrain.
+
+Deadlight
+- Pilote refait, couché sur la moto, casque à visière lumineuse, combinaison à liserés de la couleur du joueur. Il penche dans les virages et se plaque quand il accélère.
+
+### Mesuré
+
+- Huit parcours et quatre voitures, tous terminés par les robots, sans aucun retour à la porte précédente. Temps moyens des champions entre 47,7 et 48,8 secondes selon la voiture.
+- Parties complètes dans un vrai navigateur, avec contact à deux et à six voitures, au chrono, podium compris, sans erreur.
+- Dix-huit circuits normaux et douze courses de robots comparés à la version précédente, strictement identiques.
+- Temps d'image du rallye sur une machine sans carte graphique, en qualité moyenne, 292 millisecondes en forêt et 229 en montagne, contre 217 pour l'ancien rallye en forêt. Le circuit Mégapole ne bouge pas, 223 contre 224.
+- Les douze jeux s'ouvrent sans erreur.
+
+### Non vérifié
+
+- La fluidité sur une vraie carte graphique et sur téléphone.
+- Les sensations de conduite avec une vraie personne aux commandes.
+- Une partie à plusieurs personnes réelles sur Render.
+
+### Libertés prises
+
+- Gravité un peu plus forte en rallye, pour des sauts courts et nerveux.
+- Vitesse, accélération et adhérence des quatre voitures de rallye revues, pour qu'aucune ne domine.
+- Étincelles, flamme et lignes de vitesse du mode course masquées en rallye.
+- Tribunes et spectateurs retirés du rallye.
+- Textures libres de droits ajoutées, sources notées dans zoomalou/public/assets/CREDITS.txt.
+- En qualité basse, le sol est en couleurs simples, sans texture.
+
+### Ce qu'il faut déposer sur GitHub
+
+- README.md, modifié.
+- deadlight/public/js/bike.js, modifié.
+- zoomalou/public/assets/CREDITS.txt, modifié.
+- zoomalou/public/assets/nature/ecorces.webp, nouveau.
+- zoomalou/public/assets/nature/feuilles.webp, nouveau.
+- zoomalou/public/assets/nature/reliefs.webp, nouveau.
+- zoomalou/public/assets/nature/sols.webp, nouveau.
+- zoomalou/public/game/car.js, modifié.
+- zoomalou/public/game/chemin.js, modifié.
+- zoomalou/public/game/rules.js, modifié.
+- zoomalou/public/game/track.js, modifié.
+- zoomalou/public/js/chemin3d.js, modifié.
+- zoomalou/public/js/game.js, modifié.
+- zoomalou/public/js/models.js, modifié.
+- zoomalou/public/js/render.js, modifié.
+- zoomalou/zoom-game.js, modifié.
+- Rien à supprimer.

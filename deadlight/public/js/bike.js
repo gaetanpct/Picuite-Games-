@@ -46,25 +46,57 @@
     // sous-caisse sombre et bras oscillant
     dark.push({ geo: new T.BoxGeometry(1.5, 0.14, 0.5), m: G.mat4(0.05, 0.36, 0), c: 0x0a0d18 });
     [-1, 1].forEach((s) => { dark.push({ geo: new T.BoxGeometry(1.15, 0.06, 0.07), m: G.mat4(-0.6, 0.55, s * 0.27, 0, 0, 0.0), c: METAL }); const fk = new T.CylinderGeometry(0.035, 0.035, 0.95, 6); dark.push({ geo: fk, m: G.mat4(1.1, 0.88, s * 0.2, 0, 0, 0.32), c: 0x2a3350 }); });
-    // pilote couché vers l'avant
-    const torso = new T.CapsuleGeometry(0.2, 0.46, 4, 8); dark.push({ geo: torso, m: G.mat4(0.12, 1.42, 0, 0, 0, -1.12), c: SUIT });
-    const helm = new T.SphereGeometry(0.2, 14, 10); dark.push({ geo: helm, m: G.mat4(0.62, 1.55, 0, 0, 0, 0, 1.12, 0.95, 0.95), c: 0x0b0e1a });
-    [-1, 1].forEach((s) => {
-      const arm = new T.CapsuleGeometry(0.07, 0.5, 3, 6); dark.push({ geo: arm, m: G.mat4(0.62, 1.3, s * 0.27, 0, 0, -1.05), c: SUIT });
-      const leg = new T.CapsuleGeometry(0.09, 0.52, 3, 6); dark.push({ geo: leg, m: G.mat4(-0.3, 0.92, s * 0.26, 0, 0, 0.85), c: SUIT });
-      const bar = new T.CylinderGeometry(0.03, 0.03, 0.28, 6); dark.push({ geo: bar, m: G.mat4(0.86, 1.15, s * 0.3, Math.PI / 2, 0, 0), c: 0x2a3350 });
-    });
+    // guidons bracelets et repose-pieds
+    [-1, 1].forEach((s) => { dark.push({ geo: new T.CylinderGeometry(0.028, 0.028, 0.26, 6), m: G.mat4(0.97, 1.055, s * 0.3, Math.PI / 2, 0, 0), c: 0x2a3350 }); dark.push({ geo: new T.CylinderGeometry(0.03, 0.03, 0.22, 6), m: G.mat4(-0.7, 0.6, s * 0.34, Math.PI / 2, 0, 0), c: 0x2a3350 }); });
     // lignes néon sur le carénage, le pilote et l'arrière
     const tube = (pts, z, r) => { const cu = new T.CatmullRomCurve3(pts.map(([x, y]) => new T.Vector3(x, y, z))); return new T.TubeGeometry(cu, 28, r, 5, false); };
     [-1, 1].forEach((s) => {
       neon.push({ geo: tube([[-1.28, 0.74], [-0.95, 1.06], [-0.3, 1.14], [0.3, 1.27], [0.9, 1.26], [1.32, 0.86]], s * 0.285, 0.026), m: G.mat4(), c: 1 });
       neon.push({ geo: tube([[-1.05, 0.5], [-0.2, 0.43], [0.5, 0.45], [1.2, 0.52]], s * 0.285, 0.022), m: G.mat4(), c: 1 });
-      neon.push({ geo: tube([[-0.25, 1.1], [0.15, 1.55], [0.5, 1.68]], s * 0.2, 0.02), m: G.mat4(), c: 1 });
     });
     neon.push({ geo: new T.BoxGeometry(0.1, 0.1, 0.5), m: G.mat4(-1.42, 0.82, 0, 0, 0, 0.5), c: 1 });
     neon.push({ geo: new T.BoxGeometry(0.1, 0.16, 0.36), m: G.mat4(1.43, 0.66, 0), c: 0xffffff });
-    neon.push({ geo: new T.BoxGeometry(0.14, 0.09, 0.3), m: G.mat4(0.78, 1.6, 0), c: 0xffffff });
     return { dark, neon };
+  }
+  // ---------- le pilote, presque couché sur la moto ----------
+  // Le corps est fait de volumes continus, des anneaux ovales reliés le long du dos et des membres, pas de capsules posées bout à bout.
+  // secs, liste de [x, y, z, demi largeur, demi hauteur]. flat aplatit le dessous
+  function loft(secs, sides, flat) {
+    const g = new T.BufferGeometry(), p = [], ix = []; const n = secs.length; const v = secs.map((q) => new T.Vector3(q[0], q[1], q[2])); const up = new T.Vector3(0, 1, 0), d = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3();
+    for (let k = 0; k < n; k++) { d.subVectors(v[Math.min(n - 1, k + 1)], v[Math.max(0, k - 1)]).normalize(); a.crossVectors(d, up).normalize(); b.crossVectors(a, d); for (let q = 0; q < sides; q++) { const t = q / sides * Math.PI * 2, c = Math.cos(t), e = Math.sin(t); const h = secs[k][4] * (e < 0 && flat ? flat : 1); p.push(v[k].x + a.x * c * secs[k][3] + b.x * e * h, v[k].y + a.y * c * secs[k][3] + b.y * e * h, v[k].z + a.z * c * secs[k][3] + b.z * e * h); } }
+    for (let k = 0; k < n - 1; k++) for (let q = 0; q < sides; q++) { const e = (q + 1) % sides, A = k * sides + q, B = k * sides + e, C = A + sides, D = B + sides; ix.push(A, C, B, B, C, D); }
+    [0, n - 1].forEach((k) => { const c = p.length / 3; p.push(v[k].x, v[k].y, v[k].z); for (let q = 0; q < sides; q++) { const e = (q + 1) % sides; if (k) ix.push(c, k * sides + e, k * sides + q); else ix.push(c, q, e); } });
+    g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  }
+  function riderParts() {
+    const SUIT = 0x141a2c, PLATE = 0x39456a, GLOVE = 0x080a12; const dark = [], neon = [], hd = [], hn = []; const M = G.mat4(); const add = (geo, c) => dark.push({ geo, m: M, c });
+    const line = (pts, r, w) => { const cu = new T.CatmullRomCurve3(pts.map((q) => new T.Vector3(q[0], q[1], q[2]))); (w || neon).push({ geo: new T.TubeGeometry(cu, 20, r, 5, false), m: M, c: 1 }); };
+    // buste. Bassin en arrière, dos creusé qui remonte aux épaules, ventre posé sur le réservoir
+    add(loft([[-0.86, 1.21, 0, 0.10, 0.09], [-0.74, 1.25, 0, 0.19, 0.15], [-0.52, 1.28, 0, 0.205, 0.165], [-0.26, 1.3, 0, 0.17, 0.14], [0.0, 1.36, 0, 0.2, 0.155], [0.2, 1.43, 0, 0.255, 0.165], [0.34, 1.46, 0, 0.235, 0.14], [0.44, 1.48, 0, 0.12, 0.1]], 14, 0.8), SUIT);
+    // coque dorsale et bosse aérodynamique qui prolonge le casque
+    add(loft([[-0.5, 1.44, 0, 0.05, 0.02], [-0.3, 1.45, 0, 0.11, 0.045], [0.0, 1.52, 0, 0.135, 0.07], [0.22, 1.6, 0, 0.13, 0.085], [0.36, 1.63, 0, 0.09, 0.06]], 10, 0.5), PLATE);
+    [-1, 1].forEach((s) => {
+      // bras. Épaule, coude sorti, avant-bras tendu vers le guidon
+      add(loft([[0.27, 1.45, s * 0.2, 0.1, 0.1], [0.36, 1.4, s * 0.3, 0.095, 0.095], [0.5, 1.28, s * 0.385, 0.072, 0.072], [0.6, 1.2, s * 0.41, 0.068, 0.07], [0.76, 1.15, s * 0.375, 0.062, 0.062], [0.93, 1.115, s * 0.315, 0.045, 0.045]], 9), SUIT);
+      add(loft([[0.22, 1.5, s * 0.22, 0.05, 0.03], [0.32, 1.49, s * 0.3, 0.1, 0.055], [0.42, 1.42, s * 0.36, 0.075, 0.04]], 8), PLATE); add(loft([[0.54, 1.24, s * 0.435, 0.04, 0.04], [0.62, 1.21, s * 0.44, 0.06, 0.05], [0.8, 1.16, s * 0.4, 0.04, 0.035]], 8), PLATE);
+      add(loft([[0.9, 1.12, s * 0.325, 0.045, 0.045], [0.97, 1.11, s * 0.31, 0.06, 0.055], [1.04, 1.09, s * 0.3, 0.04, 0.04]], 8), GLOVE);
+      // jambe. Cuisse le long du réservoir, genou serré, tibia vers l'arrière, botte sur le cale-pied
+      add(loft([[-0.66, 1.2, s * 0.13, 0.13, 0.13], [-0.45, 1.12, s * 0.27, 0.125, 0.13], [-0.18, 0.98, s * 0.345, 0.1, 0.105], [0.02, 0.88, s * 0.36, 0.08, 0.085]], 10), SUIT);
+      add(loft([[0.04, 0.88, s * 0.36, 0.075, 0.075], [-0.12, 0.8, s * 0.37, 0.085, 0.085], [-0.4, 0.7, s * 0.37, 0.075, 0.08], [-0.66, 0.63, s * 0.36, 0.05, 0.055]], 9), SUIT);
+      add(loft([[-0.16, 0.99, s * 0.4, 0.05, 0.05], [0.0, 0.9, s * 0.425, 0.07, 0.07], [0.07, 0.85, s * 0.405, 0.04, 0.05]], 8), PLATE);
+      add(loft([[-0.5, 0.68, s * 0.365, 0.07, 0.075], [-0.66, 0.63, s * 0.36, 0.068, 0.07], [-0.78, 0.6, s * 0.355, 0.06, 0.055], [-0.6, 0.545, s * 0.35, 0.055, 0.035], [-0.5, 0.55, s * 0.35, 0.03, 0.02]], 9), GLOVE);
+      // lignes de lumière de la combinaison
+      line([[-0.8, 1.32, s * 0.09], [-0.5, 1.43, s * 0.14], [-0.2, 1.42, s * 0.14], [0.05, 1.5, s * 0.17], [0.24, 1.555, s * 0.21]], 0.013); line([[0.28, 1.53, s * 0.27], [0.42, 1.43, s * 0.385], [0.56, 1.29, s * 0.465], [0.72, 1.2, s * 0.44], [0.9, 1.15, s * 0.355]], 0.012); line([[-0.6, 1.24, s * 0.27], [-0.35, 1.14, s * 0.375], [-0.1, 1.0, s * 0.44], [0.04, 0.9, s * 0.475]], 0.013); line([[-0.06, 0.84, s * 0.45], [-0.35, 0.74, s * 0.45], [-0.62, 0.66, s * 0.425]], 0.011);
+    });
+    // trois chevrons lumineux sur la coque dorsale
+    [-0.3, -0.12, 0.06].forEach((x, k) => { const y = 1.5 + k * 0.043, w = 0.07 + k * 0.012; line([[x - 0.06, y - 0.028, -w], [x + 0.03, y + 0.012, 0], [x - 0.06, y - 0.028, w]], 0.012); });
+    // casque, dans son propre repère pour regarder dans le virage. Coque effilée, visière, becquet
+    const add2 = (geo, c) => hd.push({ geo, m: M, c }); add2(loft([[-0.3, 0.05, 0, 0.03, 0.02], [-0.2, 0.045, 0, 0.11, 0.09], [-0.08, 0.035, 0, 0.158, 0.15], [0.05, 0.015, 0, 0.165, 0.168], [0.15, -0.01, 0, 0.14, 0.145], [0.21, -0.045, 0, 0.09, 0.085], [0.235, -0.06, 0, 0.04, 0.035]], 16), 0x0d1120);
+    add2(loft([[-0.42, 0.13, 0, 0.02, 0.006], [-0.28, 0.13, 0, 0.09, 0.014], [-0.1, 0.165, 0, 0.1, 0.022], [0.04, 0.172, 0, 0.05, 0.014]], 10), PLATE); add2(loft([[0.1, -0.13, 0, 0.09, 0.04], [0.21, -0.12, 0, 0.075, 0.035], [0.26, -0.105, 0, 0.03, 0.02]], 10), PLATE);
+    // la visière, une fente de lumière d'une tempe à l'autre
+    const vis = (y, k, r) => { const q = []; for (let e = -5; e <= 5; e++) { const a = e / 5 * 1.18; q.push([0.045 + Math.cos(a) * 0.195 * k, y - Math.abs(e) * 0.002, Math.sin(a) * 0.176 * k]); } line(q, r, hn); }; vis(0.02, 0.97, 0.024); vis(-0.012, 1.0, 0.024); vis(-0.044, 1.0, 0.018);
+    [-1, 1].forEach((s) => line([[0.08, 0.13, s * 0.09], [-0.08, 0.15, s * 0.1], [-0.26, 0.1, s * 0.07], [-0.36, 0.09, s * 0.03]], 0.011, hn));
+    return { dark, neon, hd, hn };
   }
   function wheelParts(wide) {
     const tire = new T.TorusGeometry(0.42, 0.13, 8, 26); const dark = [{ geo: tire, m: G.mat4(0, 0, 0, 0, 0, 0, 1, 1, wide ? 1.55 : 1), c: 0x06070c }];
@@ -84,6 +116,9 @@
     dm.onBeforeCompile = (sh) => { sh.uniforms.rimC = { value: bright }; sh.fragmentShader = "uniform vec3 rimC;\n" + sh.fragmentShader.replace("#include <output_fragment>", "{ float rm = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.6); outgoingLight += rimC * rm * 0.62; }\n#include <output_fragment>"); }; dm.customProgramCacheKey = () => "dlrim"; const nm = new T.MeshBasicMaterial({ vertexColors: true });
     const dg = G.merge(tint(bp.dark)), ng = G.merge(tint(bp.neon)); this.geos = [dg, ng];
     body.add(new T.Mesh(dg, dm), new T.Mesh(ng, nm));
+    // le pilote bouge, il a son propre groupe. Le casque aussi
+    const rp = riderParts(), sm0 = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.42, envMap: ENV.map, envMapIntensity: 1.0, emissive: C.clone().multiplyScalar(0.035) }); sm0.onBeforeCompile = dm.onBeforeCompile; sm0.customProgramCacheKey = dm.customProgramCacheKey; const vm = new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
+    const rg = [G.merge(tint(rp.dark)), G.merge(tint(rp.neon)), G.merge(tint(rp.hd)), G.merge(tint(rp.hn))]; this.geos.push(...rg); this.rider = new T.Group(); this.rider.position.set(-0.3, 0.955, 0); const ri = new T.Group(); ri.position.set(0.3, -1.0, 0); ri.add(new T.Mesh(rg[0], sm0), new T.Mesh(rg[1], nm)); this.head = new T.Group(); this.head.position.set(0.58, 1.6, 0); this.head.add(new T.Mesh(rg[2], sm0), new T.Mesh(rg[3], vm)); ri.add(this.head); this.rider.add(ri); body.add(this.rider); this.rl = 0; this.rt = 0; this.riderMats = [sm0, vm];
     this.wheels = [];
     [[1.05, true], [-1.0, false]].forEach(([x, f]) => {
       const w = new T.Group(); const wp = wheelParts(!f); const wd = G.merge(tint(wp.dark)), wn = G.merge(tint(wp.neon)); this.geos.push(wd, wn);
@@ -98,7 +133,7 @@
     const under = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: TEX.glow, color: C, transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false })); under.rotation.x = -Math.PI / 2; under.layers.set(1); under.scale.set(7.5, 4.6, 1); under.position.set(0, 0.06, 0); under.renderOrder = 2; this.under = under; this.fx.add(under);
     const flame = new T.Mesh(new T.ConeGeometry(0.3, 2.6, 10, 1, true), new T.MeshBasicMaterial({ color: C.clone().lerp(new T.Color(1, 1, 1), 0.5), transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); flame.rotation.z = Math.PI / 2; flame.position.set(-2.9, 0.62, 0); flame.visible = false; this.flame = flame; this.fx.add(flame);
     const halo = new T.Sprite(new T.SpriteMaterial({ map: TEX.glow, color: C, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.8 })); halo.scale.set(3.2, 3.2, 1); halo.position.set(0, 0.9, 0); halo.material.opacity = 0.0; halo.visible = false; this.halo = halo; this.fx.add(halo);
-    this.g.add(this.fx); this.mats = [dm, nm, beam.material, under.material, flame.material, halo.material]; this.geos.push(beam.geometry, under.geometry, flame.geometry);
+    this.g.add(this.fx); this.mats = [dm, nm, this.riderMats[0], this.riderMats[1], beam.material, under.material, flame.material, halo.material]; this.geos.push(beam.geometry, under.geometry, flame.geometry);
     // matières de la moto qui deviennent translucides en mode fantôme
     this.fade = []; body.traverse((o) => { if (o.material && this.fade.indexOf(o.material) < 0) this.fade.push(o.material); }); this.ghost = false;
     // bulle du bouclier
@@ -115,6 +150,8 @@
     this.pitch += (tp - this.pitch) * Math.min(1, dt * 8);
     // la moto s'incline autour de son axe, le faisceau et la lueur restent à plat sur le sol
     this.body.rotation.x = this.lean; this.body.rotation.z = this.pitch;
+    // le pilote se déhanche du côté du virage, tourne le casque vers la sortie, s'aplatit au turbo et se relève un peu en l'air
+    { const k = Math.min(1, dt * 7); this.rl += (this.lean - this.rl) * k; const tk = s.bst > 0 ? -0.05 : s.air ? 0.13 : 0.012 * Math.sin(this.flick * 23) * Math.min(1, s.sp / 50); this.rt += (tk - this.rt) * k; this.rider.position.z = this.rl * 0.2; this.rider.rotation.x = this.rl * 0.24; this.rider.rotation.z = this.rt; this.head.rotation.set(-this.rl * 0.42, -this.rl * 0.55, (s.bst > 0 ? -0.08 : 0.06) - this.pitch * 0.5); }
     this.spin += s.sp * dt / 0.55; this.wheels.forEach((w) => { w.rotation.z = -this.spin; });
     this.flick += dt; const bo = s.bst > 0; this.flame.visible = bo; if (bo) { this.flame.scale.set(1 + 0.35 * Math.sin(this.flick * 70), 1 + 0.2 * Math.sin(this.flick * 53), 1); }
      this.beam.scale.set(bo ? 30 : 22, bo ? 9 : 8, 1); this.beam.material.opacity = s.air ? 0.1 : bo ? 0.6 : 0.4;

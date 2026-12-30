@@ -18,3 +18,15 @@ Merci à Kenney pour ces ressources libres.
 
 Visuel d'accueil (hero.webp)
 Image rendue hors ligne a partir des modeles ci dessus, licence CC0.
+
+
+Rallye, dossier nature
+
+Feuillages et écorces, ez-tree de Daniel Greenheck (github.com/dgreenheck/ez-tree), licence MIT.
+Copyright 2024 Daniel Greenheck. La permission est accordée gratuitement d utiliser, copier, modifier et distribuer ces fichiers, à condition de garder cette mention de copyright et de licence.
+
+Sol de terre, même source, licence MIT.
+
+Feuilles mortes, herbe, sable, rochers et touffe d herbe, démo de godot_hterrain par Marc Gilleron, images de cc0textures.com, licence CC0 domaine public.
+
+Paroi rocheuse, Rock023 de ambientCG (ambientcg.com), licence CC0 domaine public.

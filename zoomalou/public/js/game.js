@@ -60,6 +60,14 @@
     if (!eng.ctx || !SMP.buf.skid) return; if (!eng.skid) { try { const src = eng.ctx.createBufferSource(); src.buffer = SMP.buf.skid; src.loop = true; const g = eng.ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(eng.ctx.destination); src.start(); eng.skid = { src, g }; } catch (e) { return; } }
     eng.skid.g.gain.setTargetAtTime(sound.enabled ? level * 0.16 : 0, eng.ctx.currentTime, 0.06);
   }
+  // rallye, le roulement sur la terre, un souffle grave qui suit la vitesse et le sol, et le coup sourd des suspensions
+  function groundNoise(level, freq) {
+    if (!eng.ctx) return; if (!eng.gn) { if (level <= 0) return; try { const c = eng.ctx, b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; l = l * 0.86 + w * 0.14; d[i] = l * 2.2 * (Math.random() < 0.004 ? 2.4 : 1); } const s = c.createBufferSource(); s.buffer = b; s.loop = true; const f = c.createBiquadFilter(); f.type = "lowpass"; const g = c.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(c.destination); s.start(); eng.gn = { f, g }; } catch (e) { return; } }
+    eng.gn.g.gain.setTargetAtTime(sound.enabled ? level : 0, eng.ctx.currentTime, 0.08); eng.gn.f.frequency.setTargetAtTime(freq || 700, eng.ctx.currentTime, 0.08);
+  }
+  function thud(k) {
+    if (!eng.ctx || !sound.enabled) return; try { const c = eng.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.setValueAtTime(105, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.16); g.gain.setValueAtTime(0.42 * k, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.26); } catch (e) { /* pas de son */ }
+  }
   // choc, renvoie vrai si le vrai son a été joué
   function engineImpact(hit) {
     if (!eng.ctx || !SMP.buf.impact || !sound.enabled) return false; const now = performance.now(); if (now - (eng.lastImpact || 0) < 120) return true; eng.lastImpact = now;
@@ -144,7 +152,7 @@
   function onRound(m) {
     clock(m.now);
     if (!G.viewInit) { V.init($("#gl-host"), store.get("zoom.quality", autoQuality())); G.viewInit = true; V.paused = false; V.onFrame = onFrame; }
-    G.track = m.track; G.roundIdx = m.index; G.total = m.total; G.mode = m.mode; G.author = m.author; G.carId = m.car || G.carId; G.botPlan = null; G.order = m.order || []; G.slots = m.slots || {};
+    G.track = m.track; if (G.track.chemin && window.ZoomChemin) ZoomChemin.hydrate(G.track); G.roundIdx = m.index; G.total = m.total; G.mode = m.mode; G.author = m.author; G.carId = m.car || G.carId; G.botPlan = null; G.order = m.order || []; G.slots = m.slots || {};
     G.run = null; G.myBest = null; G.myBestFrames = null; G.ghostFrames = null; G.record = null; G.snaps = {}; G.bufs = {}; G.off = {}; G.turn = null; G.wantArm = false; G.armedAt = 0; G.waiting = false; G.specId = null; G.replay = null; hideReplayBar();
     G.stage = m.stage || null; G.survie = !!m.survie; G.carModeEff = m.carMode || null; G.cpT = {}; G.lastShowCar = null; if (V.podiumOff) V.podiumOff();
     closeSheet(); V.loadTrack(G.track); V.resize(); V.removeAllCars();
@@ -244,7 +252,8 @@
           if (r.cpEvt === r.tick) { V.flashGate(r.cp); Kit.sound.tone(880, 0.12, "triangle", 0.1); G.cpBanner = performance.now(); setBanner("Point de contrôle " + r.cp + " sur " + tr.cps.length, fmtS(r.tick / 60), 1100); showSplit(r.cp, r.tick / 60); }
           if (r.wallHit > 5) { V.shake(Math.min(0.6, r.wallHit * 0.03)); if (!engineImpact(r.wallHit)) Kit.sound.noise(0.12, 0.08, 0, 900);
             { const sp = CA.sampleAt(tr, r.idx); const u = (r.x - sp.x) * -Math.cos(sp.h) + (r.z - sp.z) * Math.sin(sp.h); const sd = u >= 0 ? 1 : -1; const rx = -Math.cos(r.hd), rz = Math.sin(r.hd); if (V.sparks) V.sparks(r.x + rx * sd * 1.05, r.y + 0.45, r.z + rz * sd * 1.05, -Math.sin(r.hd), -Math.cos(r.hd), Math.min(22, 6 + Math.round(r.wallHit))); } }
-          if (r.landed > 3 && r.tick - (run.lastLand || 0) > 10) { run.lastLand = r.tick; V.puff(r.x, r.y + 0.3, r.z, "#dddddd", 6, 3, 1, 1.2); r.landed = 0; }
+          if (tr.chemin) { if (r.landEvt === r.tick) { const k = clamp(r.landed / 9, 0.25, 1); thud(k); V.shake(0.1 + 0.32 * k); for (let q = 0; q < 6; q++) V.puff(r.x + (Math.random() - 0.5) * 2.2, r.y + 0.2, r.z + (Math.random() - 0.5) * 2.2, tr.zones[tr.zn[Math.max(0, Math.min(tr.n - 1, Math.round(r.idx)))]].id === "neige" ? "#eef4fa" : "#8a7050", 1, 3.2, 1.3, 1.5); r.landed = 0; } else if (r.bumpEvt === r.tick && r.tick - (run.lastBp || 0) > 9) { run.lastBp = r.tick; thud(0.16 + 0.4 * r.bumpK); V.shake(0.05 + 0.12 * r.bumpK); } if (r.onSurf === 7 && run.wasS !== 7) Kit.sound.noise(0.35, 0.12, 0, 1800); if (r.onSurf === 9 && run.wasS !== 9) Kit.sound.noise(0.22, 0.09, 0, 420); run.wasS = r.onSurf; }
+          if (!tr.chemin && r.landed > 3 && r.tick - (run.lastLand || 0) > 10) { run.lastLand = r.tick; V.puff(r.x, r.y + 0.3, r.z, "#dddddd", 6, 3, 1, 1.2); r.landed = 0; }
           if (r.launchEvt === r.tick) { const lr = r.launchRes; if (lr === 2) setBanner("Départ parfait", "Gros turbo", 1400); else if (lr === 1) setBanner("Bon départ", "Petit turbo", 1200); else if (lr === -1) setBanner("Moteur calé", "Ne tiens pas la touche avant le vert", 1400); else setBanner("Départ tardif", "Appuie plus tôt", 1000); }
           if (r.boostEvt === r.tick) { Kit.sound.tone(380, 0.3, "sawtooth", 0.07, 0, 900); V.shake(0.15); }
           if (r.lastResetTick === r.tick) { V.resetFollow(); setBanner("Retour au point de contrôle", null, 900); }
@@ -261,12 +270,14 @@
       const r = myRun; const car = V.ensureCar("me", run.car, hexOf(cm ? cm.color : 0), false, null);
       const inp = G.keys; const steer = ((inp.arrowright || G.touch.right) ? 1 : 0) - ((inp.arrowleft || G.touch.left) ? 1 : 0);
       const fx = Math.sin(r.hd), fz = Math.cos(r.hd); const vf = r.vx * fx + r.vz * fz, vl = r.vx * -Math.cos(r.hd) + r.vz * Math.sin(r.hd);
-      V.setCarState("me", { x: r.x, y: r.y, z: r.z, h: r.hd, p: r.pitch, a: r.rail ? 2 : r.air ? 1 : 0, i: r.idx, b: r.boostT > 0, speed: vf, steer: -r.steerV, skid: Math.abs(vl) > 4 && !r.air ? 1 : 0, dt: run.done ? 0 : r.drTier, dr: r.draft }, false);
+      V.setCarState("me", { x: r.x, y: tr.chemin ? CA.visY(r) : r.y, z: r.z, h: r.hd, p: r.pitch, r: tr.chemin ? r.roll : null, sf: r.onSurf, sk: r.shakeK, a: r.rail ? 2 : r.air ? 1 : 0, i: r.idx, b: r.boostT > 0, speed: vf, steer: -r.steerV, skid: Math.abs(vl) > 4 && !r.air ? 1 : 0, dt: run.done ? 0 : r.drTier, dr: r.draft }, false);
       car.skidCol = r.onSurf === 1 ? "#a07a50" : r.onSurf === 2 ? "#e0f4ff" : r.onSurf === 6 ? "#e8d4a0" : r.onSurf === 7 ? "#cfe6f2" : G.track && G.track.rally ? "#b8a888" : "#dddddd";
-      engineSkid(!r.air && !run.done ? Math.max(Math.abs(vl) > 4 ? Math.min(1, (Math.abs(vl) - 3) / 8) : 0, (r.scrub || 0) > 0.05 ? Math.min(1, 0.3 + r.scrub * 0.5) : 0, r.drTier > 0 ? 0.5 : 0) : 0);
+      if (tr.chemin) { const v = Math.abs(vf), sl = Math.min(1, Math.abs(vl) / 9); groundNoise(r.air || run.done ? 0 : Math.min(0.2, v * 0.0038 + sl * 0.09), r.onSurf === 9 || r.onSurf === 7 ? 420 : r.onSurf === 8 ? 1500 : r.onSurf === 10 ? 620 : 900 + sl * 500); }
+      engineSkid((tr.chemin ? 0 : 1) * (!r.air && !run.done ? Math.max(Math.abs(vl) > 4 ? Math.min(1, (Math.abs(vl) - 3) / 8) : 0, (r.scrub || 0) > 0.05 ? Math.min(1, 0.3 + r.scrub * 0.5) : 0, r.drTier > 0 ? 0.5 : 0) : 0));
     } else if (cm && (s.phase === "garage" || s.phase === "race" || myTurnActive())) {
       V.ensureCar("me", cm.car, hexOf(cm.color), false, null); V.setCarState("me", gridPose(isChrono(G.mode) ? (G.slots[myId()] || 0) : 0), true);
     } else V.hideCar("me");
+    if (!run || run.done) groundNoise(0);
     // caméra
     const spectating = s.phase === "turns" && s.turn && s.turn.pid !== myId();
     updateSpec(s, run);
@@ -360,7 +371,7 @@
       if (vn < -3 && t - (run.lastBump || 0) > 250) { run.lastBump = t; V.shake(Math.min(0.5, -vn * 0.03)); Kit.sound.noise(0.1, 0.07, 0, 700); }
     });
   }
-  const gridPose = (slot) => { const st = G.track.start; return { x: st.x - Math.cos(st.h) * slot, y: st.y, z: st.z + Math.sin(st.h) * slot, h: st.h, p: 0, a: 0, b: 0, speed: 0 }; };
+  const gridPose = (slot) => { const st = G.track.start; const gy = G.track.chemin && window.ZoomChemin ? ZoomChemin.ground(G.track, st.idx, slot, st.x - Math.cos(st.h) * slot, st.z + Math.sin(st.h) * slot) : st.y; return { x: st.x - Math.cos(st.h) * slot, y: gy, z: st.z + Math.sin(st.h) * slot, h: st.h, p: 0, a: 0, b: 0, speed: 0 }; };
   function onTurnEnd(m) {
     const nm = nameOf(m.pid);
     if (m.role === "open") feed(nm + " pose " + (m.time != null ? fmtS(m.time) : "aucun temps"));
@@ -456,7 +467,7 @@
     if (g.dataset.key === gkey && g.firstChild) { const t = $("#gar-secs"); if (t) t.textContent = carWho() + " · départ dans " + secs + " s"; return; }
     const oldCars = g.querySelector(".cars"); const keepScroll = oldCars ? oldCars.scrollLeft : -1; g.dataset.key = gkey; g.innerHTML = "";
     const B = TR.BIOMES[G.track.biome];
-    g.appendChild(el("div", { class: "garage__info" }, [G.stage ? el("span", { class: "pill pill--stage", text: "🚴 Étape " + (G.stage.i + 1) + " sur " + G.stage.n + " · " + G.stage.icon + " " + G.stage.name + " · voiture " + (G.stage.car === "imposee" ? "imposée" : "libre") }) : null, G.survie ? el("span", { class: "pill pill--stage", text: "🪦 Survie · le dernier à chaque point de contrôle est éliminé" }) : null, el("b", { text: B.icon + " " + G.track.name }), el("span", { class: "small", text: B.name + (B.identity ? " (" + B.identity.toLowerCase() + ")" : "") + " · " + Math.round(G.track.length) + " m · environ " + Math.round(G.track.length / 27) + " s de conduite" + (G.author ? " · temps de l'auteur " + fmtS(G.author) : "") })].concat(G.track.drawn && G.track.drawn.length ? [el("span", { class: "small", style: { display: "block" }, text: "Tiré au sort pour cette course, " + G.track.drawn.join(", ") })] : [])));
+    g.appendChild(el("div", { class: "garage__info" }, [G.stage ? el("span", { class: "pill pill--stage", text: "🚴 Étape " + (G.stage.i + 1) + " sur " + G.stage.n + " · " + G.stage.icon + " " + G.stage.name + " · voiture " + (G.stage.car === "imposee" ? "imposée" : "libre") }) : null, G.survie ? el("span", { class: "pill pill--stage", text: "🪦 Survie · le dernier à chaque point de contrôle est éliminé" }) : null, el("b", { text: B.icon + " " + G.track.name }), el("span", { class: "small", text: (G.track.chemin ? G.track.zones.map((z) => TR.BIOMES[z.id].name).join(", ") : B.name + (B.identity ? " (" + B.identity.toLowerCase() + ")" : "")) + " · " + Math.round(G.track.length) + " m · environ " + Math.round(G.track.length / 27) + " s de conduite" + (G.author ? " · temps de l'auteur " + fmtS(G.author) : "") })].concat(G.track.drawn && G.track.drawn.length ? [el("span", { class: "small", style: { display: "block" }, text: "Tiré au sort pour cette course, " + G.track.drawn.join(", ") })] : [])));
     const cmode = CM || "winner"; const canPick = cmode === "own" || (cmode === "winner" && s.chooser === myId()); const cards = el("div", { class: "cars" + (canPick ? "" : " cars--locked") });
     CA.orderFor(G.track && G.track.rally ? "rallye" : "circuit").forEach((id) => {
       const c = CA.CARS[id]; const on = G.carId === id; const bar = (v) => el("i", { style: { width: Math.round(clamp(v, 0.08, 1) * 80) + "px" } });
@@ -464,7 +475,7 @@
         el("b", {}, [el("span", { class: "ic", text: c.icon }), c.name + (c.role ? " · " + c.role : "")]), el("p", { class: "trait", text: c.trait || "" }), el("p", { text: c.desc }),
         el("div", { class: "stat" }, [el("span", { text: "Vitesse de pointe" }), bar((c.vmax - 30) / 30)]), el("div", { class: "stat" }, [el("span", { text: "Vitesse en virage" }), bar((c.aLat - 15) / 25)]), el("div", { class: "stat" }, [el("span", { text: "Accélération" }), bar((c.acc * (c.accPow ? 1.15 : 1)) / 31)]),
         el("div", { class: "stat" }, [el("span", { text: "Adhérence" }), bar(c.grip / 7.6)]), el("div", { class: "stat" }, [el("span", { text: "Maniabilité" }), bar(c.turn / 3)]),
-        el("div", { class: "stat" }, [el("span", { text: "Turbo de dérapage" }), bar(c.drift / 1.4)]), el("div", { class: "stat" }, [el("span", { text: "Solidité aux chocs" }), bar(1.25 - c.wall * 0.75)]), el("div", { class: "stat" }, [el("span", { text: "Poids" }), bar(c.mass / 2.2)]),
+        el("div", { class: "stat" }, [el("span", { text: c.sus ? "Suspension" : "Turbo de dérapage" }), bar(c.sus ? c.sus.T / 0.5 : c.drift / 1.4)]), el("div", { class: "stat" }, [el("span", { text: "Solidité aux chocs" }), bar(1.25 - c.wall * 0.75)]), el("div", { class: "stat" }, [el("span", { text: "Poids" }), bar(c.mass / 2.2)]),
       ]));
     });
     g.appendChild(cards); if (keepScroll >= 0) { cards.scrollLeft = keepScroll; requestAnimationFrame(() => { cards.scrollLeft = keepScroll; }); }
@@ -700,7 +711,7 @@
   }
 
   function elementsText(t) {
-    const st = t.stats || {}; const parts = []; const pl = (n, a, b) => n + " " + (n > 1 ? b : a);
+    const st = t.stats || {}; const parts = []; if (t.chemin) { const P2 = (n, a, b) => n + " " + (n > 1 ? b : a); const q = []; if (st.crests) q.push(P2(st.crests, "bosse à sauter", "bosses à sauter")); if (st.logs) q.push(P2(st.logs, "tronc en travers", "troncs en travers")); const isl = t.props.filter((p) => p[6] === 1).length; if (isl) q.push(P2(isl, "obstacle sur la piste", "obstacles sur la piste")); const mu = t.surf.filter((v, i) => v === 9 && t.surf[i - 1] !== 9).length; if (mu) q.push(P2(mu, "fosse de boue", "fosses de boue")); if (st.fords) q.push(P2(st.fords, "ruisseau", "ruisseaux")); const dy = Math.round(Math.max.apply(null, t.y) - Math.min.apply(null, t.y)); return "De bout en bout, " + t.zones.map((z) => TR.BIOMES[z.id].name.toLowerCase()).join(", puis ") + ". " + dy + " m de dénivelé" + (q.length ? ", " + q.join(", ") : "") + "."; } const pl = (n, a, b) => n + " " + (n > 1 ? b : a);
     if (st.loops) parts.push(pl(st.loops, "looping", "loopings")); if (st.rolls) parts.push(pl(st.rolls, "vrille", "vrilles")); if (st.walls) parts.push(pl(st.walls, "mur à grimper", "murs à grimper")); if (st.ceilings) parts.push(pl(st.ceilings, "plafond", "plafonds"));
     if (st.gaps) parts.push(pl(st.gaps, "trou à sauter", "trous à sauter")); if (st.steep) parts.push(pl(st.steep, "côte raide", "côtes raides")); if (st.bridges) parts.push(pl(st.bridges, "pont sans rebord", "ponts sans rebord")); if (st.necks) parts.push(pl(st.necks, "passage étroit ou large", "passages étroits ou larges")); if (st.obstacles) parts.push(pl(st.obstacles, "série d'obstacles", "séries d'obstacles"));
     if (st.forks) parts.push(pl(st.forks, "embranchement", "embranchements")); if (st.cross) parts.push(pl(st.cross, "croisement sur deux niveaux", "croisements sur deux niveaux")); if (st.tunnels) parts.push(pl(st.tunnels, "tunnel", "tunnels")); if (st.movers) parts.push(pl(st.movers, "route qui bouge", "routes qui bougent")); if (st.tubes) parts.push(pl(st.tubes, "tube à l'envers", "tubes à l'envers")); if (st.rings) parts.push(pl(st.rings, "anneau turbo", "anneaux turbo")); if (st.doubles) parts.push(pl(st.doubles, "double saut", "doubles sauts")); if (st.plongeons) parts.push(pl(st.plongeons, "plongeon", "plongeons")); if (t.trace && t.trace.info && t.trace.info.crossings) parts.push(pl(t.trace.info.crossings, "pont où la route se croise", "ponts où la route se croise")); if (st.banks) parts.push(pl(st.banks, "virage relevé", "virages relevés")); if (st.xings) parts.push(pl(st.xings, "carrefour à niveau", "carrefours à niveau")); if (st.cuts) parts.push(pl(st.cuts, "raccourci par les airs", "raccourcis par les airs")); if (st.verge > 40) parts.push(Math.round(st.verge) + " m de bas-côtés sans barrière");
@@ -793,11 +804,11 @@
     const cv = el("canvas", { width: 340, height: 340, style: { width: "170px", height: "170px", borderRadius: "12px", background: "#14172b", flex: "none" } });
     const jumps = t.flags.filter((f) => f & 2).length, boosts = (() => { let c = 0, p = false; for (let i = 0; i < t.n; i++) { const b = !!(t.flags[i] & 1); if (b && !p) c++; p = b; } return c; })();
     const info = el("div", { style: { flex: 1, minWidth: "140px" } }, [
-      el("div", { class: "meta", text: B.icon + " " + t.name }), el("p", { class: "small", text: (t.rally ? "Rallye · " : "") + B.name + " · " + Math.round(t.length) + " m · environ " + Math.round(t.length / 27) + " s de conduite" }),
+      el("div", { class: "meta", text: B.icon + " " + t.name }), el("p", { class: "small", text: (t.rally ? "Rallye" : B.name) + " · " + Math.round(t.length) + " m · environ " + Math.round(t.length / 27) + " s de conduite" }),
       t.drawn && t.drawn.length ? el("p", { class: "small", text: "Tiré au sort pour cette course, " + t.drawn.join(", ") }) : null,
       el("p", { class: "small muted", text: elementsText(t) }),
-      el("p", { class: "small muted", text: (jumps ? jumps + " bosse" + (jumps > 1 ? "s" : "") + " à sauter. " : "") + (boosts ? boosts + " tapis turbo. " : "") + (t.surf.some((v) => v === 2) ? (TR.BIOMES[t.biome] && TR.BIOMES[t.biome].iceName ? "Des flaques. " : "De la glace. ") : "") + (t.surf.some((v) => v === 1) ? "De la terre. " : "") + (t.surf.some((v) => v === 4) ? "Un sol collant. " : "") + (t.surf.some((v) => v === 7) ? "Un gué à traverser. " : "") }),
-      el("p", { class: "small muted", text: seeded ? "Parcours fixé par la graine " + seed + (s.rounds > 1 ? ". Course " + (idx + 1) + " sur " + s.rounds + "." : ".") : "Simple aperçu d'un circuit possible. Fixe la graine pour jouer exactement celui-ci." }),
+      t.chemin ? null : el("p", { class: "small muted", text: (jumps ? jumps + " bosse" + (jumps > 1 ? "s" : "") + " à sauter. " : "") + (boosts ? boosts + " tapis turbo. " : "") + (t.surf.some((v) => v === 2) ? (TR.BIOMES[t.biome] && TR.BIOMES[t.biome].iceName ? "Des flaques. " : "De la glace. ") : "") + (t.surf.some((v) => v === 1) ? "De la terre. " : "") + (t.surf.some((v) => v === 4) ? "Un sol collant. " : "") + (t.surf.some((v) => v === 7) ? "Un gué à traverser. " : "") }),
+      el("p", { class: "small muted", text: seeded ? "Parcours fixé par la graine " + seed + (s.rounds > 1 ? ". Course " + (idx + 1) + " sur " + s.rounds + "." : ".") : (t.chemin ? "Simple aperçu d'un parcours possible. " : "Simple aperçu d'un circuit possible. ") + "Fixe la graine pour jouer exactement celui-ci." }),
       el("div", { class: "row" }, [
         seeded && s.rounds > 1 ? el("button", { class: "btn btn--small btn--ghost", text: "◀", onclick: () => { G.prev.idx = (idx + s.rounds - 1) % s.rounds; renderPreview(box, Kit.room); } }) : null,
         seeded && s.rounds > 1 ? el("button", { class: "btn btn--small btn--ghost", text: "▶", onclick: () => { G.prev.idx = (idx + 1) % s.rounds; renderPreview(box, Kit.room); } }) : null,
@@ -808,7 +819,7 @@
       ]),
       host ? el("div", { class: "row", style: { marginTop: "0.4rem" } }, [el("button", { class: "btn btn--small btn--accent", text: "✏️ Dessiner mon circuit", onclick: openEditor })]) : null,
     ]);
-    box.appendChild(el("div", { class: "lobby-prev" }, [el("h3", { text: "Aperçu du circuit" }), el("div", { style: { display: "flex", gap: "0.8rem", flexWrap: "wrap", marginTop: "0.4rem" } }, [cv, info])]));
+    box.appendChild(el("div", { class: "lobby-prev" }, [el("h3", { text: t.chemin ? "Aperçu du parcours" : "Aperçu du circuit" }), el("div", { style: { display: "flex", gap: "0.8rem", flexWrap: "wrap", marginTop: "0.4rem" } }, [cv, info])]));
     drawMap(cv, t, { lw: 6, pad: 14 });
   }
 
@@ -850,6 +861,7 @@
       { title: "Embranchements et bas-côtés", text: "Quand la route se sépare, choisis ta voie avant le butoir jaune et noir. La voie courte cache toujours un piège. Sur les bas-côtés sans barrière, sortir de la route freine fort et fait glisser." },
       { title: "Suivre les autres et revoir les courses", text: "En chrono, une fois ta course finie, les flèches gauche et droite changent le pilote suivi par la caméra. À la fin de la partie, chaque course peut être revue en replay, avec la caméra poursuite ou une caméra télé." },
       { title: "Les sols", text: "Le bitume accroche, la terre un peu moins, la glace très peu, et le sol collant ralentit. Les bas-côtés de sable, d'herbe ou de neige freinent fort. Chaque voiture réagit différemment." },
+      { title: "Le rallye", text: "Ici pas de route ni de barrière, une piste usée dans un vrai paysage. Le poids de la voiture passe d'une roue à l'autre. Au creux d'une bosse les pneus accrochent, au sommet ils ne tiennent plus et en l'air la voiture ne tourne pas, alors place-toi avant de décoller. La boue et l'eau freinent, contourne-les quand tu peux. Sortir de la piste ralentit de plus en plus, et les arbres ne pardonnent pas. Terrier et Mammouth avalent les trous, Puce et Panthère sont plus vives mais plus sèches." },
       { title: "Les décors", text: "Néon a des sauts planants et des anneaux turbo. Mégapole retourne la voiture dans des tubes. Usine fait bouger la route. Fête foraine croise ses routes et plonge. Volcan borde la route de lave qui freine. Fonds marins allège la gravité et pousse sur le côté avec ses courants." },
       { title: "Les points", text: "En essence, la voiture qui détient le record à la fin gagne 3 points, et celle qui l'a détenu juste avant 1 point. En chrono, les points dépendent du classement des meilleurs temps." },
     ],

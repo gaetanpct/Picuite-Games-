@@ -6,6 +6,7 @@
 const Track = require("./public/game/track.js");
 const Car = require("./public/game/car.js");
 const Rules = require("./public/game/rules.js");
+const Chemin = require("./public/game/chemin.js");
 const Bot = require("./zoom-bot.js");
 const Com = require("./zoom-com.js");
 
@@ -91,6 +92,8 @@ function startRound(room) {
   { const host = room.players.find((p) => p.token === room.hostToken); const lw = g.lastWinner && room.players.find((p) => p.id === g.lastWinner && !p.left); g.chooser = lw ? lw.id : (host ? host.id : room.players[0].id); }
   g.track = Rules.trackFor(s, g.baseSeed, g.roundIdx); g.track.crashK = Rules.crashK(s, g.baseSeed, g.roundIdx); g.author = 0;
   g.trackMsg = Object.assign({}, g.track); delete g.trackMsg.spec;
+  // le rallye part en version compacte. Les objets solides sont refaits à l'identique chez chaque joueur
+  if (g.track.chemin) g.trackMsg = Chemin.pack(g.track);
   g.turn = null; g.record = null; g.results = null; g.raceEnd = 0;
   // quand le vainqueur de la dernière course est un pilote automatique, c'est lui qui choisit la voiture de tout le monde, d'après le prochain circuit
   if (Rules.carModeFor(s, g.roundIdx) === "random") g.car = carFor(room, null);
