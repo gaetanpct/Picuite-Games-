@@ -2,9 +2,9 @@
 // ZOOMALOU — Réglages (source unique)
 // ============================================================
 (function (root, factory) {
-  if (typeof module !== "undefined" && module.exports) module.exports = factory(require("./track.js"), require("./car.js"), require("./chemin.js"));
-  else root.ZoomRules = factory(root.ZoomTrack, root.ZoomCar, root.ZoomChemin);
-})(typeof window !== "undefined" ? window : globalThis, function (Track, Car, Chemin) {
+  if (typeof module !== "undefined" && module.exports) module.exports = factory(require("./track.js"), require("./car.js"), require("./chemin.js"), require("./piste.js"));
+  else root.ZoomRules = factory(root.ZoomTrack, root.ZoomCar, root.ZoomChemin, root.ZoomPiste);
+})(typeof window !== "undefined" ? window : globalThis, function (Track, Car, Chemin, Piste) {
   // réglages supprimés de l'écran, ils gardent une valeur fixe
   const FIXED = { format: "libre", stages: 4, survie: false, roundTime: 0, refTries: 1, giveUp: "elimine", garage: 10, biomeOrder: "hasard", ghost: true, others: true, verify: "replay" };
   const BIOME_OPTIONS = Track.BIOME_IDS.map((id) => ({ value: id, label: Track.BIOMES[id].name, icon: Track.BIOMES[id].icon }));
@@ -12,8 +12,8 @@
   const FEATURE_OPTIONS = [
     { value: "boosts", label: "Tapis turbo", icon: "⏩", desc: "Des tapis orange qui donnent un coup d'accélérateur, et parfois des super turbos violets, plus courts et bien plus forts." },
     { value: "jumps", label: "Bosses et sauts", icon: "🦘", desc: "Des bosses qui font décoller la voiture. Attention à l'atterrissage." },
-    { value: "gaps", label: "Trous à sauter", icon: "🕳️", desc: "Un trou dans la route à franchir en l'air, parfois deux à la suite, parfois avec une réception bien plus bas ou plus haut. Le tremplin est calculé pour que ce soit toujours possible, même avec la voiture la plus lente." },
-    { value: "steep", label: "Côtes et descentes raides", icon: "⛰️", desc: "Des montées très pentues où il faut de l'élan, et des descentes qui lancent la voiture." },
+    { value: "gaps", label: "Trous à sauter", icon: "🕳️", desc: "Un trou dans la route à franchir en l'air, et de temps en temps un tremplin géant. Le tremplin est calculé pour que ce soit toujours possible, même avec la voiture la plus lente." },
+    { value: "steep", label: "Côtes et descentes raides", icon: "⛰️", desc: "Des montées très pentues où il faut de l'élan, des descentes qui lancent la voiture, et des descentes géantes du haut d'une tour." },
     { value: "obstacles", label: "Obstacles", icon: "🧱", desc: "Rochers, plots et barrières posés sur la route. Un passage est toujours laissé libre." },
     { value: "widths", label: "Route large ou étroite", icon: "↔️", desc: "La largeur change beaucoup, avec des goulots et de grandes arènes." },
     { value: "bridges", label: "Ponts sans rebord", icon: "🌉", desc: "Ponts droits, viaducs en courbe, passerelles très étroites et ponts ondulés, tous sans mur. Une sortie de route fait tomber la voiture." },
@@ -25,14 +25,14 @@
     { value: "verges", label: "Bas-côtés sans barrière", icon: "🌾", desc: "Des portions bordées de sable, d'herbe ou de neige au lieu d'un mur. Sortir de la route y freine beaucoup et fait glisser, une clôture basse arrête la voiture plus loin." },
     { value: "movers", label: "Routes qui bougent", icon: "〰️", desc: "Des portions de route qui ondulent en vagues ou basculent comme un plateau pendant la course. Prises au bon moment elles font sauter la voiture." },
     { value: "rings", label: "Anneaux turbo", icon: "⭕", desc: "Des anneaux à traverser, au sommet des sauts ou en portique sur la route. Passer dedans donne un gros turbo." },
-    { value: "mag", label: "Zones sans gravité", icon: "🌀", desc: "Looping, vrille, mur et plafond. La voiture reste collée à la route même la tête en bas. La route n'est jamais à l'envers ailleurs que dans ces zones." },
+    { value: "mag", label: "Loopings et vrilles", icon: "🌀", desc: "Looping, double looping, vrille, mur à la verticale, demi-tour la tête en bas et tubes. C'est l'élan qui tient la voiture. Trop lente, elle décroche, tombe et repart de la dernière porte. Une ligne d'élan précède toujours ces blocs." },
     { value: "surfaces", label: "Sols variés", icon: "🧊", desc: "Terre, glace ou matière collante selon le biome. L'adhérence change." },
   ];
   const fmtMult = (v) => v + " fois";
   const SCHEMA = [
     { category: "🏁 La partie", rules: [
       { id: "discipline", label: "Discipline", type: "cards", default: "circuit", options: [
-        { value: "circuit", label: "Circuit", icon: "🏎️", desc: "Pistes de bitume très larges, boucles, tubes, anneaux turbo et décors fous. Quatre voitures de course, Bolide, Toupie, Libellule et Volt." },
+        { value: "circuit", label: "Circuit", icon: "🏎️", desc: "De grands circuits en 3D avec loopings, vrilles, murs, tubes et tremplins géants, assemblés au hasard à chaque course. Quatre voitures de course, Bolide, Toupie, Libellule et Volt." },
         { value: "rallye", label: "Rallye", icon: "🏔️", desc: "En pleine nature, sans route ni barrière. Une piste usée à même le sol traverse forêts, prés, montagnes, falaises et neige. Bosses, boue, ruisseaux, troncs en travers et arbres au milieu du passage. Quatre voitures tout-terrain avec de vraies suspensions, Terrier, Mammouth, Puce et Panthère." },
       ], info: "Le rallye garde les mêmes modes de jeu et les mêmes points, mais ce n'est pas un circuit. C'est un seul long trajet dans un vrai paysage, avec ses collines et ses arbres. La piste suit le terrain. Les roues suivent chaque bosse, et quand elles quittent le sol la voiture ne tourne plus. De petits panneaux jaunes annoncent les virages très serrés." },
       { id: "rounds", label: "Nombre de courses", type: "range", min: 1, max: 12, step: 1, default: 5, info: "Chaque course se joue sur un nouveau circuit généré pour toi. À chaque course, chaque place rapporte un nombre de points différent. Le dernier en marque un, le premier en marque le plus, et un pilote sans temps ne marque rien." },
@@ -55,7 +55,7 @@
       { id: "rallyCarPool", label: "Voitures possibles au tirage", type: "multi", default: Car.RALLY_ORDER.slice(), options: Car.RALLY_ORDER.map((id) => ({ value: id, label: Car.CARS[id].icon + " " + Car.CARS[id].name })), showIf: { carMode: "random", discipline: "rallye" }, info: "Décoche les voitures que tu ne veux pas voir sortir. Le tirage se fait seulement parmi celles qui restent cochées. Si tu décoches tout, toutes les voitures reviennent." },
     ] },
     { category: "🛣️ Le circuit", rules: [
-      { id: "biomes", label: "Biomes possibles", type: "multi", default: Track.BIOME_IDS.slice(), options: BIOME_OPTIONS, showIf: { discipline: "circuit" }, info: "Coche les décors que tu veux croiser. Chaque décor change la façon de piloter. Néon fait planer la voiture entre ses anneaux turbo, Mégapole la retourne dans des tubes, Usine fait bouger la route, Fête foraine croise ses routes et plonge, Volcan borde la route de lave qui freine, Fonds marins allège la gravité et pousse sur le côté avec ses courants." },
+      { id: "biomes", label: "Biomes possibles", type: "multi", default: Track.BIOME_IDS.slice(), options: BIOME_OPTIONS, showIf: { discipline: "circuit" }, info: "Coche les décors que tu veux croiser. Chaque décor change la façon de piloter. Néon fait planer la voiture entre ses anneaux turbo, Mégapole file entre les tours, dans des tubes et sur des murs, Usine fait bouger la route, Fête foraine croise ses routes et plonge, Volcan borde la route de lave qui freine, Fonds marins allège la gravité et pousse sur le côté avec ses courants." },
       { id: "rallyBiomes", label: "Paysages traversés", type: "multi", default: Track.RALLY_BIOME_IDS.slice(), options: RALLY_BIOME_OPTIONS, showIf: { discipline: "rallye" }, info: "Le trajet passe d'un paysage à l'autre, dans un ordre tiré au hasard mais toujours logique. La forêt a ses racines, ses troncs, ses fosses de boue et ses arbres au milieu de la piste. La campagne est plus roulante, entre les prés et les meules. La montagne enchaîne les lacets, les rochers et les vraies montées. La falaise longe un vide, si tu tombes tu reviens à la dernière porte. La neige glisse et cache des plaques de glace. Décoche les paysages que tu ne veux pas croiser." },
       { id: "trackSize", label: "Longueur des circuits", type: "chips", default: 2, options: [{ value: 1, label: "Court" }, { value: 2, label: "Moyen" }, { value: 3, label: "Long" }, { value: 4, label: "Très long" }, { value: 5, label: "Géant" }], info: "Court fait environ 30 secondes de conduite, moyen environ 45, long environ 1 minute 15, très long environ 2 minutes, géant 3 minutes ou plus. Les circuits géants sont faits pour de vraies courses d'endurance." },
       { id: "difficulty", label: "Difficulté du circuit", type: "range", min: 1, max: 5, step: 1, default: 3, info: "La route reste large partout, comme dans un jeu de glisse technique. En facile elle est très large avec peu d'éléments et des virages doux. En moyen les virages se resserrent, il faut lever le pied ou toucher le frein pour les passer en glissade, et quelques passages étroits se placent ici ou là. En très très dur la route est un peu plus serrée, les enchaînements de virages sont plus sévères, avec des corniches sans rebord et beaucoup d'éléments. Les passages étroits tombent au hasard, chaque course est différente. En rallye, plus c'est difficile plus la piste est étroite, plus les virages se referment et plus il y a de bosses, de troncs et de boue." },
@@ -145,7 +145,7 @@
     if (s.trace && index === 0) { spec.trace = s.trace; spec.seed = "trace" + (s.seed || "") + s.trace.p.length; }
     // le rallye a son propre générateur, une route qui traverse plusieurs zones. Les circuits gardent le leur
     if (spec.rally) spec.zones = (s.rallyBiomes || []).slice();
-    const tr = spec.rally && !spec.trace ? Chemin.generate(spec) : Track.generate(spec);
+    const tr = spec.rally ? Chemin.generate(spec) : Piste.generate(spec);
     tr.drawn = pp.drawn.slice(); if (s.crashRnd) tr.drawn.push(RND_LABEL.crash[crashKey(s, baseSeed, index)]);
     if (st) tr.stage = st;
     return tr;

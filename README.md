@@ -3663,3 +3663,99 @@ Deadlight
 - zoomalou/public/js/render.js, modifié.
 - zoomalou/zoom-game.js, modifié.
 - Rien à supprimer.
+
+## Cent huitième mise à jour, le mode course de Zoomalou refait en 3D avec du poids, et le rallye débloqué
+
+### Ce qui change
+
+**Le rallye qui ne démarrait pas**
+
+- L'écran bloqué (pas de sol, pas de voiture, chrono vide, robots qui avancent sur le plan) a été reproduit à l'identique en laissant d'anciens zoomalou/public/js/render.js et zoomalou/public/game/car.js avec le reste de la version 107. Le site tournait donc avec un mélange d'anciens et de nouveaux fichiers. La version 107 complète fonctionne.
+- Cette livraison reprend tous les fichiers de la version 107 en plus des nouveaux, pour remettre tout le monde d'accord.
+- Le serveur compare maintenant les fichiers de Zoomalou à la liste zoomalou/fichiers.json. S'il en manque un ou s'il est resté ancien, un bandeau rouge en haut du jeu donne son nom.
+- La page demande chaque script avec l'empreinte de la version, le navigateur ne peut plus en garder un ancien.
+- Un circuit dessiné à la souris marche vraiment en rallye. La version 107 l'annonçait, mais le jeu passait encore par l'ancien générateur.
+
+**Les circuits du mode course**
+
+- Nouveau générateur en 3D, zoomalou/public/game/piste.js. La route est un ruban posé dans l'espace, assemblé bloc par bloc, toujours au hasard.
+- Grands blocs. Looping, double looping, vrille, mur à la verticale, demi-tour la tête en bas, tremplin géant, virage très relevé, descente géante, tube et spirale. Chaque circuit a au moins une figure la tête en bas quand l'option est cochée et qu'il y a la place.
+- Une ligne d'élan et une porte précèdent les blocs qui demandent de la vitesse.
+- Virages plus serrés, pneus moins collants, chocs contre les murs plus coûteux.
+- Le circuit dessiné reste possible en course, sans grands blocs.
+
+**Le poids**
+
+- La pesanteur tire toujours vers le bas. Au creux la voiture s'écrase et accroche plus, sur une crête elle s'allège et décolle.
+- Dans un looping c'est l'élan qui tient la voiture. Trop lente, elle décroche, tombe et repart de la dernière porte.
+- Dans les figures la route guide la voiture, il suffit de se placer et de garder le pied dedans.
+- La caisse bouge sur ses suspensions, avec bruit, secousse, poussière et étincelles aux réceptions.
+
+**L'image**
+
+- Nouveau moteur d'image pour le mode course, zoomalou/public/js/piste3d.js et zoomalou/public/js/mondes.js. Route, structures, ciel, lumière et ombres refaits pour Mégapole, Volcan, Fonds marins, Néon, Usine et Fête foraine.
+- Si l'ordinateur peine, la définition baisse par paliers pour rester fluide, sauf en qualité haute.
+
+**Les robots**
+
+- Nouvelle conduite pour les circuits. Trajectoire calculée sur toute la largeur, vitesse de virage selon le poids, élan gardé avant les figures, choix des voies, évitement des obstacles.
+- Niveaux recalés. Sur un circuit moyen, environ 58 secondes pour le Pilote du dimanche, 44 pour l'Habitué, 38 pour le Champion, et une à deux secondes de moins pour le Prodige.
+- Les quatre voitures sont rééquilibrées sur les nouveaux blocs, en circuit seulement.
+
+### Mesuré
+
+- Dernier passage, 432 courses de robots sur les trois premiers niveaux et les cinq longueurs, toutes terminées, et le même temps au centième quand on rejoue leurs commandes.
+- Les quatre voitures se tiennent en environ une seconde sur un circuit moyen au niveau Champion.
+- Les figures essayées sans toucher au volant, de 40 à 70 mètres par seconde, passent toutes. Un looping abordé à 22 mètres par seconde fait tomber la voiture.
+- Rallye comparé à la version 107 sur 8 parcours, routes et temps identiques.
+- Parties complètes dans le navigateur en chrono et en contact, jusqu'à 8 voitures, plus le replay et la caméra télé. Le rallye a été lancé et conduit dans les trois modes.
+- Coût d'une image de Mégapole comparable à la version 107 sur la machine de test, sans carte graphique.
+
+### Non vérifié
+
+- La cause exacte du mélange de fichiers sur le site, dépôt incomplet ou autre.
+- La fluidité sur un vrai ordinateur portable.
+- Les sensations de conduite d'un humain au clavier.
+- Une partie d'essence en circuit menée jusqu'au bout dans le navigateur.
+- Une partie à plusieurs personnes réelles sur Render.
+
+### Libertés prises
+
+- Les circuits sont environ 40 pour cent plus longs qu'avant à réglage égal, pour laisser la place aux grands blocs.
+- Les grands blocs ont chacun leur couleur, sur la route et sur le plan du circuit.
+- Marques inventées sur les panneaux publicitaires.
+- La route aide au placement dans les figures.
+- L'option Zones sans gravité s'appelle maintenant Loopings et vrilles, puisque la pesanteur agit partout.
+- Contrôle de mise à jour incomplète ajouté, avec son bandeau.
+
+### Pour la prochaine livraison
+
+- Lancer node zoomalou/empreintes.js avec le numéro de version juste avant de préparer le ZIP, dès qu'un fichier de Zoomalou change. Sinon le bandeau s'afficherait à tort.
+
+### Ce qu'il faut déposer sur GitHub
+
+- README.md, modifié.
+- deadlight/public/js/bike.js, repris de la version 107, sans changement.
+- zoomalou/empreintes.js, nouveau.
+- zoomalou/fichiers.json, nouveau.
+- zoomalou/public/assets/CREDITS.txt, repris de la version 107, sans changement.
+- zoomalou/public/assets/nature/ecorces.webp, repris de la version 107, sans changement.
+- zoomalou/public/assets/nature/feuilles.webp, repris de la version 107, sans changement.
+- zoomalou/public/assets/nature/reliefs.webp, repris de la version 107, sans changement.
+- zoomalou/public/assets/nature/sols.webp, repris de la version 107, sans changement.
+- zoomalou/public/game/car.js, modifié.
+- zoomalou/public/game/chemin.js, repris de la version 107, sans changement.
+- zoomalou/public/game/piste.js, nouveau.
+- zoomalou/public/game/rules.js, modifié.
+- zoomalou/public/game/track.js, repris de la version 107, sans changement.
+- zoomalou/public/index.html, modifié.
+- zoomalou/public/js/chemin3d.js, repris de la version 107, sans changement.
+- zoomalou/public/js/game.js, modifié.
+- zoomalou/public/js/models.js, repris de la version 107, sans changement.
+- zoomalou/public/js/mondes.js, nouveau.
+- zoomalou/public/js/piste3d.js, nouveau.
+- zoomalou/public/js/render.js, modifié.
+- zoomalou/server.js, modifié.
+- zoomalou/zoom-bot.js, modifié.
+- zoomalou/zoom-game.js, modifié.
+- Rien à supprimer.
