@@ -98,7 +98,7 @@
         float sl = H * along - vWorld.y; float b = 1.0 - smoothstep(0.0, 0.32, abs(sl)); add += uAcc * b * 1.1; col *= 0.7;
         float bt = 1.0 - smoothstep(0.0, 0.25, vWorld.y); add += uAcc * bt * 0.6;
       }
-      col += add; col = mix(col, uFogC, fogK()); gl_FragColor = vec4(col, 1.0);
+      col = col * 0.8 + add * 0.62; col = mix(col, uFogC, fogK()); gl_FragColor = vec4(col, 1.0);
     }`;
   // ---------------------------------------------------------------- le sol
   const FLOOR_VS = `${G.FOG_VS_DECL} void main(){ ${G.FOG_VS_BODY} gl_Position = projectionMatrix * viewMatrix * wp; }`;
@@ -116,9 +116,10 @@
       vec3 base = uFloor * (0.7 + 0.6 * hash21(floor(p / 20.0))) * mix(1.0, 0.72 + 0.56 * grain, near * (1.0 - puddle)); base *= 1.0 - 0.3 * shore;
       float fadeN = exp(-vDist * 0.0042); float fadeF = exp(-vDist * 0.0018);
       float minor = max(lineAA(p.x / 5.0, 1.0), lineAA(p.y / 5.0, 1.0)); float major = max(lineAA(p.x / 20.0, 1.6), lineAA(p.y / 20.0, 1.6));
-      vec3 col = base; col += uGrid * minor * 0.13 * fadeN; col += uGrid2 * major * 0.7 * fadeF;
-      float dd = length(p - uFocus.xz); float pool = exp(-dd * 0.032); col += (uAcc * 0.05 + uGrid * 0.05 * minor + uGrid2 * 0.2 * major) * pool;
-      col *= 1.0 - ao * 0.8; col += gl;
+      // le sol reste sombre et sa grille discrète, ce sont les motos et leurs murs qui doivent briller
+      base *= 0.62; vec3 g1 = uGrid * uGrid, g2 = uGrid2 * uGrid2; vec3 col = base; col += g1 * minor * 0.045 * fadeN; col += g2 * major * 0.15 * fadeF;
+      float dd = length(p - uFocus.xz); float pool = exp(-dd * 0.032); col += (uAcc * 0.02 + g1 * 0.03 * minor + g2 * 0.07 * major) * pool;
+      col *= 1.0 - ao * 0.8; col += gl * 0.5;
       if (uReflK > 0.002) {
         // sol mouillé, la reflexion du decor est plus forte quand on regarde le sol de biais, plus faible sur les joints de la grille et sur les dalles les plus rugueuses
         vec4 rc = uReflM * vec4(p.x, 0.0, p.y, 1.0); vec2 ru = rc.xy / rc.w; vec2 rip = vec2(sin(p.x * 2.1 + uTime * 1.7 + pn * 20.0), cos(p.y * 2.3 - uTime * 1.4 + pn * 17.0)) * 0.0011 * puddle * near; ru += rip + gr * 0.011 * (1.0 - puddle);
@@ -128,7 +129,7 @@
         vec3 rf = texture2D(tRefl, ru).rgb * 0.34 + (texture2D(tRefl, ru + vec2(bl, 0.0)).rgb + texture2D(tRefl, ru - vec2(bl, 0.0)).rgb) * 0.17 + (texture2D(tRefl, ru + vec2(0.0, bl * 1.7)).rgb + texture2D(tRefl, ru - vec2(0.0, bl * 1.7)).rgb) * 0.16;
         float k = fres * wet * uReflK * mix(0.55, 1.0, step(0.0, ed)) * (1.0 - 0.5 * smoothstep(60.0, 480.0, vDist)); col = col * (1.0 - 0.3 * k) + min(rf, vec3(0.8)) * k * 0.85;
       }
-      float band = 1.0 - smoothstep(0.0, 1.6, ed); float haz = step(0.5, fract((p.x + p.y) / 5.0)) * (1.0 - smoothstep(3.0, 9.0, ed)) * step(1.6, ed); col += uEdge * (band * 1.1 + haz * 0.2) * step(0.0, ed);
+      float band = 1.0 - smoothstep(0.0, 1.6, ed); float haz = step(0.5, fract((p.x + p.y) / 5.0)) * (1.0 - smoothstep(3.0, 9.0, ed)) * step(1.6, ed); col += uEdge * (band * 0.95 + haz * 0.09) * step(0.0, ed);
       vec3 outside = base * 0.35 + uGrid * minor * 0.03 * fadeN + uGrid2 * major * 0.08 * fadeF; col = mix(outside, col, inside);
       col = mix(col, uFogC, fogK()); gl_FragColor = vec4(col, 1.0);
     }`;

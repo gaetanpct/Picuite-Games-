@@ -58,7 +58,7 @@
       { id: "biomes", label: "Biomes possibles", type: "multi", default: Track.BIOME_IDS.slice(), options: BIOME_OPTIONS, showIf: { discipline: "circuit" }, info: "Coche les décors que tu veux croiser. Chaque décor change la façon de piloter. Néon fait planer la voiture entre ses anneaux turbo, Mégapole file entre les tours, dans des tubes et sur des murs, Usine fait bouger la route, Fête foraine croise ses routes et plonge, Volcan borde la route de lave qui freine, Fonds marins allège la gravité et pousse sur le côté avec ses courants." },
       { id: "rallyBiomes", label: "Paysages traversés", type: "multi", default: Track.RALLY_BIOME_IDS.slice(), options: RALLY_BIOME_OPTIONS, showIf: { discipline: "rallye" }, info: "Le trajet passe d'un paysage à l'autre, dans un ordre tiré au hasard mais toujours logique. La forêt a ses racines, ses troncs, ses fosses de boue et ses arbres au milieu de la piste. La campagne est plus roulante, entre les prés et les meules. La montagne enchaîne les lacets, les rochers et les vraies montées. La falaise longe un vide, si tu tombes tu reviens à la dernière porte. La neige glisse et cache des plaques de glace. Décoche les paysages que tu ne veux pas croiser." },
       { id: "trackSize", label: "Longueur des circuits", type: "chips", default: 2, options: [{ value: 1, label: "Court" }, { value: 2, label: "Moyen" }, { value: 3, label: "Long" }, { value: 4, label: "Très long" }, { value: 5, label: "Géant" }], info: "Court fait environ 30 secondes de conduite, moyen environ 45, long environ 1 minute 15, très long environ 2 minutes, géant 3 minutes ou plus. Les circuits géants sont faits pour de vraies courses d'endurance." },
-      { id: "difficulty", label: "Difficulté du circuit", type: "range", min: 1, max: 5, step: 1, default: 3, info: "La route reste large partout, comme dans un jeu de glisse technique. En facile elle est très large avec peu d'éléments et des virages doux. En moyen les virages se resserrent, il faut lever le pied ou toucher le frein pour les passer en glissade, et quelques passages étroits se placent ici ou là. En très très dur la route est un peu plus serrée, les enchaînements de virages sont plus sévères, avec des corniches sans rebord et beaucoup d'éléments. Les passages étroits tombent au hasard, chaque course est différente. En rallye, plus c'est difficile plus la piste est étroite, plus les virages se referment et plus il y a de bosses, de troncs et de boue." },
+      { id: "difficulty", label: "Difficulté du circuit", type: "range", min: 1, max: 5, step: 1, default: 3, info: "En facile, la route est très large et les courbes sont longues et coulées. Tout se joue sur la trajectoire, les glisses bien tenues et l'élan gardé. En moyen les virages se resserrent et s'enchaînent davantage. En difficile la route devient plus fine, avec des épingles, des esses serrés qui tournent partout et beaucoup plus d'éléments, il faut freiner juste et réagir vite. En rallye, la piste devient plus étroite, plus cassée et plus encombrée." },
       { id: "elements", label: "Quantité d'éléments sur le circuit", type: "chips", default: "auto", options: [{ value: "auto", label: "Selon la difficulté" }, { value: "peu", label: "Peu" }, { value: "moyen", label: "Moyenne" }, { value: "beaucoup", label: "Beaucoup" }], info: "Règle le nombre de virages serrés, de sauts, d'obstacles, de ponts et de montées. Selon la difficulté, un circuit facile en a peu et reste large, un circuit très difficile en a beaucoup et se resserre souvent." },
       { id: "hills", label: "Relief", type: "range", min: 0, max: 3, step: 1, default: 2, format: (v) => ["plat", "doux", "vallonné", "montagneux"][v], info: "Les bosses font décoller la voiture, les côtes la ralentissent." },
       { id: "rnd", label: "Circuits différents à chaque course", type: "multi", default: [], options: [
@@ -74,8 +74,6 @@
       { id: "botPace", label: "Vitesse des tours des pilotes automatiques", type: "chips", default: 2, options: [{ value: 1, label: "Normale" }, { value: 2, label: "Deux fois plus vite" }, { value: 4, label: "Quatre fois plus vite" }], showIf: { mode: "essence" }, info: "Les pilotes automatiques roulent en direct, essai après essai, avec leur essence qui baisse. Accélérer évite d'attendre quand ils ont un grand réservoir." },
       { id: "launch", label: "Départ au feu vert", type: "bool", default: false, showIf: { mode: ["chrono", "contact"] }, info: "Comme dans les jeux de course sur console, il ne faut pas tenir l'accélérateur pendant le décompte. Appuie juste après le feu vert. Plus tu es précis, plus le turbo de départ est fort. Si tu tiens la touche avant le vert, le moteur cale un instant." },
       { id: "leave", label: "Sortie de piste", type: "chips", showIf: { discipline: "circuit" }, default: "mur", options: [{ value: "mur", label: "Murs infranchissables" }, { value: "cp", label: "Sortie permise, retour au point de contrôle" }, { value: "zero", label: "Sortie permise, retour au départ" }], info: "Sur Murs infranchissables, les bords du circuit arrêtent toujours la voiture, c'est le mode assisté. Sur les deux autres, un saut trop haut ou trop long peut passer par dessus la barrière. La voiture sort alors du circuit et retombe, puis elle repart soit du dernier point de contrôle, soit de la ligne de départ. Le chrono continue de tourner pendant ce temps." },
-      { id: "crashRnd", label: "Dégâts des chocs aléatoires", type: "bool", default: false, info: "Si c'est activé, les dégâts des chocs sont tirés au sort à chaque course, doux, normaux ou brutaux, sans jamais répéter la valeur de la course précédente. Cette option est indépendante des circuits aléatoires." },
-      { id: "crash", label: "Dégâts des chocs", showIf: { crashRnd: false }, type: "chips", default: "normal", options: [{ value: "doux", label: "Doux" }, { value: "normal", label: "Normaux" }, { value: "brutal", label: "Brutaux" }], info: "Règle ce que coûte un choc contre un mur, un obstacle ou un atterrissage raté. Avec des chocs brutaux, un frottement de mur te fait perdre beaucoup de vitesse, comme en course de compétition. En doux, les erreurs se pardonnent plus facilement." },
     ] },
   ];
   const allRules = () => SCHEMA.reduce((a, c) => a.concat(c.rules), []);
@@ -118,8 +116,8 @@
   function pickBiome(s, i, r) { const l = s.discipline === "rallye" ? s.rallyBiomes : s.biomes; if (s.biomeOrder === "unique") return l[0]; if (s.biomeOrder === "ordre") return l[i % l.length]; return l[Math.floor(r() * l.length)]; }
   // génère le circuit numéro index d'une partie, identique pour le serveur et pour l'aperçu du salon
   // valeurs tirées au sort pour la course numéro index. Chaque paramètre a son propre tirage et ne reprend jamais la valeur de la course d'avant
-  const RND_SETS = { size: [1, 2, 3, 4, 5], difficulty: ["facile", "moyen", "dur"], elements: ["peu", "moyen", "beaucoup"], hills: [0, 1, 2, 3], crash: ["doux", "normal", "brutal"] };
-  const RND_LABEL = { size: { 1: "courte", 2: "moyenne", 3: "longue", 4: "très longue", 5: "géante" }, difficulty: { facile: "facile", moyen: "intermédiaire", dur: "difficile" }, elements: { peu: "peu d'éléments", moyen: "éléments moyens", beaucoup: "beaucoup d'éléments" }, hills: { 0: "plat", 1: "relief doux", 2: "vallonné", 3: "montagneux" }, crash: { doux: "chocs doux", normal: "chocs normaux", brutal: "chocs brutaux" } };
+  const RND_SETS = { size: [1, 2, 3, 4, 5], difficulty: ["facile", "moyen", "dur"], elements: ["peu", "moyen", "beaucoup"], hills: [0, 1, 2, 3] };
+  const RND_LABEL = { size: { 1: "courte", 2: "moyenne", 3: "longue", 4: "très longue", 5: "géante" }, difficulty: { facile: "facile", moyen: "intermédiaire", dur: "difficile" }, elements: { peu: "peu d'éléments", moyen: "éléments moyens", beaucoup: "beaucoup d'éléments" }, hills: { 0: "plat", 1: "relief doux", 2: "vallonné", 3: "montagneux" } };
   const DIFF_VALUE = (tier, r) => (tier === "facile" ? 1 + Math.floor(r() * 2) : tier === "dur" ? 4 + Math.floor(r() * 2) : 3);
   function drawFor(key, baseSeed, index) {
     const set = RND_SETS[key]; let prev = null, v = null;
@@ -146,13 +144,12 @@
     // le rallye a son propre générateur, une route qui traverse plusieurs zones. Les circuits gardent le leur
     if (spec.rally) spec.zones = (s.rallyBiomes || []).slice();
     const tr = spec.rally ? Chemin.generate(spec) : Piste.generate(spec);
-    tr.drawn = pp.drawn.slice(); if (s.crashRnd) tr.drawn.push(RND_LABEL.crash[crashKey(s, baseSeed, index)]);
+    tr.drawn = pp.drawn.slice();
     if (st) tr.stage = st;
     return tr;
   }
-  const CRASH_K = { doux: 0.5, normal: 1, brutal: 1.6 };
-  const crashKey = (s, baseSeed, index) => (s && s.crashRnd ? drawFor("crash", baseSeed || "", index || 0) : (s && s.crash) || "normal");
-  const crashK = (s, baseSeed, index) => CRASH_K[crashKey(s, baseSeed, index)] || 1;
+  // les chocs sont doux dans toutes les courses, il n'y a plus de réglage
+  const crashK = () => 0.5;
   // barème des points pour n pilotes, une valeur différente par place. La dernière place vaut 1, chaque place de plus ajoute 1, et le haut du classement reçoit un bonus
   function scale(n) {
     n = Math.max(1, Math.floor(n)); const b = Math.max(1, Math.round(n / 3)); const out = [];
@@ -162,5 +159,5 @@
   // liste des voitures de la discipline de la partie, et sous-ensemble tirable au sort
   const carsOf = (s) => Car.orderFor(s && s.discipline);
   const poolOf = (s) => { const all = carsOf(s); const sel = s && (s.discipline === "rallye" ? s.rallyCarPool : s.carPool); const l = all.filter((id) => !Array.isArray(sel) || !sel.length || sel.includes(id)); return l.length ? l : all; };
-  return { carsOf, poolOf, SCHEMA, defaults, normalize, trackFor, allRules, crashK, crashKey, paramsFor, scale, stageOf, carModeFor, cleanTrace, STAGES };
+  return { carsOf, poolOf, SCHEMA, defaults, normalize, trackFor, allRules, crashK, paramsFor, scale, stageOf, carModeFor, cleanTrace, STAGES };
 });

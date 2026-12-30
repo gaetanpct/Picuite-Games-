@@ -3664,6 +3664,84 @@ Deadlight
 - zoomalou/zoom-game.js, modifié.
 - Rien à supprimer.
 
+## Cent neuvième mise à jour, le mode course plus agréable à tenir, de vraies glisses, et Deadlight plus lisible
+
+### Ce qui change
+
+**Zoomalou, la tenue de route**
+
+- Les quatre voitures de circuit tiennent nettement mieux la route et raclent moins vers l'extérieur.
+- Le Bolide est la voiture qui colle à la route. La Libellule va le plus vite en ligne droite. Le Volt garde sa relance.
+- Les chocs contre les murs sont doux dans toutes les courses. Les deux réglages des dégâts ont disparu du salon.
+
+**Zoomalou, les glisses**
+
+- Toucher le frein en braquant lance une vraie glisse sur les quatre voitures, sans casser l'élan. Avant, le frein ralentissait surtout la voiture.
+- Pendant la glisse, braquer vers l'intérieur ouvre l'angle et resserre la courbe. Relâcher la direction remet la voiture droite et donne le turbo. Garder le frein appuyé finit par freiner pour de bon.
+- Chaque voiture a son angle, environ 20 degrés pour le Bolide, 27 pour le Volt, 35 pour la Libellule et 45 pour la Toupie.
+- La Toupie part aussi en glisse toute seule quand on garde le volant à fond, sauf dans l'élan d'un saut ou d'une figure. En braquant longtemps à l'opposé, elle bascule de l'autre côté sans perdre sa charge.
+- Les roues avant contrebraquent à l'image pendant une glisse. Les robots de niveau moyen et au dessus savent glisser avec la Toupie.
+
+**Zoomalou, la difficulté**
+
+- En facile, route très large, longues courbes coulées, aucune épingle et très peu d'enchaînements.
+- En moyen, des virages moitié plus larges qu'en version 108.
+- En difficile, route plus fine, épingles et esses serrés qui s'enchaînent.
+
+**Zoomalou, l'aspiration**
+
+- Elle agit jusqu'à 42 mètres derrière une voiture, contre 17 avant. La pointe gagne jusqu'à 15 pour cent, contre 7 avant, et la reprise est bien plus forte.
+
+**Zoomalou, l'affichage**
+
+- Au dessus des sauts, la limite de la piste retenait la voiture sans être dessinée. C'est maintenant une paroi de lumière.
+- Taper cette limite en l'air ailleurs sur le circuit fait apparaître une paroi de lumière un court instant.
+- Le fond noir à la sortie des tubes venait du dessous de la route, dessiné en travers du trou. Il suit maintenant la courbe du tube.
+- Aux embranchements, un mur était dessiné au milieu de la route avant le vrai début de la séparation. Il commence maintenant là où il arrête la voiture, avec un butoir jaune et noir.
+- Les bouts de barrières et de route sont fermés, on ne voit plus au travers.
+
+**Deadlight**
+
+- Les sols sont bien plus sombres et leur grille colorée ou blanche devient discrète. Les blocs sont un peu assombris.
+- Les motos et leurs pilotes sont plus lumineux. Un halo de leur couleur grandit avec la distance pour les repérer de loin.
+- Les traînées sont plus denses, plus vives, et la brume les efface moins.
+
+### Mesuré
+
+- Un joueur simulé au clavier, avec du retard et sans finesse, touchait 7 à 12 murs par course en facile dans la version 108. Il en touche 2 à 3. En moyen il passe de 11 à 16 murs à 5 à 8. En très difficile il en touche encore 10 à 17, contre 13 à 17.
+- Les quatre voitures se tiennent en une seconde environ sur un circuit moyen au niveau Champion.
+- 32 courses de robots rejouées avec leurs commandes donnent le même temps. 108 courses de robots avec leur caractère, toutes terminées.
+- Barrières vues et barrières touchées comparées tous les deux mètres sur 18 circuits. Les longues portions invisibles ont disparu, il reste un écart de deux mètres au tout début de certains embranchements.
+- Parties complètes au navigateur en chrono et en contact avec 7 voitures. Huit des onze arènes de Deadlight regardées en jeu, dont quatre avant et après. Le rallye a été relancé et roule.
+
+### Non vérifié
+
+- Le ressenti au volant reste à juger en jouant, surtout l'angle de la Toupie et la force de l'aspiration.
+- Trois arènes de Deadlight, les toits, l'usine et l'autoroute, utilisent le même sol mais n'ont pas été regardées.
+
+### Libertés prises
+
+- Les tracés changent, une même graine ne redonne pas le circuit de la version 108.
+- Le réglage des chocs aléatoires a été retiré avec l'autre, il n'avait plus de sens.
+- L'aspiration plus forte et les chocs doux valent aussi en rallye.
+- Les textes d'aide, la description du Bolide et de la Toupie et celle de la difficulté ont été réécrits.
+
+### Ce qu'il faut déposer sur GitHub
+
+- README.md, modifié.
+- deadlight/public/js/bike.js, modifié.
+- deadlight/public/js/scene.js, modifié.
+- zoomalou/fichiers.json, modifié.
+- zoomalou/public/game/car.js, modifié.
+- zoomalou/public/game/piste.js, modifié.
+- zoomalou/public/game/rules.js, modifié.
+- zoomalou/public/js/game.js, modifié.
+- zoomalou/public/js/piste3d.js, modifié.
+- zoomalou/public/js/rally.js, le fichier déjà envoyé à part, remis par sécurité.
+- zoomalou/public/js/render.js, modifié.
+- zoomalou/zoom-bot.js, modifié.
+- Rien à supprimer.
+
 ## Cent huitième mise à jour, le mode course de Zoomalou refait en 3D avec du poids, et le rallye débloqué
 
 ### Ce qui change

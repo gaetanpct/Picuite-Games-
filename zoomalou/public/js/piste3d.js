@@ -149,12 +149,14 @@
       if (a.vw > 0.05 || b.vw > 0.05) [-1, 1].forEach((s) => { const o0 = [a.w * s, (a.w + a.vw) * s], o1 = [b.w * s, (b.w + b.vw) * s]; const P = s > 0 ? [pt(a, o0[1], -0.03), pt(b, o1[1], -0.03), pt(a, o0[0], -0.03), pt(b, o1[0], -0.03)] : [pt(a, o0[0], -0.03), pt(b, o1[0], -0.03), pt(a, o0[1], -0.03), pt(b, o1[1], -0.03)]; st.quad(...P, { c: th.verge || "#8f9aa2", l: th.vergeL == null ? L.roche : th.vergeL, s: 6, g: 0.05, e: th.vergeE || 0, uv: [o0[1] / 6, i / 3, o1[1] / 6, (i + 1) / 3, o0[0] / 6, i / 3, o1[0] / 6, (i + 1) / 3] }); });
       edges(tr, R, th, i, st, -a.w - a.vw, a.w + a.vw, -b.w - b.vw, b.w + b.vw, 0, 0, !(fl[i] & FL.NOWALL) || !!(fl[i] & FL.XING) && false, xg);
     }
-    flush(); st.at(null); const sg = st.mesh(uber()); group.add(sg); void dark; void slab; void rail; void q;
+    flush(); joins(tr, R, th, st); st.at(null); const sg = st.mesh(uber()); group.add(sg); void dark; void slab; void rail; void q;
   }
   // tranche de la route, dessous et barrières de chaque côté
-  function edges(tr, R, th, i, st, la, ra, lb, rb, ha, hb, wall, bare) {
+  // only, 1 ou -1, ne dessine que ce côté là
+  function edges(tr, R, th, i, st, la, ra, lb, rb, ha, hb, wall, bare, only) {
     const a = R.F[i], b = R.F[i + 1], B = R.bl[i]; const zc = B && BLOC[B.k]; const e0 = 0.95; const s0 = i * 2; const slab = { c: th.slab, l: L.metal, s: 4, g: 0.25 }; const low = zc ? 0.55 : 0.92; const vis = i % 2;
     [[-1, la, lb], [1, ra, rb]].forEach(([s, u0, u1]) => {
+      if (only && only !== s) return;
       const out = 0.42 * s; const P = (f, u, h) => pt(f, u, h); const Q = (p0, p1, p2, p3, o) => (s > 0 ? st.quad(p0, p1, p2, p3, o) : st.quad(p1, p0, p3, p2, o)); const uvs = (v0, v1, k) => (s > 0 ? [s0 / k, v0, (s0 + 2) / k, v0, s0 / k, v1, (s0 + 2) / k, v1] : [(s0 + 2) / k, v0, s0 / k, v0, (s0 + 2) / k, v1, s0 / k, v1]);
       if (wall) { // face intérieure, dessus, face extérieure
         const hh = low; const face = zc ? { c: zc, l: L.lisse, g: 0.5, e: 0.12 + th.night * 0.5 } : { c: th.rail, l: L.metal, s: 4, g: 0.2 };
@@ -165,12 +167,29 @@
       else Q(P(b, u1, hb), P(a, u0, ha), P(b, u1, hb - e0), P(a, u0, ha - e0), Object.assign({ uv: uvs(0.25, 0, 4) }, slab));
     });
     // dessous
-    const o = bare ? 0 : 0.42; st.quad(pt(a, ra + o, ha - e0), pt(b, rb + o, hb - e0), pt(a, la - o, ha - e0), pt(b, lb - o, hb - e0), { c: mul(th.slab, 0.75), l: L.grille, s: 6, g: 0.1, uv: [ra / 6, i / 3, rb / 6, (i + 1) / 3, la / 6, i / 3, lb / 6, (i + 1) / 3], ao: [0.6, 0.6, 0.6, 0.6] });
+    const o = bare ? 0 : 0.42, nq = a.c > 0.0005 || b.c > 0.0005 ? 14 : 1; for (let q = 0; q < nq; q++) { const t0 = q / nq, t1 = (q + 1) / nq, A0 = lerp(ra + o, la - o, t0), A1 = lerp(ra + o, la - o, t1), B0 = lerp(rb + o, lb - o, t0), B1 = lerp(rb + o, lb - o, t1); st.quad(pt(a, A0, ha - e0), pt(b, B0, hb - e0), pt(a, A1, ha - e0), pt(b, B1, hb - e0), { c: mul(th.slab, 0.75), l: L.grille, s: 6, g: 0.1, uv: [A0 / 6, i / 3, B0 / 6, (i + 1) / 3, A1 / 6, i / 3, B1 / 6, (i + 1) / 3], ao: [0.6, 0.6, 0.6, 0.6] }); }
+  }
+  // bout d'une barrière ou de la route. Sans lui on verrait au travers, les faces arrière ne sont pas dessinées
+  function both(st, a, b, c, d, o) { st.quad(a, b, c, d, o); st.quad(b, a, d, c, o); }
+  function railEnd(st, f, u, s, h, th, zc) { const hh = zc ? 0.55 : 0.92, o = 0.42 * s; both(st, pt(f, u + 0.06 * s, h + hh), pt(f, u + o, h + hh), pt(f, u, h), pt(f, u + o, h), { c: th.acc[1], l: L.lisse, g: 0.4, e: 0.35 + th.night }); both(st, pt(f, u, h), pt(f, u + o, h), pt(f, u, h - 0.95), pt(f, u + o, h - 0.95), { c: th.slab, l: L.metal, s: 4, g: 0.25 }); }
+  function slabEnd(st, f, ua, ub, h, th) { const N = f.c > 0.0005 ? 14 : 1; for (let q = 0; q < N; q++) { const a = lerp(ua, ub, q / N), b = lerp(ua, ub, (q + 1) / N); both(st, pt(f, a, h), pt(f, b, h), pt(f, a, h - 0.95), pt(f, b, h - 0.95), { c: mul(th.slab, 0.8), l: L.danger, s: 1.9, g: 0.1 }); } }
+  // au dessus d'un vide, la limite de la piste est une paroi de lumière. Elle retenait déjà la voiture, maintenant on la voit
+  function lightWall(tr, R, th, i, st, ua, ub, s, ha, hb) { const a = R.F[i], b = R.F[i + 1]; const H = 3.2; cur.glass.quad(pt(a, ua, ha), pt(b, ub, hb), pt(a, ua, ha + H), pt(b, ub, hb + H), { c: th.acc[0], l: L.lisse, g: 0.6 }); [0, H].forEach((h) => { const w = h ? 0.12 : 0.2; both(st, pt(a, ua, ha + h), pt(b, ub, hb + h), pt(a, ua, ha + h - w), pt(b, ub, hb + h - w), { c: th.acc[0], l: L.lisse, e: 1.5 + th.night }); }); if (i % 4 === 0) { const e = Object.assign({}, a, { p: [a.p[0] + a.t[0] * 0.14, a.p[1] + a.t[1] * 0.14, a.p[2] + a.t[2] * 0.14] }); both(st, pt(a, ua, ha + H), pt(e, ua, ha + H), pt(a, ua, ha), pt(e, ua, ha), { c: th.acc[0], l: L.lisse, e: 1.2 + th.night }); } }
+  // tous les raccords, une seule passe sur le circuit
+  function joins(tr, R, th, st) {
+    const H = tr.piste.H, F = R.F, n = tr.n, fl = tr.flags; const road = (i) => i >= 0 && i < n - 1 && !(fl[i] & FL.GAP) && !(H.MM[i] >= 0 && H.MM[i + 1] >= 0); const full = (i) => F[i].c > 0.0005 && F[i].w * F[i].c > 2.6; const rail = (i) => road(i) && !(fl[i] & FL.NOWALL) && !full(i); const inF = (i) => H.FM[i] >= 0 && H.FM[Math.min(n - 1, i + 1)] >= 0;
+    for (let i = 1; i < n - 1; i++) {
+      const f = F[i]; st.at(f.p[0], f.p[2]); const B = R.bl[i], zc = !!(B && BLOC[B.k]) && !inF(i); if (fl[i] & FL.GAP) { const g = F[i + 1]; [-1, 1].forEach((s) => lightWall(tr, R, th, i, st, (f.w + f.vw) * s, (g.w + g.vw) * s, s, 0, 0)); }
+      if (road(i) !== road(i - 1) && !(H.MM[i] >= 0)) slabEnd(st, f, -f.w - f.vw - 0.42, f.w + f.vw + 0.42, 0, th); if (rail(i) !== rail(i - 1) && !full(i) && !full(i - 1)) [-1, 1].forEach((s) => railEnd(st, f, (f.w + f.vw) * s, s, 0, th, zc));
+    }
+    tr.forks.forEach((k) => { const M = k.m, N = M.length; for (let j = 1; j < N; j++) { if ((M[j] > 0.5) === (M[j - 1] > 0.5)) continue; const i = k.a + j - (M[j] > 0.5 ? 0 : 1), m = M[M[j] > 0.5 ? j : j - 1], f = F[Math.min(n - 1, i)]; st.at(f.p[0], f.p[2]); both(st, pt(f, -m - 0.05, 1.25), pt(f, m + 0.05, 1.25), pt(f, -m - 0.05, -0.95), pt(f, m + 0.05, -0.95), { c: "#ffd21a", l: L.danger, s: 1.4, g: 0.2, e: 0.35 }); }
+      if (k.gap) k.gap.forEach((i) => { const f = F[i], m = M[i - k.a], s = k.side, h = (s === k.hi ? k.dy[i - k.a] : 0) + (i === k.gap[0] ? 1.5 : 0); st.at(f.p[0], f.p[2]); slabEnd(st, f, s ? m - 0.42 : -f.w - 0.42, s ? f.w + 0.42 : -m + 0.42, h, th); }); });
+    st.at(null);
   }
   // embranchement, deux voies à des hauteurs différentes avec un vide entre les deux
   function fork(tr, R, th, i, strip, st, k) {
     const f = tr.forks[k], a = R.F[i], b = R.F[i + 1], j = i - f.a; const m0 = f.m[j], m1 = f.m[Math.min(f.m.length - 1, j + 1)], d0 = f.dy[j], d1 = f.dy[Math.min(f.dy.length - 1, j + 1)]; const jump = (x) => { const d = f.gap ? f.gap[0] - x : -1; return d >= 0 && d < 6 ? 1.5 * (1 - d / 6) * (1 - d / 6) : 0; };
-    [0, 1].forEach((s) => { const g = s ? 1 : -1; const ln = f.lanes[s]; const hole = f.gap && s === f.side && i >= f.gap[0] && i < f.gap[1]; if (hole) return; let h0 = s === f.hi ? d0 : 0, h1 = s === f.hi ? d1 : 0; if (f.gap && s === f.side) { h0 += jump(i); h1 += jump(i + 1); } const la = s ? m0 : -a.w, ra = s ? a.w : -m0, lb = s ? m1 : -b.w, rb = s ? b.w : -m1; const zc = ln === f.lanes[f.side] ? rgb(ln.t === "turbo" ? "#ff8a1a" : ln.t === "saut" ? "#ffc21a" : ln.t === "etroit" ? "#ff3a5a" : ln.t === "obst" ? "#a04aff" : "#8a5a2a") : [0, 0, 0]; strip(a, b, i, la, ra, lb, rb, h0, h1, 0, m0 > 0.6 ? zc : [0, 0, 0], ln.s || 0); if (m0 > 0.3) edges(tr, R, th, i, st, la, ra, lb, rb, h0, h1, !ln.nw, false); else edges(tr, R, th, i, st, s ? 0 : la, s ? ra : 0, s ? 0 : lb, s ? rb : 0, h0, h1, true, true); void g; });
+    [0, 1].forEach((s) => { const g = s ? 1 : -1; const ln = f.lanes[s]; const hole = f.gap && s === f.side && i >= f.gap[0] && i < f.gap[1]; if (hole) return; let h0 = s === f.hi ? d0 : 0, h1 = s === f.hi ? d1 : 0; if (f.gap && s === f.side) { h0 += jump(i); h1 += jump(i + 1); } const sp0 = m0 > 0.5 ? m0 : 0, sp1 = m1 > 0.5 ? m1 : 0; const la = s ? sp0 : -a.w, ra = s ? a.w : -sp0, lb = s ? sp1 : -b.w, rb = s ? b.w : -sp1; const zc = ln === f.lanes[f.side] ? rgb(ln.t === "turbo" ? "#ff8a1a" : ln.t === "saut" ? "#ffc21a" : ln.t === "etroit" ? "#ff3a5a" : ln.t === "obst" ? "#a04aff" : "#8a5a2a") : [0, 0, 0]; strip(a, b, i, la, ra, lb, rb, h0, h1, 0, m0 > 0.6 ? zc : [0, 0, 0], ln.s || 0); edges(tr, R, th, i, st, la, ra, lb, rb, h0, h1, !ln.nw || m0 <= 2.4, false, m0 > 0.5 && m1 > 0.5 ? 0 : g); });
   }
   // rangée d'un tube. Le haut est vitré par endroits, avec des anneaux lumineux
   function tubeRow(tr, R, th, i, strip, st, zc) {
