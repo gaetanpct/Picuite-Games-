@@ -17,9 +17,12 @@
     rubber: ["#0b0b0c", 0.92, 0], steel: ["#8d939b", 0.36, 0.9], dark: ["#2b2f36", 0.5, 0.75], alu: ["#b9bec5", 0.33, 0.85], gold: ["#c99a3c", 0.28, 0.9], titan: ["#8f7f8c", 0.3, 0.9], blue: ["#5b6a9a", 0.3, 0.9], engine: ["#3a3e45", 0.55, 0.7],
     glass: ["#0a1016", 0.06, 0.3], led: ["#ffffff", 0.3, 0, 2.6], ledR: ["#ff1410", 0.4, 0, 2.2], seat: ["#101114", 0.82, 0], leather: ["#14161a", 0.52, 0.02], visor: ["#0b1220", 0.05, 0.55], goggle: ["#ff9a2a", 0.08, 0.7], skin: ["#1a1a1c", 0.6, 0], grey: ["#4b5058", 0.6, 0.1], cloth: ["#1a1d23", 0.85, 0], clothW: ["#e7e9ec", 0.8, 0], boot: ["#e9ebee", 0.5, 0.02],
   };
+  // SM vrai, on fabrique la version simple, pour l'ombre et pour les motos lointaines. Moins de côtés, pas de petites pièces
+  let SM = false; const sd = (n, k, m) => (SM ? Math.max(m || 4, Math.round(n * (k || 0.42))) : n); const shadowOnly = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   function Shop() { this.p = []; this.n = []; this.c = []; this.m = []; this.si = []; this.sw = []; this.ix = []; }
   // pose une géométrie. bone, fonction (x, y, z) qui rend [os a, os b, part de b], ou un numéro d'os
   Shop.prototype.put = function (g, mat, mtx, bone, mirror) {
+    if (SM) { g.computeBoundingSphere(); if (g.boundingSphere.radius < 0.036) return this; }
     const sides = mirror ? [1, -1] : [1]; const pos = g.attributes.position, nor = g.attributes.normal; const idx = g.index ? g.index.array : null; const v = new T.Vector3(), nn = new T.Vector3(), nm = mtx ? new T.Matrix3().getNormalMatrix(mtx) : null; const M = MT[mat] || mat;
     sides.forEach((s) => {
       const b0 = this.p.length / 3;
@@ -36,10 +39,11 @@
 
   // ---------- formes ----------
   const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-  function smoothRows(rows, sub) { const out = [], n = rows.length; if (sub < 2) return rows; for (let k = 0; k < n - 1; k++) for (let s = 0; s < sub; s++) { const t = s / sub, a = rows[Math.max(0, k - 1)], b = rows[k], c = rows[k + 1], d = rows[Math.min(n - 1, k + 2)]; out.push(b.map((_, q) => cr(a[q], b[q], c[q], d[q], t))); } out.push(rows[n - 1].slice()); return out; }
+  function smoothRows(rows, sub) { const out = [], n = rows.length; if (SM) sub = 1; if (sub < 2) return rows; for (let k = 0; k < n - 1; k++) for (let s = 0; s < sub; s++) { const t = s / sub, a = rows[Math.max(0, k - 1)], b = rows[k], c = rows[k + 1], d = rows[Math.min(n - 1, k + 2)]; out.push(b.map((_, q) => cr(a[q], b[q], c[q], d[q], t))); } out.push(rows[n - 1].slice()); return out; }
   function geoOf(p, ix) { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
   // coque le long de z. secs, liste de [z, y, demi largeur, demi haut, demi bas, carré]. carré 2 rond, 4 presque carré. x0 décale sur le côté
   function hull(secs, sides, sub, x0) {
+    sides = sd(sides, 0.42, 6);
     const S = smoothRows(secs.map((q) => [q[0], q[1], q[2], q[3], q[4] == null ? q[3] : q[4], q[5] || 2, q[6] == null ? x0 || 0 : q[6]]), Math.min(3, sub || 3)), p = [], ix = [], n = S.length; const pw = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), 2 / e);
     S.forEach((q) => { for (let k = 0; k < sides; k++) { const t = k / sides * TAU, c = Math.cos(t), s = Math.sin(t); p.push(q[6] + pw(c, q[5]) * q[2], q[1] + pw(s, q[5]) * (s > 0 ? q[3] : q[4]), q[0]); } });
     const dir = S[n - 1][0] > S[0][0] ? 1 : -1;
@@ -49,6 +53,7 @@
   }
   // boudin le long d'une ligne. pts, [x, y, z, rayon a, rayon b]. up, direction du rayon b
   function limb(pts, sides, sub, up) {
+    sides = sd(sides, 0.5, 4);
     const S = smoothRows(pts.map((q) => [q[0], q[1], q[2], q[3], q[4] == null ? q[3] : q[4]]), sub || 3), p = [], ix = [], n = S.length; const v = S.map((q) => new T.Vector3(q[0], q[1], q[2])); const U = up ? V3(up) : new T.Vector3(0, 1, 0), d = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3();
     for (let k = 0; k < n; k++) { d.subVectors(v[Math.min(n - 1, k + 1)], v[Math.max(0, k - 1)]).normalize(); a.crossVectors(U, d); if (a.lengthSq() < 1e-6) a.set(1, 0, 0); a.normalize(); b.crossVectors(d, a); for (let q = 0; q < sides; q++) { const t = q / sides * TAU, c = Math.cos(t) * S[k][3], e = Math.sin(t) * S[k][4]; p.push(v[k].x + a.x * c + b.x * e, v[k].y + a.y * c + b.y * e, v[k].z + a.z * c + b.z * e); } }
     for (let k = 0; k < n - 1; k++) for (let q = 0; q < sides; q++) { const e = (q + 1) % sides, A = k * sides + q, B = k * sides + e, C = A + sides, D = B + sides; ix.push(A, B, C, B, D, C); }
@@ -69,9 +74,9 @@
     const G = new T.BufferGeometry(); G.setAttribute("position", new T.Float32BufferAttribute(P2, 3)); G.setAttribute("normal", new T.Float32BufferAttribute(N2, 3)); G.setIndex(I2); return G;
   }
   // pièce tournée autour de l'axe x. prof, liste de [rayon, x]
-  function turned(prof, seg) { const p = [], ix = [], n = prof.length; for (let s = 0; s < seg; s++) { const a = s / seg * TAU, c = Math.cos(a), e = Math.sin(a); prof.forEach((q) => p.push(q[1], q[0] * c, q[0] * e)); } for (let s = 0; s < seg; s++) { const e = (s + 1) % seg; for (let k = 0; k < n - 1; k++) { const A = s * n + k, B = s * n + k + 1, C = e * n + k, D = e * n + k + 1; ix.push(A, C, B, B, C, D); } } const g = geoOf(p, ix); return g; }
+  function turned(prof, seg) { seg = sd(seg, 0.36, 10); if (SM && prof.length > 7) prof = prof.filter((q, k) => k % 2 === 0); const p = [], ix = [], n = prof.length; for (let s = 0; s < seg; s++) { const a = s / seg * TAU, c = Math.cos(a), e = Math.sin(a); prof.forEach((q) => p.push(q[1], q[0] * c, q[0] * e)); } for (let s = 0; s < seg; s++) { const e = (s + 1) % seg; for (let k = 0; k < n - 1; k++) { const A = s * n + k, B = s * n + k + 1, C = e * n + k, D = e * n + k + 1; ix.push(A, C, B, B, C, D); } } const g = geoOf(p, ix); return g; }
   const at = (x, y, z, rx, ry, rz, sx, sy, sz) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx || 0, ry || 0, rz || 0, "YXZ")), new T.Vector3(sx || 1, sy || 1, sz || 1));
-  const box = (a, b, c) => new T.BoxGeometry(a, b, c), cylX = (r, w, s) => { const g = new T.CylinderGeometry(r, r, w, s || 14); g.rotateZ(Math.PI / 2); return g; };
+  const box = (a, b, c) => new T.BoxGeometry(a, b, c), cylX = (r, w, s) => { const g = new T.CylinderGeometry(r, r, w, sd(s || 14, 0.45, 6)); g.rotateZ(Math.PI / 2); return g; };
   const rod = (a, b, r, s) => limb([[a[0], a[1], a[2], r], [b[0], b[1], b[2], r]], s || 8, 1);
 
   // ---------- roues ----------
@@ -267,12 +272,12 @@
   const MATS = {};
   function material(ghost, skinned) {
     const mu = { value: 0 }, mc = { value: new T.Color("#4a3220").convertSRGBToLinear() }; const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: T.DoubleSide, envMapIntensity: 1.1 }); m.userData.pbrKind = "moto"; m.userData.mud = mu; m.userData.mudC = mc;
-    m.onBeforeCompile = (sh) => { sh.uniforms.uMud = mu; sh.uniforms.uMudC = mc; sh.vertexShader = "attribute vec3 aRM; varying vec3 vRM; varying vec3 vLP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRM = aRM; vLP = position;");
-      sh.fragmentShader = "uniform float uMud; uniform vec3 uMudC; varying vec3 vRM; varying vec3 vLP; float zMd = 0.0; float mh(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat mn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(mh(i), mh(i + vec3(1,0,0)), f.x), mix(mh(i + vec3(0,1,0)), mh(i + vec3(1,1,0)), f.x), f.y), mix(mix(mh(i + vec3(0,0,1)), mh(i + vec3(1,0,1)), f.x), mix(mh(i + vec3(0,1,1)), mh(i + vec3(1,1,1)), f.x), f.y), f.z); }\n" + sh.fragmentShader
+    const nope = { value: new T.Color(0, 0, 0) }, plain = !(window.ZoomPBR && ZoomPBR.on); m.onBeforeCompile = (sh) => { sh.uniforms.uAmb = window.ZoomModels ? ZoomModels.amb : nope; sh.uniforms.uMud = mu; sh.uniforms.uMudC = mc; sh.vertexShader = "attribute vec3 aRM; varying vec3 vRM; varying vec3 vLP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRM = aRM; vLP = position;");
+      sh.fragmentShader = "uniform vec3 uAmb; uniform float uMud; uniform vec3 uMudC; varying vec3 vRM; varying vec3 vLP; float zMd = 0.0; float mh(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat mn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(mh(i), mh(i + vec3(1,0,0)), f.x), mix(mh(i + vec3(0,1,0)), mh(i + vec3(1,1,0)), f.x), f.y), mix(mix(mh(i + vec3(0,0,1)), mh(i + vec3(1,0,1)), f.x), mix(mh(i + vec3(0,1,1)), mh(i + vec3(1,1,1)), f.x), f.y), f.z); }\n" + sh.fragmentShader
         .replace("#include <color_fragment>", "#include <color_fragment>\n if (uMud > 0.01) { float q = mn3(vLP * 9.0) * 0.6 + mn3(vLP * 27.0) * 0.4; zMd = smoothstep(0.0, 0.25, uMud * 1.35 - vLP.y * 0.42 - q * 0.62) * 0.92; diffuseColor.rgb = mix(diffuseColor.rgb, uMudC * (0.7 + 0.6 * q), zMd); }")
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(vRM.x, 0.9, zMd);").replace("#include <metalnessmap_fragment>", "float metalnessFactor = vRM.y * (1.0 - zMd);")
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vRM.z * (1.0 - zMd);"); };
-    m.customProgramCacheKey = () => "zmoto" + (skinned ? "s" : "r"); if (ghost) { m.transparent = true; m.opacity = 0.42; m.depthWrite = false; } return m;
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(vRM.x, 0.9, zMd);").replace("#include <metalnessmap_fragment>", "float metalnessFactor = vRM.y * (1.0 - zMd)" + (plain ? " * 0.35;" : ";"))
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (vRM.z * (1.0 - zMd) + uAmb);"); };
+    m.customProgramCacheKey = () => "zmoto" + (plain ? "l" : "") + (skinned ? "s" : "r"); if (ghost) { m.transparent = true; m.opacity = 0.42; m.depthWrite = false; } return m;
   }
 
   // ---------- autocollants. Numéro du pilote et marques inventées ----------
@@ -299,8 +304,8 @@
   const cache = {}; const KIND = { frelon: "sport", sauterelle: "cross" }; const SC = 1.16; // un peu plus grande que nature, pour tenir tête aux voitures
   function paints(hex) { const p = new T.Color(hex), h = {}; p.getHSL(h); const mk = (s, l) => new T.Color().setHSL(h.h, clamp(h.s * s, 0, 1), clamp(l, 0, 1)).convertSRGBToLinear(); return { p: mk(1.02, h.l * 0.96), q: mk(1, h.l * 0.5), l: mk(0.95, lerp(h.l, 1, 0.35)) }; }
   function parts(kind, hex) {
-    const key = kind + hex; if (cache[key]) return cache[key]; const cross = kind === "cross", D = cross ? CROSS : SPORT, P = paints(hex); let sh = parts["_" + kind]; if (!sh) { const body = cross ? crossBody() : sportBody(); sh = parts["_" + kind] = { body, fork: cross ? crossFork(D) : sportFork(D), wr: D.wheel(true), wf: D.wheel(false), rider: riderShop(D, cross), dec: decals(DEC[kind], body) }; }
-    return (cache[key] = { D, body: sh.body.geo(P), fork: sh.fork.geo(P), wr: sh.wr.geo(P), wf: sh.wf.geo(P), rider: sh.rider.geo(P), dec: sh.dec });
+    const key = kind + hex; if (cache[key]) return cache[key]; const cross = kind === "cross", D = cross ? CROSS : SPORT, P = paints(hex); let sh = parts["_" + kind]; if (!sh) { const body = cross ? crossBody() : sportBody(); sh = parts["_" + kind] = { body, fork: cross ? crossFork(D) : sportFork(D), wr: D.wheel(true), wf: D.wheel(false), rider: riderShop(D, cross), dec: decals(DEC[kind], body) }; SM = true; try { sh.lo = { body: cross ? crossBody() : sportBody(), fork: cross ? crossFork(D) : sportFork(D), wr: D.wheel(true), wf: D.wheel(false), rider: riderShop(D, cross) }; } finally { SM = false; } }
+    return (cache[key] = { D, body: sh.body.geo(P), fork: sh.fork.geo(P), wr: sh.wr.geo(P), wf: sh.wf.geo(P), rider: sh.rider.geo(P), dec: sh.dec, lo: { body: sh.lo.body.geo(P), fork: sh.lo.fork.geo(P), wr: sh.lo.wr.geo(P), wf: sh.lo.wf.geo(P), rider: sh.lo.rider.geo(P) } });
   }
   const M = { is: (id) => !!KIND[id], kind: (id) => KIND[id], SC, ready: true };
   const _a = new T.Vector3(), _b = new T.Vector3(), _c = new T.Vector3(), _d = new T.Vector3(), _e = new T.Vector3(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _m1 = new T.Matrix4(), _m2 = new T.Matrix4(), _x = new T.Vector3(), _y = new T.Vector3(), _z = new T.Vector3();
@@ -308,18 +313,20 @@
   function segFrame(a, b, pole, out) { _z.subVectors(b, a); const l = _z.length() || 1e-4; _z.multiplyScalar(1 / l); _y.copy(pole).addScaledVector(_z, -pole.dot(_z)); if (_y.lengthSq() < 1e-8) _y.set(0, 1, 0).addScaledVector(_z, -_z.y); _y.normalize(); _x.crossVectors(_y, _z); out.makeBasis(_x, _y, _z); out.setPosition(a); return out; }
   function Moto(id, hex, ghost) {
     const kind = KIND[id], G = parts(kind, hex), D = G.D; this.D = D; this.kind = kind; this.root = new T.Group(); this.root.scale.setScalar(SC); const mat = material(ghost, false), ms = material(ghost, true); ms.userData = mat.userData; ms.onBeforeCompile = mat.onBeforeCompile; this.mat = mat;
-    const mesh = (g, m) => { const o = new T.Mesh(g, m || mat); o.castShadow = !ghost; o.receiveShadow = false; return o; };
+    // chaque pièce existe en deux versions, la complète et la simple. De près la simple ne fait que l'ombre, de loin elle remplace l'autre
+    this.hi = []; this.lo = []; const mesh = (k) => { const g2 = new T.Group(), o = new T.Mesh(G[k], mat); o.receiveShadow = false; g2.add(o); this.hi.push(o); if (!ghost) { const l = new T.Mesh(G.lo[k], shadowOnly); l.castShadow = true; g2.add(l); this.lo.push([l, mat]); } return g2; };
     // lean, tout penche autour de la trace des pneus au sol. chassis, la partie suspendue
-    this.lean = new T.Group(); this.root.add(this.lean); this.pitchG = new T.Group(); this.lean.add(this.pitchG); this.chas = new T.Group(); this.pitchG.add(this.chas); this.chas.add(mesh(G.body)); const dc = new T.Mesh(G.dec, decalMat(ghost)); this.chas.add(dc);
-    this.fork = new T.Group(); this.fork.position.set(...D.head); this.rake = D.rakeA; this.fork.rotation.order = "XYZ"; this.fork.rotation.x = -D.rakeA; this.chas.add(this.fork); this.steer = new T.Group(); this.fork.add(this.steer); this.steer.add(mesh(G.fork)); this.L = forkLen(D);
+    this.lean = new T.Group(); this.root.add(this.lean); this.pitchG = new T.Group(); this.lean.add(this.pitchG); this.chas = new T.Group(); this.pitchG.add(this.chas); this.chas.add(mesh("body")); const dc = new T.Mesh(G.dec, decalMat(ghost)); this.chas.add(dc); this.hi.push(dc);
+    this.fork = new T.Group(); this.fork.position.set(...D.head); this.rake = D.rakeA; this.fork.rotation.order = "XYZ"; this.fork.rotation.x = -D.rakeA; this.chas.add(this.fork); this.steer = new T.Group(); this.fork.add(this.steer); this.steer.add(mesh("fork")); this.L = forkLen(D);
     { const dx = Math.atan2(D.front[2] - D.head[2], D.head[1] - D.front[1]); this.rake = dx; this.fork.rotation.x = -dx; }
-    this.wf = new T.Group(); this.wf.add(mesh(G.wf)); this.wf.position.set(0, -this.L, 0); this.steer.add(this.wf); this.wr = new T.Group(); this.wr.add(mesh(G.wr)); this.wr.position.set(...D.rear); this.pitchG.add(this.wr);
+    this.wf = new T.Group(); this.wf.add(mesh("wf")); this.wf.position.set(0, -this.L, 0); this.steer.add(this.wf); this.wr = new T.Group(); this.wr.add(mesh("wr")); this.wr.position.set(...D.rear); this.pitchG.add(this.wr);
     // le pilote
-    this.rg = new T.Group(); this.chas.add(this.rg); const bones = []; for (let k = 0; k < NB; k++) { const b = new T.Bone(); b.matrixAutoUpdate = false; bones.push(b); this.rg.add(b); } this.bones = bones; const sk = new T.SkinnedMesh(G.rider, ms); sk.castShadow = !ghost; sk.frustumCulled = false; this.rg.add(sk); sk.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4()); this.skin = sk;
+    this.rg = new T.Group(); this.chas.add(this.rg); const bones = []; for (let k = 0; k < NB; k++) { const b = new T.Bone(); b.matrixAutoUpdate = false; bones.push(b); this.rg.add(b); } this.bones = bones; const sk = new T.SkinnedMesh(G.rider, ms); sk.frustumCulled = false; this.rg.add(sk); const skel = new T.Skeleton(bones, bones.map(() => new T.Matrix4())); sk.bind(skel, new T.Matrix4()); this.skin = sk; this.hi.push(sk); if (!ghost) { const s2 = new T.SkinnedMesh(G.lo.rider, shadowOnly); s2.castShadow = true; s2.frustumCulled = false; this.rg.add(s2); s2.bind(skel, new T.Matrix4()); this.lo.push([s2, ms]); }
     // longueurs et repères de la pose d'origine
     this.rest = {}; [1, -1].forEach((s) => { const f = (q) => new T.Vector3(q[0] * s, q[1], q[2]); const R = { sho: f(D.sho), elb: f(D.elb), grip: f(D.grip), hip: f(D.hip), knee: f(D.knee), ank: f(D.ank) }; R.wr = R.elb.clone().lerp(R.grip, 0.8); R.pa = R.elb.clone().sub(R.sho.clone().lerp(R.wr, 0.5)); R.pl = R.knee.clone().sub(R.hip.clone().lerp(R.ank, 0.5)); const inv = (a, b, p) => new T.Matrix4().copy(segFrame(a, b, p, _m1)).invert(); R.iu = inv(R.sho, R.elb, R.pa); R.if = inv(R.elb, R.wr, R.pa); R.it = inv(R.hip, R.knee, R.pl); R.is = inv(R.knee, R.ank, R.pl); R.la = R.sho.distanceTo(R.elb); R.lf = R.elb.distanceTo(R.wr); R.lt = R.hip.distanceTo(R.knee); R.ls = R.knee.distanceTo(R.ank); this.rest[s] = R; });
     this.s = { lean: 0, steer: 0, pitch: 0, tuck: 0, hang: 0, sit: 0, stand: 0, comp: 0, dive: 0, foot: 0, look: 0, spin: 0, flick: Math.random() * 9 }; this.pose({}, 0);
   }
+  Moto.prototype.setFar = function (on) { if (on === this.far || !this.lo.length) return; this.far = on; this.hi.forEach((o) => { o.visible = !on; }); this.lo.forEach(([o, m]) => { o.material = on ? m : shadowOnly; }); };
   // coude ou genou, à deux segments de longueur fixe entre a et c, plié du côté pole
   function joint(a, c, l1, l2, pole, out) { _d.subVectors(c, a); let L = _d.length(); const mx = (l1 + l2) * 0.995; if (L > mx) { L = mx; } _d.normalize(); const t = clamp((l1 * l1 + L * L - l2 * l2) / (2 * L * l1), -1, 1), h = l1 * Math.sqrt(Math.max(0, 1 - t * t)); _e.copy(pole).addScaledVector(_d, -pole.dot(_d)).normalize(); return out.copy(a).addScaledVector(_d, l1 * t).addScaledVector(_e, h); }
   const HM = new T.Matrix4(), CM = new T.Matrix4(), TM = new T.Matrix4(); const E = new T.Euler(); const EL = new T.Vector3(), GR = new T.Vector3(), SH = new T.Vector3(), HP = new T.Vector3(), PG = new T.Vector3(), WR = new T.Vector3(), PO = new T.Vector3();

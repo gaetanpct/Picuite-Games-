@@ -390,10 +390,14 @@
   GL.compat = function () {
     if (/[?&]safe=1/.test(location.search)) return true;
     if (/[?&]safe=0/.test(location.search)) return false;
-    const v = lsGet("gl.compat"); if (v === "1") return true; if (v === "0") return false;
+    const v = lsGet("gl.compat"); if (v === "1") return true;
+    if (ssGet("gl.compat") === "1") return true; // secours automatique, le temps de cette visite seulement
+    if (v === "0") return false;
     return isSafari;
   };
-  GL.setCompat = function (on) { lsSet("gl.compat", on ? "1" : "0"); if (on) { lsSet("golf.quality", "low"); lsSet("zoom.quality", "low"); } location.reload(); };
+  // Les versions d'avant retenaient le secours pour toujours après un simple incident. On rend une fois l'affichage normal à ceux qui y sont restés coincés.
+  if (lsGet("gl.v") !== "2") { if (!isSafari && lsGet("gl.compat") === "1") { try { ["gl.compat", "golf.quality", "zoom.quality"].forEach((k) => localStorage.removeItem(k)); } catch (e) {} } lsSet("gl.v", "2"); }
+  GL.setCompat = function (on) { lsSet("gl.compat", on ? "1" : "0"); if (!on) ssSet("gl.compat", "0"); location.reload(); };
   // Message discret. Petit, en bas à gauche, il ne cache jamais le jeu, se ferme tout seul et se ferme aussi d'un clic.
   GL.banner = function (msg, noBtn) {
     try {
@@ -418,7 +422,7 @@
   // bascule une seule fois en mode compatibilité, sinon montre la cause
   GL.fail = function (why) {
     GL.reason = why;
-    if (why !== "écran vide" && !GL.compat() && !ssGet("gl.auto")) { ssSet("gl.auto", "1"); lsSet("gl.compat", "1"); lsSet("golf.quality", "low"); lsSet("zoom.quality", "low"); location.reload(); return; }
+    if (why !== "écran vide" && !GL.compat() && !ssGet("gl.auto")) { ssSet("gl.auto", "1"); ssSet("gl.compat", "1"); location.reload(); return; }
     GL.banner("Affichage 3D douteux (" + why + "). Si le jeu s'affiche bien, ignore ce message.", true);
   };
   let patched = false;
@@ -437,7 +441,8 @@
   GL.create = function (T, canvas, quality, opts) {
     const AA = quality !== "low" && !(opts && opts.aa === false);
     let r = null, last = null;
-    const hook = (rr) => { try { rr.debug.checkShaderErrors = true; rr.debug.onShaderError = () => GL.fail("une erreur de compilation graphique"); } catch (e) {} return rr; };
+    const hook = (rr) => { try { rr.debug.checkShaderErrors = true; rr.debug.onShaderError = (g) => { if (GL.lost || (g && g.isContextLost && g.isContextLost())) return; GL.fail("une erreur de compilation graphique"); }; // une carte graphique qui redémarre fait échouer toutes les matières d'un coup, ce n'est pas une vraie erreur
+      } catch (e) {} return rr; };
     if (GL.compat()) {
       patchMaterials(T);
       try {
@@ -474,8 +479,8 @@
     } else { scene.background = null; host.style.background = "linear-gradient(180deg," + c0 + "," + c1 + " 78%)"; }
   };
   GL.watch = function (canvas, onRestore) {
-    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); GL.banner("L'affichage 3D a été interrompu par ton ordinateur. Il devrait reprendre tout seul.", true); }, false);
-    canvas.addEventListener("webglcontextrestored", () => { const b = document.getElementById("gl-diag"); if (b) b.remove(); if (onRestore) onRestore(); }, false);
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); GL.lost = (GL.lost || 0) + 1; GL.banner("L'affichage 3D a été interrompu par ton ordinateur. Il devrait reprendre tout seul.", true); }, false);
+    canvas.addEventListener("webglcontextrestored", () => { GL.lost = 0; const b = document.getElementById("gl-diag"); if (b) b.remove(); if (onRestore) onRestore(); }, false);
   };
   // Résolution automatique. Si l'écran rame, le rendu baisse un peu de résolution, puis remonte quand tout redevient fluide.
   // Le jeu garde sa propre demande de résolution, la mise à l'échelle se superpose et ne touche à rien d'autre.

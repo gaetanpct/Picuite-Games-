@@ -3664,6 +3664,87 @@ Deadlight
 - zoomalou/zoom-game.js, modifié.
 - Rien à supprimer.
 
+## Cent onzième mise à jour, l'affichage normal revient tout seul et Zoomalou demande beaucoup moins d'efforts
+
+### Ce qui change
+
+**L'affichage de secours**
+
+- Un navigateur pouvait rester coincé pour toujours dans le mode compatibilité. Les voitures devenaient des cubes, et les murs, les obstacles et les boosts étaient invisibles depuis la refonte du mode course.
+- L'affichage normal revient tout seul à l'ouverture du site, une seule fois, sans rien cliquer.
+- Le mode de secours dessine maintenant tout, avec les vraies voitures et les motos. S'il s'active tout seul, c'est seulement le temps de la visite.
+- Si la carte graphique redémarre en pleine course, le circuit revient tout seul avec une image un peu plus légère.
+- Recharger la page pendant une course chrono ou contact ne bloque plus la voiture, elle repart de la ligne, trois fois au plus par course. Une simple coupure de réseau ne remet plus la course à zéro.
+- Les réglages d'affichage sont accessibles depuis le salon.
+
+**L'allègement, dans l'ordre de la liste demandée**
+
+- Frustum Culling, déjà en place, il est gardé.
+- Occlusion Culling, nouveau en rallye. Ce qui est caché derrière une colline n'est plus dessiné. En course, le ciel est dessiné en dernier pour ne pas calculer ce que le décor recouvre.
+- Draw Call Batching, déjà en place, les sols en relief sont regroupés en morceaux plus grands.
+- Level of Detail, nouveau. Les voitures et motos lointaines ont une version simple, qui sert aussi à leur ombre. En course, les détails du décor plus petits qu'un pixel ne sont plus dessinés.
+- Billboard Impostors, déjà en place pour les arbres lointains du rallye.
+- Light Baking, déjà en place pour les ombres des circuits au sol.
+- Object Pooling, déjà en place pour les arbres et l'herbe. La mini carte ne redessine plus le circuit dix fois par seconde.
+- Mesh Quantization, étendue aux huit voitures, dont les fichiers perdent environ un cinquième de leur poids.
+- Trim Sheets, déjà en place, une seule planche d'images pour toutes les constructions.
+- Tree Shaking, remplacé par un chargement à la demande. Seules les quatre voitures de la discipline choisie sont téléchargées, dès le salon.
+- Audio Synthesis et Procedural Generation, déjà en place.
+
+**En plus de la liste**
+
+- Le halo, le flou de vitesse, le lissage et les couleurs sont calculés en une seule passe.
+- Le nombre de pixels calculés est plafonné puis l'image est affinée.
+- Le flou derrière les panneaux du jeu est retiré.
+- Les matières et les volumes sont préparés à l'arrivée sur le circuit et presque plus en pleine course.
+- Si l'ordinateur peine quand même, l'image s'allège par petits paliers, du moins visible au plus visible. Les voitures, les murs, les obstacles et les boosts ne sont jamais touchés. Rien ne s'allège en qualité haute.
+
+### Mesuré
+
+- Temps de dessin d'une image à huit véhicules sur un écran de 1920 par 860, avant et après, sans carte graphique. Fête foraine 453 et 299 millisecondes, volcan à moto 565 et 385, rallye en montagne 544 et 421, rallye en campagne à moto 539 et 427. Soit 21 à 34 pour cent de travail en moins.
+- Triangles à huit voitures en fête foraine, 590 000 avant et 277 000 après.
+- Rallye, 130 images comparées avec et sans les morceaux cachés, aucun pixel différent.
+- Volumes envoyés à la carte graphique en pleine course, de 44 à 2 138 kilo-octets avant selon le décor, 1 au plus après.
+- Mode de secours essayé dans les six décors de course et quatre pays du rallye, aucune matière refusée.
+- La conduite et les circuits n'ont pas changé, leurs fichiers sont ceux de la version 110.
+
+### Non vérifié
+
+- Le nombre d'images par seconde sur un vrai ordinateur portable. Les mesures viennent d'une machine sans carte graphique, elles comparent deux versions entre elles.
+- La raison pour laquelle le mode de secours s'est retrouvé activé chez le joueur.
+- Safari et les Mac, qui gardent le mode de secours par défaut.
+
+### Libertés prises
+
+- Un bouton Réglages d'affichage dans le salon.
+- Le départ depuis la ligne après un rechargement, avec un message dans le tchat.
+
+### Ce qu'il faut déposer sur GitHub
+
+- README.md, modifié.
+- common/public/kit.js, modifié.
+- zoomalou/fichiers.json, modifié.
+- zoomalou/public/assets/cars/bolide.glb, modifié.
+- zoomalou/public/assets/cars/libellule.glb, modifié.
+- zoomalou/public/assets/cars/mammouth.glb, modifié.
+- zoomalou/public/assets/cars/panthere.glb, modifié.
+- zoomalou/public/assets/cars/puce.glb, modifié.
+- zoomalou/public/assets/cars/terrier.glb, modifié.
+- zoomalou/public/assets/cars/toupie.glb, modifié.
+- zoomalou/public/assets/cars/volt.glb, modifié.
+- zoomalou/public/index.html, modifié.
+- zoomalou/public/js/chemin3d.js, modifié.
+- zoomalou/public/js/game.js, modifié.
+- zoomalou/public/js/image.js, nouveau.
+- zoomalou/public/js/models.js, modifié.
+- zoomalou/public/js/mondes.js, modifié.
+- zoomalou/public/js/motos.js, modifié.
+- zoomalou/public/js/piste3d.js, modifié.
+- zoomalou/public/js/render.js, modifié.
+- zoomalou/public/style.css, modifié.
+- zoomalou/zoom-game.js, modifié.
+- Rien à supprimer.
+
 ## Cent dixième mise à jour, deux motos avec leurs pilotes et un rallye plein de surprises
 
 ### Ce qui change

@@ -1,5 +1,5 @@
 {
- "version": "110",
+ "version": "111",
  "fichiers": {
   "public/assets/nature/ecorces.webp": "2f383bfbc7ab",
   "public/assets/nature/feuilles.webp": "2d4c4a2df353",
@@ -10,20 +10,21 @@
   "public/game/piste.js": "f708e732e3f5",
   "public/game/rules.js": "20344cdf71bb",
   "public/game/track.js": "0016b758e277",
-  "public/index.html": "65e16c1f00aa",
-  "public/js/chemin3d.js": "fc0afd6092f4",
+  "public/index.html": "ffeae2c44edf",
+  "public/js/chemin3d.js": "d50b5ba44d01",
   "public/js/com.js": "37b53c4a5f25",
-  "public/js/game.js": "91a493d72e9d",
-  "public/js/models.js": "803728054360",
-  "public/js/mondes.js": "c8a7ac67117f",
-  "public/js/motos.js": "480746b7700a",
+  "public/js/game.js": "fd3b976ac38a",
+  "public/js/image.js": "f7d571642f3b",
+  "public/js/models.js": "1689e0dde264",
+  "public/js/mondes.js": "6efe753b898a",
+  "public/js/motos.js": "73f3d6c7581e",
   "public/js/pbr.js": "541d91a081f8",
-  "public/js/piste3d.js": "51ac1d5e2913",
+  "public/js/piste3d.js": "875f626f6b0d",
   "public/js/rally.js": "9905beb01b95",
-  "public/js/render.js": "6d3aef87cbe7",
-  "public/style.css": "ca3ead8c4af2",
+  "public/js/render.js": "bf2975c8811c",
+  "public/style.css": "b2d99d9431e9",
   "zoom-bot.js": "59a8c06077db",
   "zoom-com.js": "558ae563de85",
-  "zoom-game.js": "697164c69544"
+  "zoom-game.js": "3224aa44dc5b"
  }
 }

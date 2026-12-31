@@ -6,7 +6,7 @@
 .hud { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; font-family: var(--font); color: #fff; user-select: none; -webkit-user-select: none; }
 .hud > * { pointer-events: auto; }
 .nopoint, .nopoint * { pointer-events: none !important; }
-.pill { background: rgba(14, 16, 36, 0.68); backdrop-filter: blur(4px); border-radius: 16px; padding: 0.4rem 0.8rem; border: 2px solid rgba(255, 255, 255, 0.18); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25); }
+.pill { background: rgba(14, 16, 36, 0.76); border-radius: 16px; padding: 0.4rem 0.8rem; border: 2px solid rgba(255, 255, 255, 0.18); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25); }
 .z-top { position: absolute; left: 50%; top: 0.6rem; transform: translateX(-50%); text-align: center; padding: 0.2rem 1.2rem 0.3rem; min-width: 150px; }
 .z-time { font-family: var(--font-title); font-size: 2.6rem; line-height: 1; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 .z-time small { font-size: 1rem; opacity: 0.8; margin-left: 0.25rem; }

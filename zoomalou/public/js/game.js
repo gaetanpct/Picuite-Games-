@@ -160,6 +160,8 @@
   function autoQuality() { return (window.innerWidth < 760 || /Mobi|Android/i.test(navigator.userAgent)) ? "low" : "medium"; }
   function onRound(m) {
     clock(m.now);
+    // simple coupure de réseau pendant ma course. La page est toujours là, la voiture aussi, on ne remet rien à zéro
+    if (G.run && !G.run.done && isChrono(G.mode) && G.mode === m.mode && G.roundIdx === m.index && G.track && G.track.name === m.track.name && G.track.n === m.track.n) return;
     if (!G.viewInit) { V.init($("#gl-host"), store.get("zoom.quality", autoQuality())); G.viewInit = true; V.paused = false; V.onFrame = onFrame; }
     G.track = m.track; if (G.track.chemin && window.ZoomChemin) ZoomChemin.hydrate(G.track); else if (G.track.piste) ZoomPiste.hydrate(G.track); G.roundIdx = m.index; G.total = m.total; G.mode = m.mode; G.author = m.author; G.carId = m.car || G.carId; G.botPlan = null; G.order = m.order || []; G.slots = m.slots || {};
     G.run = null; G.myBest = null; G.myBestFrames = null; G.ghostFrames = null; G.record = null; G.snaps = {}; G.bufs = {}; G.off = {}; G.turn = null; G.wantArm = false; G.armedAt = 0; G.waiting = false; G.specId = null; G.replay = null; hideReplayBar();
@@ -592,10 +594,12 @@
 
   // ---------- carte du circuit (salon et jeu) ----------
   function drawMap(canvas, tr, o) {
-    o = o || {}; const g = canvas.getContext("2d"); const W = canvas.width, H = canvas.height; g.clearRect(0, 0, W, H);
+    o = o || {}; const W = canvas.width, H = canvas.height; const live = o.dots && canvas.id === "z-mini"; // en course, le tracé est dessiné une seule fois puis recopié, seuls les points bougent
+    const K = canvas.__fond; const have = live && K && K.tr === tr && K.c.width === W && K.c.height === H; const fond = live && !have ? document.createElement("canvas") : null; if (fond) { fond.width = W; fond.height = H; } const g = (fond || canvas).getContext("2d"); if (!fond) g.clearRect(0, 0, W, H);
     let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9; for (let i = 0; i < tr.n; i += 2) { if (tr.x[i] < minX) minX = tr.x[i]; if (tr.x[i] > maxX) maxX = tr.x[i]; if (tr.z[i] < minZ) minZ = tr.z[i]; if (tr.z[i] > maxZ) maxZ = tr.z[i]; }
     const pad = o.pad || 10; const sc = Math.min((W - pad * 2) / Math.max(1, maxX - minX), (H - pad * 2) / Math.max(1, maxZ - minZ)); const ox = (W - (maxX - minX) * sc) / 2, oz = (H - (maxZ - minZ) * sc) / 2;
     const P = (x, z) => [ox + (maxX - x) * sc, oz + (maxZ - z) * sc + 0]; // +z vers le haut, +x vers la gauche comme à l'écran
+    if (have) g.drawImage(K.c, 0, 0); else {
     const colr = ["#c8ccd8", "#c49a6a", "#9fdcff", "#ff9a1a", "#e0a0ff", "#d65aff", "#e8c890", "#6ab4e0"]; g.lineCap = "round"; g.lineWidth = o.lw || 5;
     const FMp = tr.piste ? new Int16Array(tr.n).fill(-1) : TR.forkMap(tr); const PBC = {}; if (tr.piste) tr.piste.blocs.forEach((b) => { const cl = { loop: "#ff8a2a", vrille: "#b06aff", mur: "#2ab8ff", demitour: "#ff4a9a", anneau: "#4a8aff", plongeon: "#ff5a4a", tube: "#2ae0c0", helice: "#6ad85a", vide: "#ffcf33" }[b.k]; if (cl) for (let i = b.a; i < b.b; i++) PBC[i] = cl; });
     for (let i = 0; i < tr.n - 1; i++) {
@@ -607,8 +611,9 @@
     // rallye, la seconde piste des embranchements et les pontons
     (tr.brs || []).forEach((B) => { g.save(); g.lineWidth *= 0.7; g.strokeStyle = B.deck ? "#c89a5a" : colr[B.surf] || "#c8ccd8"; g.beginPath(); for (let i = B.a; i <= B.b; i++) { const q = B.u[i - B.a], p = P(tr.x[i] - Math.cos(tr.h[i]) * q, tr.z[i] + Math.sin(tr.h[i]) * q); if (i === B.a) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); } g.stroke(); g.restore(); });
     (tr.ponts || []).forEach((q) => { if (q.br >= 0) return; g.save(); g.strokeStyle = "#c89a5a"; g.beginPath(); for (let i = q.a; i <= q.b; i++) { const p = P(tr.x[i], tr.z[i]); if (i === q.a) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); } g.stroke(); g.restore(); });
-    const dot = (p, c, r) => { g.fillStyle = c; g.strokeStyle = "#14172b"; g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.3); g.fill(); g.stroke(); };
-    g.setLineDash([]);
+    }
+    const dotOn = (g, p, c, r) => { g.fillStyle = c; g.strokeStyle = "#14172b"; g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.3); g.fill(); g.stroke(); }; const dot = (p, c, r) => dotOn(g, p, c, r);
+    if (!have) { g.setLineDash([]);
     for (let i = 0; i < tr.n; i++) if (tr.flags[i] & 2) dot(P(tr.x[i], tr.z[i]), "#ff6a8a", 3);
     (tr.obs || []).forEach((ob) => dot(tr.piste ? P(tr.x[ob.i] - Math.cos(tr.h[ob.i]) * ob.u, tr.z[ob.i] + Math.sin(tr.h[ob.i]) * ob.u) : P(ob.x, ob.z), "#ffb347", 1.8));
     tr.cps.forEach((c) => dot(P(tr.x[c], tr.z[c]), "#33e0ff", 3));
@@ -616,13 +621,14 @@
     (tr.cuts || []).forEach((c) => { if (tr.piste) { dot(P(tr.x[c.lip], tr.z[c.lip]), "#ffcf33", 3); return; } const a = P(tr.x[c.lip], tr.z[c.lip]), b = P(tr.x[c.land], tr.z[c.land]); g.strokeStyle = "#ffcf33"; g.lineWidth = Math.max(1.5, (o.lw || 5) * 0.4); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); });
     (tr.xings || []).forEach((x) => dot(P(tr.x[tr.piste ? x.a : x.ja], tr.z[tr.piste ? x.a : x.ja]), "#ff8a3a", 3.5));
     dot(P(tr.x[tr.start.idx], tr.z[tr.start.idx]), "#7aff7a", 5); dot(P(tr.x[tr.fin || tr.n - 3], tr.z[tr.fin || tr.n - 3]), "#ffffff", 5);
+    } if (fond) { canvas.__fond = { tr, c: fond }; const g2 = canvas.getContext("2d"); g2.clearRect(0, 0, W, H); g2.drawImage(fond, 0, 0); (o.dots || []).forEach((d) => dotOn(g2, P(d.x, d.z), d.hex, d.big ? 6 : 5)); return; }
     (o.dots || []).forEach((d) => dot(P(d.x, d.z), d.hex, d.big ? 6 : 5));
   }
 
   // ---------- entrées ----------
   function wireInput() {
     $("#btn-com").onclick = () => { if (!window.ZoomCom) return; const v = ZoomCom.next(); comBtn(); toast("Commentateur, " + ZoomCom.label(v).toLowerCase(), "info"); }; comBtn();
-    $("#btn-menu").onclick = openMenu; $("#btn-cam").onclick = () => { const m = V.cycleCam(); toast(["Caméra poursuite", "Caméra haute", "Caméra capot"][m], "info"); };
+    $("#btn-menu").onclick = () => openMenu(); $("#btn-cam").onclick = () => { const m = V.cycleCam(); toast(["Caméra poursuite", "Caméra haute", "Caméra capot"][m], "info"); };
     $("#btn-giveup").onclick = () => Kit.confirm("Abandonner ? Tu sors de la course et tu ne pourras plus rejouer cette manche.", () => { if (G.run && !G.run.finishSent) G.run = null; Kit.socket.emit("z:giveup"); });
     $("#btn-restart").onclick = restartAttempt; $("#btn-respawn").onclick = () => { G.rstReq = true; };
     const hold = (id, key) => { const b = $("#" + id); const on = (e) => { e.preventDefault(); G.touch[key] = true; b.classList.add("on"); engineStart(); }; const off = (e) => { e.preventDefault(); G.touch[key] = false; b.classList.remove("on"); }; b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off); };
@@ -641,7 +647,7 @@
     $("#spec-prev").onclick = () => specMove(-1); $("#spec-next").onclick = () => specMove(1);
     window.addEventListener("blur", () => { G.keys = {}; V.lookBack(false); });
   }
-  function openMenu() {
+  function openMenu(ev, salon) {
     const q = store.get("zoom.quality", autoQuality()); const qs = [["low", "Basse"], ["medium", "Moyenne"], ["high", "Haute"]];
     const row = (title, info, control) => el("div", { class: "menu-row" }, [el("div", {}, [el("b", { text: title }), el("p", { class: "small muted", text: info })]), control]);
     const qbox = el("div", { class: "chips" }, qs.map(([v, l]) => el("button", { class: "chip" + (q === v ? " chip--on" : ""), text: l, onclick: (ev) => { store.set("zoom.quality", v); V.setQuality(v); ev.target.parentNode.querySelectorAll(".chip").forEach((c) => c.classList.remove("chip--on")); ev.target.classList.add("chip--on"); } })));
@@ -658,7 +664,8 @@
       el("kbd", { text: "Manette" }), el("span", { text: "Stick gauche pour tourner, gâchette droite pour accélérer, gauche pour freiner, carré pour revenir au point de contrôle, triangle pour recommencer ou abandonner, bouton L1 pour regarder derrière." }),
     ]);
     const cars = el("div", {}, CA.orderFor(S().discipline).map((id) => el("p", { class: "small", text: CA.CARS[id].icon + " " + CA.CARS[id].name + " · " + CA.CARS[id].desc })));
-    Kit.showModal("Menu", [row("Qualité graphique", "Basse retire les ombres et allège l'affichage, utile sur téléphone ou ordinateur modeste.", qbox), row("Mode compatibilité", "Affichage 3D le plus simple possible, sans ombres ni reflets. À essayer si l'écran reste blanc ou noir, c'est le cas de certains Mac. La page se recharge. Activé par défaut sur Safari.", cbtn), row("Sons", "Moteur, points de contrôle et arrivées.", sbtn), row("Commentateur", "Un commentateur réagit aux dépassements, aux duels, aux chutes, aux records et aux arrivées. Avec la voix du navigateur et des sous-titres, avec les sous-titres seuls, ou coupé. Le bouton 🎙️ change aussi ce réglage pendant la course.", cmbox),
+    if (salon) { Kit.showModal("Affichage", [row("Qualité graphique", "Moyenne convient à presque tous les ordinateurs, le jeu s'allège tout seul s'il le faut. Basse retire les ombres et les reflets. Haute ne s'allège jamais.", qbox), row("Mode compatibilité", "Affichage de secours, à essayer seulement si l'écran de jeu reste blanc ou noir. La page se recharge et tu reviens dans le salon.", cbtn)]); return; }
+    Kit.showModal("Menu", [row("Qualité graphique", "Basse retire les ombres et allège l'affichage, utile sur téléphone ou ordinateur modeste.", qbox), row("Mode compatibilité", "Affichage 3D le plus simple possible, sans ombres ni reflets. À essayer si l'écran reste blanc ou noir, c'est le cas de certains Mac. La page se recharge et ta course repart de la ligne. Activé par défaut sur Safari.", cbtn), row("Sons", "Moteur, points de contrôle et arrivées.", sbtn), row("Commentateur", "Un commentateur réagit aux dépassements, aux duels, aux chutes, aux records et aux arrivées. Avec la voix du navigateur et des sous-titres, avec les sous-titres seuls, ou coupé. Le bouton 🎙️ change aussi ce réglage pendant la course.", cmbox),
       el("h3", { text: "Commandes", style: { marginTop: "0.8rem" } }), keys, el("h3", { text: "Les voitures", style: { marginTop: "0.8rem" } }), cars,
       el("button", { class: "btn btn--danger btn--small", style: { marginTop: "0.8rem" }, text: "Quitter la partie", onclick: () => Kit.confirm("Quitter la partie et revenir à l'accueil ?", () => { $("#modal").classList.add("hidden"); Kit.leave(); }) })]);
   }
@@ -799,7 +806,9 @@
     rebuild();
   }
   // ---------- aperçu dans le salon ----------
-  function renderPreview(box, room) {
+  // aperçu du salon, avec les réglages d'affichage à portée de main avant le départ
+  function renderPreview(box, room) { clearTimeout(G.needT); G.needT = setTimeout(() => { if (window.ZoomModels) ZoomModels.need(CA.orderFor(room.settings.discipline)); }, 900); previewIn(box, room); box.appendChild(el("button", { class: "btn btn--small btn--ghost", style: { marginTop: "0.6rem" }, text: "⚙️ Réglages d'affichage", onclick: () => openMenu(null, true) })); }
+  function previewIn(box, room) {
     const s = room.settings; const host = Kit.isHost(); const seeded = !!(s.seed && s.seed.trim());
     if (s.trace) {
       const key2 = JSON.stringify([s.biomes, s.trackSize, s.difficulty, s.elements, s.hills, s.features, s.seed, s.trace.p.length, s.trace.s, s.trace.x, s.trace.p[s.trace.p.length - 1]]);

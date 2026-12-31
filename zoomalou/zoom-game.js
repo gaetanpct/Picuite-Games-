@@ -99,7 +99,7 @@ function startRound(room) {
   // quand le vainqueur de la dernière course est un pilote automatique, c'est lui qui choisit la voiture de tout le monde, d'après le prochain circuit
   if (Rules.carModeFor(s, g.roundIdx) === "random") g.car = carFor(room, null);
   if (Rules.carModeFor(s, g.roundIdx) === "winner" && g.roundIdx > 0) { const cd = room.players.find((p) => p.id === g.chooser); if (cd && isAuto(room, cd)) { const pick = chooseCar(room, cd); g.car = pick.id; g.api.sysChat(room, cd.name + " a gagné la dernière course et choisit " + Car.CARS[pick.id].name + " " + Car.CARS[pick.id].icon + ", " + pick.why + "."); } }
-  Object.values(g.players).forEach((P) => { if (P.best != null && (P.bestAll == null || P.best < P.bestAll)) P.bestAll = P.best; P.ready = false; P.best = null; P.bestBytes = null; P.pos = null; P.att = null; P.tries = 0; P.finishes = 0; P.feed = null; P.car = carFor(room, P.id); P.tryCount = 0; P.bestFrames = null; P.bestCar = null; P.fuel = 0; P.out = false; P.done = false; P.botDone = false; });
+  Object.values(g.players).forEach((P) => { if (P.best != null && (P.bestAll == null || P.best < P.bestAll)) P.bestAll = P.best; P.ready = false; P.best = null; P.bestBytes = null; P.pos = null; P.att = null; P.tries = 0; P.back = 0; P.backs = 0; P.finishes = 0; P.feed = null; P.car = carFor(room, P.id); P.tryCount = 0; P.bestFrames = null; P.bestCar = null; P.fuel = 0; P.out = false; P.done = false; P.botDone = false; });
   g.carsUsed = g.carsUsed || {}; Object.values(g.players).forEach((P) => { (g.carsUsed[P.id] = g.carsUsed[P.id] || []).push(P.car); });
   g.elim = []; g.stage = "open"; g.turnSeq = 0; g.target = null; g.svGate = 0; g.svPass = {};
   const seats = room.players.map((p) => p.id);
@@ -599,6 +599,8 @@ function arm(room, id, toast) {
   const g = room.g, s = room.settings; const P = g.players[id]; if (!P) return;
   if (isChrono(s)) {
     if (g.phase !== "race") return toast("La course n'a pas encore commencé.");
+    // la page a été rechargée en pleine course. La voiture d'avant est perdue, le joueur repart de la ligne au lieu de rester bloqué. Trois fois au plus par course
+    if (P.back && P.att && !P.done && P.backs < 3) { P.back = 0; P.backs++; P.att = null; P.pos = null; P.feed = null; P.tries = 0; const d = defOf(room, id); if (d) g.api.sysChat(room, d.name + " est de retour et repart de la ligne."); }
     if (P.tries >= 1 || P.done) return toast("Tu n'as droit qu'à un seul essai dans ce mode.");
     if (Date.now() >= g.raceEnd - 3000) return toast("Trop tard, le temps de la course est écoulé.");
     const now = Date.now(); P.tryCount = (P.tryCount || 0) + 1; const first = P.tries === 0; const goAt = first ? (g.goAt > now + 400 ? g.goAt : now + 2200) : now + NEXT_GO_MS;
@@ -708,7 +710,7 @@ function sendTo(room, socket) {
   socket.emit("z:state", publicState(room));
   if (g.phase === "over") socket.emit("z:over", overMsg(room));
 }
-function onReconnect(room, p) { const g = room.g; if (!g) return; p.absentAuto = false; p.absentAt = 0; const s = room.g.api.io.sockets.sockets.get(p.socketId); if (s) sendTo(room, s); }
+function onReconnect(room, p) { const g = room.g; if (!g) return; p.absentAuto = false; p.absentAt = 0; if (g.players[p.id]) g.players[p.id].back = 1; const s = room.g.api.io.sockets.sockets.get(p.socketId); if (s) sendTo(room, s); }
 function onLeave(room, p) { p.absentAuto = true; const g = room.g; if (g && !room.players.some((x) => !x.isBot && !x.left)) onDestroy(room); }
 
 module.exports = { chooseCar, start, onDestroy, bind, onReconnect, onLeave, publicState, standings, canReturn: (room) => !!(room.g && room.g.over) };

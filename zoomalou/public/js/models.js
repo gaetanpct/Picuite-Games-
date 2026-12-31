@@ -4,7 +4,8 @@
 // ============================================================
 (function () {
   const T = THREE;
-  const M = { ready: false, failed: false, cars: {}, deco: {}, atlas: null, waiters: [] };
+  // amb, lumière du décor pour les voitures quand les reflets sont coupés (qualité basse, affichage de secours)
+  const M = { amb: { value: new T.Color(0, 0, 0) }, ready: false, failed: false, decoReady: false, cars: {}, deco: {}, atlas: null };
   const BASE = "assets/";
   // une voiture Kenney pour chaque voiture du jeu
   const CAR_FILES = { bolide: "cars/race", rallye: "trucks/vehicle-truck-green", toupie: "cars/hatchback-sports", bouboule: "cars/van", libellule: "cars/sedan-sports", volt: "cars/race-future", terrier: "cars/suv", mammouth: "cars/truck", puce: "cars/hatchback-sports", panthere: "cars/suv-luxury" };
@@ -17,19 +18,19 @@
   // les décors du jeu remplacés par des modèles, plusieurs variantes possibles
   M.DECOR_MAP = { palm: ["tree_palm", "tree_palmTall"], pine: ["tree_pineTallA", "tree_pineRoundA"], tree: ["tree_default", "tree_oak_fall", "tree_detailed", "tree_cone"], rock: ["rock_largeA", "rock_tallA", "stone_tallC"], cactus: ["cactus_tall", "cactus_short", "cactus_tall"], fougere: ["plant_bushLarge"], palmier2: ["tree_palmTall", "tree_palm"] };
 
-  M.onReady = (fn) => { if (M.ready) fn(); else M.waiters.push(fn); };
-  M.load = function (withDeco) {
-    if (M.started) return; M.started = true;
-    if (!T.GLTFLoader || (window.PicuiteGL && PicuiteGL.compat && PicuiteGL.compat())) { M.failed = true; return; }
-    const loader = new T.GLTFLoader(); const jobs = [];
-    const one = (url) => new Promise((res) => loader.load(url, (g) => res(g), undefined, () => res(null)));
-    const atlasP = {}; ["cars", "trucks"].forEach((dir) => { atlasP[dir] = new Promise((res) => { const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); ATL[dir] = labelAtlas(c); } catch (e) { ATL[dir] = null; } res(); }; im.onerror = () => res(); im.src = BASE + dir + "/Textures/colormap.png"; }); });
-    const kenney = (id) => { const dir = CAR_FILES[id].split("/")[0]; return Promise.all([one(BASE + CAR_FILES[id] + ".glb"), atlasP[dir]]).then(([g]) => { if (g) M.cars[id] = prepCar(g.scene, ATL[dir]); }); };
+  // Rien n'est chargé d'avance. Le salon demande les voitures de la discipline choisie, et le circuit demande ce qu'il utilise. Un fichier perdu en route est redemandé.
+  const VER = "?v=111"; M.onModel = null; M.onDeco = null; const asked = {}; let loader = null, atlasP = null, decoAsked = false;
+  const one = (url, n) => new Promise((res) => loader.load(url + VER, (g) => res(g), undefined, () => { if ((n || 0) < 2) setTimeout(() => one(url, (n || 0) + 1).then(res), 700); else res(null); }));
+  const atlas = (dir) => { atlasP = atlasP || {}; return atlasP[dir] || (atlasP[dir] = new Promise((res) => { const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); ATL[dir] = labelAtlas(c); } catch (e) { ATL[dir] = null; } res(); }; im.onerror = () => res(); im.src = BASE + dir + "/Textures/colormap.png"; })); };
+  const kenney = (id) => { const dir = CAR_FILES[id].split("/")[0]; return Promise.all([one(BASE + CAR_FILES[id] + ".glb"), atlas(dir)]).then(([g]) => { if (g) M.cars[id] = prepCar(g.scene, ATL[dir]); }); };
+  M.need = function (ids) {
+    if (!T.GLTFLoader) { M.failed = true; return; } if (!loader) loader = new T.GLTFLoader();
     // les huit voitures du jeu ont leur propre modèle. Si un fichier manque, la voiture Kenney correspondante prend le relais
-    Object.keys(CAR_FILES).forEach((id) => { if (BAKED.indexOf(id) >= 0) jobs.push(one(BASE + "cars/" + id + ".glb").then((g) => { if (g) { M.cars[id] = prepBaked(g.scene); return null; } return kenney(id); })); else jobs.push(kenney(id)); });
-    if (withDeco) DECO_FILES.forEach((k) => jobs.push(one(BASE + "deco/" + k + ".glb").then((g) => { if (g) M.deco[k] = prepDeco(g.scene, DECO_H[k]); })));
-    Promise.all(jobs).then(() => { M.ready = Object.keys(M.cars).length > 0; M.failed = !M.ready; const w = M.waiters; M.waiters = []; if (M.ready) w.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }); });
+    ids.forEach((id) => { if (asked[id] || !CAR_FILES[id]) return; asked[id] = true; const job = BAKED.indexOf(id) >= 0 ? one(BASE + "cars/" + id + ".glb").then((g) => { if (g) { M.cars[id] = prepBaked(g.scene); return null; } return kenney(id); }) : kenney(id);
+      job.then(() => { if (!M.cars[id]) { asked[id] = false; return; } M.ready = true; if (M.onModel) try { M.onModel(id); } catch (e) { console.error(e); } }); });
   };
+  // les petits décors en 3D ne servent qu'aux anciens circuits
+  M.needDeco = function () { if (decoAsked || !T.GLTFLoader) return; decoAsked = true; if (!loader) loader = new T.GLTFLoader(); Promise.all(DECO_FILES.map((k) => one(BASE + "deco/" + k + ".glb").then((g) => { if (g) M.deco[k] = prepDeco(g.scene, DECO_H[k]); }))).then(() => { M.decoReady = true; if (M.onDeco) M.onDeco(); }); };
   const linear = (o) => { o.traverse((m) => { if (m.isMesh && m.material) { const mats = Array.isArray(m.material) ? m.material : [m.material]; mats.forEach((mt) => { if (mt.map) { mt.map.encoding = T.sRGBEncoding; mt.map.needsUpdate = true; } if (mt.color && !mt.userData.srgbFix) { mt.userData.srgbFix = 1; mt.color.convertSRGBToLinear(); if (mt.emissive) mt.emissive.convertSRGBToLinear(); } }); } }); };
 
   // ---------- voitures ----------
@@ -65,11 +66,12 @@
   // la teinte de la peinture est mesurée une fois pour toutes à la fabrication du modèle et rangée dans le fichier (paint).
   // Au chargement on garde le matériau d'origine, et chaque couleur de joueur repeint la peinture sur la carte graphique
   function prepBaked(scene) {
+    const lod = scene.getObjectByName("lod") || null; if (lod) lod.parent.remove(lod); // version simple, pour l'ombre et pour les voitures lointaines
     linear(scene); scene.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(scene); const size = box.getSize(new T.Vector3());
     const scale = 2.05 / Math.max(0.5, size.x); let src = null, paint = null;
     scene.traverse((o) => { if (o.isMesh && o.material && !src) src = o.material; if (o.userData && o.userData.paint && !paint) paint = o.userData.paint; });
-    return { scene, scale, minY: box.min.y, len: size.z * scale, tile: null, wheels: [], mats: {}, A: null, areas: {}, baked: true, src, paint };
+    return { scene, scale, minY: box.min.y, len: size.z * scale, tile: null, wheels: [], mats: {}, A: null, areas: {}, baked: true, src, paint, lod };
   }
   const hexHSV = (hex) => { const n = typeof hex === "number" ? hex : (parseInt(String(hex).replace("#", ""), 16) || 0), r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) { if (mx === r) h = ((g - b) / d + 6) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h /= 6; } return [h, mx ? d / mx : 0, mx]; };
   const PAINT_GLSL = [
@@ -94,8 +96,8 @@
     const tv = new T.Vector4(tg[0], tg[1], Math.max(0.75, Math.min(1.5, Math.pow(tg[2] / Math.max(0.2, P ? P.v0 : 0.6), 0.6))), P ? 1 : 0);
     // la carrosserie se salit en roulant. La crasse monte depuis le bas de caisse, par paquets
     const mu = { value: 0 }, mc = { value: new T.Color("#4a3220") }, bm = { value: new T.Vector3() }, bs = { value: new T.Vector3(1, 1, 1) }; C.scene.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bm.value.copy(o.geometry.boundingBox.min); o.geometry.boundingBox.getSize(bs.value); } }); mat.userData.mud = mu; mat.userData.mudC = mc;
-    mat.onBeforeCompile = (sh) => { sh.uniforms.uPaint = { value: pv }; sh.uniforms.uTgt = { value: tv }; sh.uniforms.uMud = mu; sh.uniforms.uMudC = mc; sh.uniforms.uBm = bm; sh.uniforms.uBs = bs; sh.vertexShader = "uniform vec3 uBm, uBs; varying vec3 vLP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vLP = (position - uBm) / uBs;");
-      sh.fragmentShader = "uniform float uMud; uniform vec3 uMudC; varying vec3 vLP; float zmH(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat zmN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(zmH(i), zmH(i + vec3(1,0,0)), f.x), mix(zmH(i + vec3(0,1,0)), zmH(i + vec3(1,1,0)), f.x), f.y), mix(mix(zmH(i + vec3(0,0,1)), zmH(i + vec3(1,0,1)), f.x), mix(zmH(i + vec3(0,1,1)), zmH(i + vec3(1,1,1)), f.x), f.y), f.z); }\nfloat zMud = 0.0;\n" + sh.fragmentShader.replace("#include <common>", PAINT_GLSL + "\n#include <common>").replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb = zoomPaint(diffuseColor.rgb); if (uMud > 0.01) { vec3 mp = vLP * vec3(11.0, 8.0, 24.0); float mn = zmN(mp) * 0.6 + zmN(mp * 3.1) * 0.4; zMud = smoothstep(0.0, 0.22, uMud * 1.35 - vLP.y * 0.95 - 0.12 + (mn - 0.5) * 0.9 * min(1.0, uMud * 3.0)) * 0.93; diffuseColor.rgb = mix(diffuseColor.rgb, uMudC * (0.55 + 0.7 * mn), zMud); }").replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.92, zMud);"); };
+    mat.onBeforeCompile = (sh) => { sh.uniforms.uAmb = M.amb; sh.uniforms.uPaint = { value: pv }; sh.uniforms.uTgt = { value: tv }; sh.uniforms.uMud = mu; sh.uniforms.uMudC = mc; sh.uniforms.uBm = bm; sh.uniforms.uBs = bs; sh.vertexShader = "uniform vec3 uBm, uBs; varying vec3 vLP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vLP = (position - uBm) / uBs;");
+      sh.fragmentShader = "uniform vec3 uAmb; uniform float uMud; uniform vec3 uMudC; varying vec3 vLP; float zmH(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat zmN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(zmH(i), zmH(i + vec3(1,0,0)), f.x), mix(zmH(i + vec3(0,1,0)), zmH(i + vec3(1,1,0)), f.x), f.y), mix(mix(zmH(i + vec3(0,0,1)), zmH(i + vec3(1,0,1)), f.x), mix(zmH(i + vec3(0,1,1)), zmH(i + vec3(1,1,1)), f.x), f.y), f.z); }\nfloat zMud = 0.0;\n" + sh.fragmentShader.replace("#include <common>", PAINT_GLSL + "\n#include <common>").replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb = zoomPaint(diffuseColor.rgb); if (uMud > 0.01) { vec3 mp = vLP * vec3(11.0, 8.0, 24.0); float mn = zmN(mp) * 0.6 + zmN(mp * 3.1) * 0.4; zMud = smoothstep(0.0, 0.22, uMud * 1.35 - vLP.y * 0.95 - 0.12 + (mn - 0.5) * 0.9 * min(1.0, uMud * 3.0)) * 0.93; diffuseColor.rgb = mix(diffuseColor.rgb, uMudC * (0.55 + 0.7 * mn), zMud); }").replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.92, zMud);").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uAmb;"); };
     mat.customProgramCacheKey = () => "zpaintm" + (pbr ? "p" : "s");
     if (ghost) { mat.transparent = true; mat.opacity = 0.42; mat.depthWrite = false; }
     return mat;
@@ -133,6 +135,7 @@
     else { ph.clearcoat = 0.8; ph.clearcoatRoughness = 0.1; }
     ph.envMapIntensity = 1.0; return ph;
   }
+  const shadowOnly = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // ne dessine rien, sert seulement à l'ombre
   // renvoie un groupe prêt à poser, l'avant vers +z, les roues séparées pour tourner, ou null
   M.car = function (carId, hex, ghost) {
     const C = M.cars[carId]; if (!C) return null;
@@ -142,10 +145,14 @@
     if (!mat) { let src = null; C.scene.traverse((o) => { if (o.isMesh && o.material && o.material.map && !src) src = o.material; }); mat = src ? src.clone() : new T.MeshStandardMaterial({ color: hex }); if (src && src.map) mat.map = tintTexture(C.A, C.tile, hex, src.map); mat.roughness = 0.5; mat.metalness = 0.15; if (window.ZoomPBR && ZoomPBR.on) mat = physicalCar(C, mat); if (ghost) { mat.transparent = true; mat.opacity = 0.42; mat.depthWrite = false; } C.mats[key] = mat; }
     obj.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = !ghost; o.receiveShadow = false; } });
     const root = new T.Group(); obj.scale.setScalar(C.scale); obj.position.y = -C.minY * C.scale; root.add(obj); obj.updateMatrixWorld(true);
+    let lod = null; if (C.lod && !ghost) { lod = C.lod.clone(true); lod.traverse((o) => { if (o.isMesh) { o.material = shadowOnly; o.castShadow = true; o.receiveShadow = false; } }); obj.add(lod); obj.traverse((o) => { if (o.isMesh && !/^lod/.test(o.name)) o.castShadow = false; }); obj.updateMatrixWorld(true); }
     // chaque roue passe dans un pivot pour tourner et braquer sans perdre sa pose d'origine
-    const wheels = []; const nodes = []; obj.traverse((o) => { if (/^wheel/i.test(o.name) && o.parent && !/^wheel/i.test(o.parent.name)) nodes.push(o); });
+    const wheels = []; const nodes = []; obj.traverse((o) => { if (/^(lod-)?wheel/i.test(o.name) && o.parent && !/^(lod-)?wheel/i.test(o.parent.name)) nodes.push(o); });
     nodes.forEach((o) => { const pv = new T.Group(); pv.rotation.order = "YXZ"; pv.position.copy(o.position); o.parent.add(pv); o.position.set(0, 0, 0); pv.add(o); wheels.push({ holder: pv, front: /front/i.test(o.name) }); });
-    return { root, wheels, len: C.len, baked: !!C.baked };
+    // loin de la caméra, la voiture simple remplace la voiture complète
+    let far = null; const parts = lod ? obj.children.filter((o) => o !== lod) : [], simple = []; if (lod) lod.traverse((o) => { if (o.isMesh) simple.push(o); });
+    const setFar = lod ? (on) => { if (on === far) return; far = on; parts.forEach((o) => { o.visible = !on; }); simple.forEach((o) => { o.material = on ? mat : shadowOnly; }); } : null; if (setFar) setFar(false);
+    return { root, wheels, len: C.len, baked: !!C.baked, setFar };
   };
 
   // ---------- décors ----------

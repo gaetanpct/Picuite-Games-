@@ -318,8 +318,25 @@
       // herbe et fougères
       if (q !== "low") { const hi = q === "high"; cur.gR = 36; cur.gD = hi ? 1.5 : 0.95; cur.tuft = new Pool([[K.tuft, K.tuftM]], hi ? 4200 : 2600, false); cur.fern = new Pool([[K.fern, K.fernM]], hi ? 420 : 260, false); group.add(cur.tuft.m[0], cur.fern.m[0]); cur.gc = new Map(); }
     }
-    cur.last = null; cur.group = group; return group;
+    cur.last = null; cur.group = group; reliefMap(); return group;
   };
+  // Ce qui est caché derrière une colline n'est pas dessiné. Une petite carte du relief, faite une fois, dit si une bosse barre la vue.
+  // La hauteur la plus basse de chaque case sert d'écran et le point le plus haut de chaque morceau sert de cible, on ne cache donc que ce qui est vraiment invisible
+  const HC = 8;
+  function reliefMap() {
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const all = cur.chunks; all.forEach((o) => { const p = o.geometry.attributes.position; const b = new T.Box3().setFromBufferAttribute(p); o.userData.bb = b.translate(o.position); x0 = Math.min(x0, b.min.x); z0 = Math.min(z0, b.min.z); x1 = Math.max(x1, b.max.x); z1 = Math.max(z1, b.max.z); });
+    const w = Math.ceil((x1 - x0) / HC) + 1, h = Math.ceil((z1 - z0) / HC) + 1, lo = new Float32Array(w * h).fill(1e9); const items = []; const cells = (m, list, top) => { const L = new Map(); list.forEach(([x, y, z]) => { const a = Math.floor(x / 32), b = Math.floor(z / 32), k = a * 65536 + b, c = L.get(k); if (!c) L.set(k, [(a + 0.5) * 32, y + top, (b + 0.5) * 32]); else if (y + top > c[1]) c[1] = y + top; }); items.push({ m, pts: [...L.values()] }); };
+    all.forEach((o) => { const p = o.geometry.attributes.position.array, l = []; for (let i = 0; i < p.length; i += 3) { const x = p[i] + o.position.x, y = p[i + 1], z = p[i + 2] + o.position.z; const k = Math.floor((z - z0) / HC) * w + Math.floor((x - x0) / HC); if (y < lo[k]) lo[k] = y; l.push([x, y, z]); } cells(o, l, 0.3); });
+    (cur.farM || []).forEach((o) => { const P = o.geometry.attributes.iP.array, S = o.geometry.attributes.iS.array, l = []; for (let e = 0; e < P.length / 4; e++) l.push([P[e * 4] + o.position.x, P[e * 4 + 1] + o.position.y + S[e * 4 + 1], P[e * 4 + 2] + o.position.z]); cells(o, l, 0.5); });
+    cur.rel = { x0, z0, w, h, lo, items, n: 0, hid: 0 };
+  }
+  function hideBehind(cam) {
+    const M = cur.rel; if (!M || M.n++ % 5) return; const ex = cam.position.x, ey = cam.position.y + 1.5, ez = cam.position.z; const at = (x, z) => { const i = Math.floor((x - M.x0) / HC), j = Math.floor((z - M.z0) / HC); if (i < 0 || j < 0 || i >= M.w || j >= M.h) return -1e9; const v = M.lo[j * M.w + i]; return v > 1e8 ? -1e9 : v; };
+    const blocked = (px, py, pz) => { const dx = px - ex, dy = py - ey, dz = pz - ez, d = Math.hypot(dx, dz); if (d < 70) return false; const n = Math.ceil((d - 34) / 9); for (let k = 1; k <= n; k++) { const t = (12 + (k - 1) * 9) / d; if (at(ex + dx * t, ez + dz * t) > ey + dy * t + 1.5) return true; } return false; };
+    M.hid = 0; for (const it of M.items) { let see = false; for (const p of it.pts) { if (!(blocked(p[0] - 14, p[1], p[2] - 14) && blocked(p[0] + 14, p[1], p[2] + 14) && blocked(p[0] + 14, p[1], p[2] - 14) && blocked(p[0] - 14, p[1], p[2] + 14) && blocked(p[0], p[1], p[2]))) { see = true; break; } } it.m.visible = see; if (!see) M.hid++; }
+  }
+  // après un redémarrage de la carte graphique, les photos d'arbres sont à refaire
+  V.forget = () => { if (KIT && KIT.rt) KIT.rt.dispose(); KIT = null; };
   V.gates = () => (cur && cur.gates) || [];
   // herbe d'un carré de 6 m, calculée une seule fois
   function grassCell(a, b) {
@@ -330,7 +347,7 @@
   const _dir = new T.Vector3();
   V.update = function (cam, dt, st) {
     if (!cur) return; U.time.value += dt; if (st) U.car.value.set(st.x, st.y, st.z); if (cur.horG) cur.horG.position.set(cam.position.x, cam.position.y * 0.6 + (st ? st.y : cam.position.y) * 0.4 - 6, cam.position.z);
-    if (!cur.pools) return; const x = cam.position.x, z = cam.position.z; const L = cur.last; cam.getWorldDirection(_dir); if (L && Math.hypot(x - L.x, z - L.z) < 3.2 && _dir.x * L.dx + _dir.z * L.dz > 0.985) return; cur.last = { x, z, dx: _dir.x, dz: _dir.z };
+    hideBehind(cam); if (!cur.pools) return; const x = cam.position.x, z = cam.position.z; const L = cur.last; cam.getWorldDirection(_dir); if (L && Math.hypot(x - L.x, z - L.z) < 3.2 && _dir.x * L.dx + _dir.z * L.dz > 0.985) return; cur.last = { x, z, dx: _dir.x, dz: _dir.z };
     const R = cur.nr + 4.2, RS = cur.shp ? Math.max(R, 50) : R, cc = Math.ceil(RS / 16), cx = Math.floor(x / 16), cz = Math.floor(z / 16); cam.getWorldDirection(_dir); for (let a = -cc; a <= cc; a++) for (let b = -cc; b <= cc; b++) { const l = cur.cells.get((cx + a) * 65536 + cz + b); if (!l) continue; for (let i = 0; i < l.length; i++) { const t = l[i]; const dx = t.x - x, dz = t.z - z, d2 = dx * dx + dz * dz; if (d2 > RS * RS) continue; if (cur.shp) cur.shp.put(t); if (d2 > R * R || (dx * _dir.x + dz * _dir.z < -7)) continue; cur.pools[t.v].put(t.x, t.y, t.z, 0, t.rot, 0, t.s, t.hy, t.s, t.t); } } if (cur.shp) cur.shp.flush(); cur.pools.forEach((p) => p.flush());
     cur.rocks.forEach((o) => { if ((o.x - x) * (o.x - x) + (o.z - z) * (o.z - z) > 150 * 150) return; cur.rockP[o.k].put(o.x, o.y + 0.12 * o.s, o.z, 0, o.r, 0, o.s * 1.08, o.s * 1.02, o.s * 1.08, cur.q === "low" || !U.tC.value ? (o.sn ? [1, 1, 1] : [0.62, 0.6, 0.54]) : [o.sn, 0, 0]); }); cur.rockP.forEach((p) => p.flush());
     if (cur.tuft) { const S = 6, g = Math.ceil(cur.gR / S), gx = Math.floor(x / S), gz = Math.floor(z / S); const d = _dir; for (let R2 = 0; R2 <= g; R2++) for (let a = -R2; a <= R2; a++) for (let b = -R2; b <= R2; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== R2) continue; const wx = (gx + a + 0.5) * S - x, wz = (gz + b + 0.5) * S - z; if (wx * d.x + wz * d.z < -9 || wx * wx + wz * wz > (cur.gR + 4) * (cur.gR + 4)) continue; grassCell(gx + a, gz + b).forEach((t) => (t.f ? cur.fern : cur.tuft).put(t.x, t.y, t.z, 0, t.r, 0, t.f ? 1 : t.w, t.f ? 1 : t.h, t.f ? 1 : t.w, t.c)); } cur.tuft.flush(); cur.fern.flush(); if (cur.gc.size > 900) cur.gc.clear(); }

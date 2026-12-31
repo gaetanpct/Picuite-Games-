@@ -11,22 +11,23 @@
   // toute image dessinée par le code est en couleurs d'écran (sRGB), comme les couleurs du décor
   const CT = (c) => { const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
   const View = { ready: false, track: null, quality: "medium", cars: {}, paused: false };
-  let renderer, scene, camera, sun, hemi, host, group = null, particles = [], gates = [], stars = null, camMode = 0, followId = null, shake = 0;
+  let canvasEl = null, renderer, scene, camera, sun, hemi, host, group = null, particles = [], gates = [], stars = null, camMode = 0, followId = null, shake = 0;
   let camSY = null, camAY = 0, boostKick = 0, spdCam = 0, speedLines = null;
   let decorMesh = null, trackside = null, showroom = false, camRoll = 0, showAng = 0, platform = null, podiumG = null, podT = 0;
   let groundM = null, lavaM = null, baseHemi = 0.9, flashT = 0, nextFlash = 6;
   let camHd = 0, camPos = new T.Vector3(), camInit = false, fov = 62, orbit = null, time = 0, sky = null, cloudsG = null, amb = null, ambMode = null, movers = [], ringsM = [];
   View.onFrame = null;
 
+  const simple = () => !!(PicuiteGL.compat && PicuiteGL.compat()); // affichage de secours
   View.init = function (container, quality) {
-    host = container; View.quality = quality || "medium";
+    host = container; View.quality = simple() ? "low" : quality || "medium";
     const canvas = document.createElement("canvas"); canvas.className = "gl-canvas"; host.appendChild(canvas);
-    const fx = !!T.EffectComposer && View.quality !== "low" && !(PicuiteGL.compat && PicuiteGL.compat()); renderer = PicuiteGL.create(T, canvas, View.quality, { aa: !fx }); PicuiteGL.watch(canvas); PicuiteGL.nearFirst(renderer);
+    canvasEl = canvas; PicuiteGL.noAuto = true; const fx = !!window.ZoomImage && View.quality !== "low" && !(PicuiteGL.compat && PicuiteGL.compat()); renderer = PicuiteGL.create(T, canvas, View.quality, { aa: !fx }); PicuiteGL.watch(canvas, () => setTimeout(revive, 0)); PicuiteGL.nearFirst(renderer);
     // chaîne de couleurs réaliste. Couleurs converties en lumière linéaire, éclairage physique, puis courbe de film (ACES) et retour en sRGB
     const CM = T.ColorManagement; if (CM) { if ("legacyMode" in CM) CM.legacyMode = false; if ("enabled" in CM) CM.enabled = true; }
     renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
     if (window.ZoomPBR) ZoomPBR.init(renderer, View.quality);
-    renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, View.quality === "high" ? 2 : 1.5));
+    renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(baseRatio() * sharp);
     renderer.shadowMap.enabled = View.quality !== "low"; renderer.shadowMap.type = T.PCFSoftShadowMap;
     scene = new T.Scene(); camera = new T.PerspectiveCamera(62, 1, 0.3, 900);
     hemi = new T.HemisphereLight(0xbfe3ff, 0x5a7a50, 0.9); scene.add(hemi);
@@ -34,44 +35,18 @@
     const sh = View.quality === "high" ? 2048 : 1024; sun.shadow.mapSize.set(sh, sh); const sc = sun.shadow.camera; sc.left = -44; sc.right = 44; sc.top = 44; sc.bottom = -44; sc.near = 1; sc.far = 260; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2;
     scene.add(sun); scene.add(sun.target);
     window.addEventListener("resize", View.resize); View.resize(); View.ready = true; requestAnimationFrame(loop);
-    if (window.ZoomModels) { ZoomModels.load(View.quality !== "low"); ZoomModels.onReady(onModelsReady); }
+    if (window.ZoomModels) { ZoomModels.onModel = remakeCars; ZoomModels.onDeco = onDecoReady; }
     setupPost();
   };
   // ---------- effets de lumière ----------
   // halo lumineux sur ce qui brille (néons, turbos, anneaux, étincelles) et léger flou de vitesse sur les bords de l'écran
-  let composer = null, bloom = null, blurPass = null, finalPass = null, postOn = false, bgTex = null;
-  const BLUR = { uniforms: { tDiffuse: { value: null }, amount: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv; void main(){ vec2 d = vUv - vec2(0.5, 0.55); float k = amount * smoothstep(0.22, 0.8, length(d)); vec4 acc = vec4(0.0); for (int i = 0; i < 6; i++) { acc += texture2D(tDiffuse, vUv - d * k * float(i) * 0.012); } gl_FragColor = acc / 6.0; }" };
-  // dernière passe. Lissage des contours (FXAA, une lecture de l'image au lieu d'un rendu en plusieurs échantillons), courbe de film ACES, étalonnage, vignette légère puis conversion en sRGB
-  const FINAL = { uniforms: { tDiffuse: { value: null }, exposure: { value: 1.0 }, px: { value: new T.Vector2(1 / 1280, 1 / 720) }, aa: { value: 1 }, tint: { value: new T.Color(1, 1, 1) } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure, aa; uniform vec2 px; uniform vec3 tint; varying vec2 vUv;
-vec3 aces(vec3 x){ x *= exposure; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-vec3 oetf(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
-vec3 at(vec2 u){ vec3 c = texture2D(tDiffuse, u).rgb; return c / (1.0 + max(c.r, max(c.g, c.b))); }
-float lu(vec3 c){ return sqrt(dot(c, vec3(0.299, 0.587, 0.114))); }
-void main(){
-  vec3 m = at(vUv);
-  if (aa > 0.5) {
-    float lM = lu(m), lA = lu(at(vUv + vec2(-px.x, -px.y))), lB = lu(at(vUv + vec2(px.x, -px.y))), lC = lu(at(vUv + vec2(-px.x, px.y))), lD = lu(at(vUv + vec2(px.x, px.y)));
-    float mn = min(lM, min(min(lA, lB), min(lC, lD))), mx = max(lM, max(max(lA, lB), max(lC, lD)));
-    if (mx - mn > max(0.03, mx * 0.09)) {
-      vec2 d = vec2(-((lA + lB) - (lC + lD)), (lA + lC) - (lB + lD)); float q = max((lA + lB + lC + lD) * 0.03125, 0.0078); d = clamp(d / (min(abs(d.x), abs(d.y)) + q), -8.0, 8.0) * px;
-      vec3 a = 0.5 * (at(vUv - d * 0.1667) + at(vUv + d * 0.1667)); vec3 b = a * 0.5 + 0.25 * (at(vUv - d * 0.5) + at(vUv + d * 0.5)); float l = lu(b); m = (l < mn || l > mx) ? a : b;
-    }
-  }
-  m = m / max(1.0 - max(m.r, max(m.g, m.b)), 0.002);
-  vec3 c = aces(m * tint); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.08); c = clamp(mix(c, c * c * (3.0 - 2.0 * c), 0.14), 0.0, 1.0);
-  vec2 v = vUv - 0.5; c *= 1.0 - 0.28 * smoothstep(0.25, 0.85, dot(v, v) * 1.6); gl_FragColor = vec4(oetf(c), 1.0);
-}` };
-  let FINAL_N = 0;
+  let composer = null, bloom = null, finalPass = null, postOn = false, bgTex = null;
+  let FINAL_N = 0, blurA = 0;
   function setupPost() {
-    postOn = false; composer = null; renderer.toneMapping = T.ACESFilmicToneMapping;
+    postOn = false; if (composer) composer.dispose(); composer = bloom = finalPass = null; renderer.toneMapping = T.ACESFilmicToneMapping;
     try {
-      if (!T.EffectComposer || !T.UnrealBloomPass || View.quality === "low" || (PicuiteGL.compat && PicuiteGL.compat())) return;
-      composer = new T.EffectComposer(renderer); { const n = renderer.capabilities.isWebGL2 ? (View.quality === "high" ? 4 : 0) : 0; FINAL_N = n; composer.renderTarget1.samples = n; composer.renderTarget2.samples = n; } composer.addPass(new T.RenderPass(scene, camera));
-      bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), 0.35, 0.45, 0.82); composer.addPass(bloom);
-      blurPass = new T.ShaderPass(BLUR); blurPass.enabled = false; composer.addPass(blurPass);
-      finalPass = new T.ShaderPass(FINAL); finalPass.uniforms.aa.value = FINAL_N ? 0 : 1; composer.addPass(finalPass); renderer.toneMapping = T.NoToneMapping;
+      if (!window.ZoomImage || View.quality === "low" || simple()) return; FINAL_N = renderer.capabilities.isWebGL2 && View.quality === "high" ? 4 : 0;
+      composer = ZoomImage(renderer, scene, camera, FINAL_N); bloom = composer.bloom; finalPass = composer.final; renderer.toneMapping = T.NoToneMapping;
       postOn = true; View.resize();
     } catch (e) { console.warn("effets désactivés", e); composer = null; postOn = false; }
   }
@@ -79,8 +54,8 @@ void main(){
   function postSky(B) { if (!postOn) return; try { const c = document.createElement("canvas"); c.width = 4; c.height = 256; const x = c.getContext("2d"); const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, B.sky[0]); g.addColorStop(0.78, B.sky[1]); g.addColorStop(1, B.sky[1]); x.fillStyle = g; x.fillRect(0, 0, 4, 256); if (bgTex) bgTex.dispose(); bgTex = CT(c); bgTex.minFilter = T.LinearFilter; bgTex.magFilter = T.LinearFilter; bgTex.generateMipmaps = false; scene.background = bgTex; } catch (e) { /* fond transparent */ }
     // seuls les objets lumineux brillent, le seuil est haut dans les biomes clairs pour que le sable ou la neige ne s'illuminent pas
     bloom.strength = { neon: 0.85, megapole: 0.5, usine: 0.38, foraine: 0.3 }[B.id] || 0.24; bloom.threshold = { neon: 0.8 }[B.id] || 1.35; bloom.radius = B.id === "neon" ? 0.5 : 0.35; if (finalPass) finalPass.uniforms.exposure.value = { neon: 1.3, volcan: 1.5, usine: 1.3, foraine: 1.15, abysses: 1.25, orage: 1.35, jungle: 1.12, dunes: 1.05, neige: 0.95 }[B.id] || 1.05; }
-  View.setQuality = function (q) { View.quality = q; if (!renderer) return; if ((q === "low") === postOn) { setupPost(); if (!postOn) scene.background = null; else if (View.track) postSky(Track.BIOMES[View.track.biome]); } renderer.shadowMap.enabled = q !== "low"; sun.castShadow = q !== "low"; sharp = 1; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === "high" ? 2 : 1.5)); scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); };
-  View.resize = function () { if (!renderer || !host) return; const w = host.clientWidth || window.innerWidth, h = host.clientHeight || window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; if (viewOfs) camera.setViewOffset(w, h, 0, h * 0.27, w, h); camera.updateProjectionMatrix(); if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); if (finalPass) finalPass.uniforms.px.value.set(1 / (w * renderer.getPixelRatio()), 1 / (h * renderer.getPixelRatio())); if (bloom) bloom.resolution.set(w / 2, h / 2); } };
+  View.setQuality = function (q) { if (simple()) q = "low"; View.quality = q; if (!renderer) return; if ((q === "low") === postOn || (postOn && (FINAL_N > 0) !== (q === "high"))) { setupPost(); if (!postOn) scene.background = null; else if (View.track) postSky(Track.BIOMES[View.track.biome]); } renderer.shadowMap.enabled = q !== "low"; sun.castShadow = q !== "low"; calm = 0; applyCalm(true); scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); };
+  View.resize = function () { if (!renderer || !host) return; renderer.setPixelRatio(baseRatio() * sharp); const w = host.clientWidth || window.innerWidth, h = host.clientHeight || window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; if (viewOfs) camera.setViewOffset(w, h, 0, h * 0.27, w, h); camera.updateProjectionMatrix(); if (composer) { composer.setSize(canvasEl.width, canvasEl.height); const k = renderer.getPixelRatio() / Math.min(1.5, window.devicePixelRatio || 1); finalPass.uniforms.sharp.value = clamp((1 - k) * 2.2, 0, 0.7); } };
 
   // ---------- matériaux et petits modèles ----------
   const mats = {};
@@ -195,7 +170,7 @@ void main(){
   function cullDecor(g, x, z) { const ch = g && g.userData && g.userData.chunks; if (!ch) return; for (let i = 0; i < ch.length; i++) { const sp = ch[i].geometry.boundingSphere; ch[i].visible = !sp || Math.hypot(x - ch[i].position.x, z - ch[i].position.z) - sp.radius < 345; } }
   function bakeDecorOne(list, biomeId, sharedMat) {
     const pos = [], cols = [], wins = []; const cache = {}; const m4 = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), pv = new T.Vector3(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), c = new T.Color();
-    const MD = window.ZoomModels && ZoomModels.ready ? ZoomModels : null;
+    const MD = window.ZoomModels && ZoomModels.decoReady ? ZoomModels : null;
     list.forEach((d) => {
       // modèle Kenney quand il existe pour ce décor, choisi parmi ses variantes d'après la position
       const vars = MD && MD.DECOR_MAP[d.k]; if (vars) { const vk = vars[Math.abs(Math.floor(d.x * 7 + d.z * 13)) % vars.length]; const parts = MD.decoParts(vk); if (parts) { pv.set(d.x, d.y != null ? d.y : View.track.groundY, d.z); q.setFromAxisAngle(up, d.r); sc.setScalar(0.75 + d.s * 0.3); m4.compose(pv, q, sc); parts.forEach((p) => { const mm = new T.Matrix4().multiplyMatrices(m4, p.mw); const a = p.geo.attributes.position; const pc = View.track.rally ? (rallyTint(vk, p, d.zi != null && View.track.zones ? View.track.zones[d.zi].id : biomeId, d, c), c) : p.c; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(mm); pos.push(v.x, v.y, v.z); cols.push(pc.r, pc.g, pc.b); wins.push(0); } }); return; } }
@@ -255,7 +230,7 @@ void main(){
   }
   // le rallye a son propre monde, un paysage continu fait par chemin3d.js. Aucune pièce de circuit n'y est posée
   function loadNature(tr) {
-    const N = ZoomChemin3D; const B = Object.assign({}, Track.BIOMES[tr.biome], { sky: N.sky(tr.zones[0].id) }); clearTrack(); clearMarks(); PicuiteGL.sky(scene, document.getElementById("gl-host"), B.sky[0], B.sky[1], T); postSky(B);
+    if (window.ZoomModels) ZoomModels.amb.value.setRGB(0, 0, 0); const N = ZoomChemin3D; const B = Object.assign({}, Track.BIOMES[tr.biome], { sky: N.sky(tr.zones[0].id) }); clearTrack(); clearMarks(); PicuiteGL.sky(scene, document.getElementById("gl-host"), B.sky[0], B.sky[1], T); postSky(B);
     scene.fog = new T.Fog(col(B.fog), 60, 300); if (window.ZoomPBR && ZoomPBR.on) ZoomPBR.env(renderer, scene, B); else scene.environment = null; hemi.intensity = 0.5; sun.intensity = 1.6; baseHemi = hemi.intensity; flashT = 0; stars = null; lavaM = null; groundM = null; movers = []; ringsM = [];
     renderer.toneMappingExposure = 1.0; if (finalPass) finalPass.uniforms.exposure.value = 1.0;
     group.add(N.build(tr, { renderer, quality: View.quality })); gates = N.gates().slice(); decorMesh = null; trackside = null; buildSky(B, tr); batchTrack(); camInit = false; View.resetFollow();
@@ -265,13 +240,25 @@ void main(){
   function loadPiste(tr) {
     const N = ZoomPiste3D, th = N.theme(tr.biome); const B = Object.assign({}, Track.BIOMES[tr.biome], { sky: [th.top, th.hor], sun: th.sunC, ground: th.gnd }); clearTrack(); clearMarks(); PicuiteGL.sky(scene, document.getElementById("gl-host"), th.top, th.hor, T); postSky(B); if (bloom) { bloom.strength = th.bloom[0]; bloom.threshold = th.bloom[1]; }
     scene.fog = new T.Fog(col(th.fog), th.near, th.far); camera.far = 2600; camera.updateProjectionMatrix(); if (window.ZoomPBR && ZoomPBR.on) ZoomPBR.env(renderer, scene, B); else scene.environment = null;
-    hemi.color.set(th.amb); hemi.groundColor.set(th.gnd); hemi.intensity = 0; baseHemi = 0; sun.color.set(th.sunC); sun.intensity = th.sunI; flashT = 0; stars = null; lavaM = null; groundM = null; movers = []; ringsM = []; decorMesh = null; trackside = null; sky = null; cloudsG = null; amb = null;
+    if (window.ZoomModels) { const A = ZoomModels.amb.value; if (window.ZoomPBR && ZoomPBR.on) A.setRGB(0, 0, 0); else A.set(th.amb).multiplyScalar(th.ambI * 0.55).addScalar(0.12); } hemi.color.set(th.amb); hemi.groundColor.set(th.gnd); hemi.intensity = 0; baseHemi = 0; sun.color.set(th.sunC); sun.intensity = th.sunI; flashT = 0; stars = null; lavaM = null; groundM = null; movers = []; ringsM = []; decorMesh = null; trackside = null; sky = null; cloudsG = null; amb = null;
     renderer.toneMappingExposure = th.exp; if (finalPass) finalPass.uniforms.exposure.value = th.exp;
     group.add(N.build(tr, { renderer, quality: View.quality })); gates = N.gates().slice(); ringsM = N.rings(); sunOff.set(th.sun[0], th.sun[1], th.sun[2]).normalize().multiplyScalar(130); camInit = false; View.resetFollow();
   }
   const sunOff = new T.Vector3(60, 90, -30);
+  // Tout est préparé pendant l'arrivée sur le circuit. Matières, images et volumes sont envoyés d'un coup à la carte graphique, au lieu de l'être en pleine course quand ils entrent dans l'image, ce qui faisait des à-coups
+  let warmT = 0;
+  function warm() {
+    if (!renderer || !View.track || !group) return; applyCalm(); const off = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; off.push(o); } }); const dr = [], hid = []; group.traverse((o) => { const g = o.geometry; if (g && g.drawRange.count !== Infinity) { dr.push([g, g.drawRange.count]); } if (o.isInstancedMesh && !o.visible && o.count > 0) { o.visible = true; hid.push(o); } });
+    try { const v = new T.Vector4(); renderer.getViewport(v); if (composer && postOn) { const t = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType }); renderer.setRenderTarget(t); renderer.render(scene, camera); renderer.setRenderTarget(null); t.dispose(); composer.render(); } else { renderer.setViewport(0, 0, 8, 8); renderer.render(scene, camera); renderer.setViewport(v); } } catch (e) { console.warn("préparation", e); }
+    off.forEach((o) => { o.frustumCulled = true; }); hid.forEach((o) => { o.visible = false; }); last = performance.now(); slowT = slowN = 0;
+    const gl = renderer.getContext(); if (!gl.isContextLost() && (renderer.info.programs || []).some((p) => p.diagnostics && p.diagnostics.runnable === false)) PicuiteGL.fail("une matière refusée par la carte graphique");
+  }
+  // la carte graphique a redémarré. On remet le circuit en place, un cran plus léger, sans quitter la course
+  function revive() { if (!View.track) return; if (View.quality !== "high") calm = Math.min(CALM.length - 1, calm + 1); setupPost(); applyCalm(true); if (window.ZoomChemin3D) ZoomChemin3D.forget(); View.loadTrack(View.track); }
   View.loadTrack = function (tr) {
-    slowT = slowN = 0; if (!tr.piste) setSharp(1); if (tr.piste && window.ZoomPiste3D) { View.track = tr; loadPiste(tr); return; } if (camera.far !== 900) { camera.far = 900; camera.updateProjectionMatrix(); } sunOff.set(60, 90, -30);
+    clearTimeout(warmT); warmT = setTimeout(warm, 60); calmLock = false; View.decorShadow = true;
+    if (window.ZoomModels) { const CA = window.ZoomCar; if (CA) ZoomModels.need(CA.orderFor(tr.chemin || tr.rally ? "rallye" : "circuit")); if (!tr.chemin && !tr.piste && View.quality !== "low") ZoomModels.needDeco(); }
+    slowT = slowN = 0; if (tr.piste && window.ZoomPiste3D) { View.track = tr; loadPiste(tr); return; } if (camera.far !== 900) { camera.far = 900; camera.updateProjectionMatrix(); } sunOff.set(60, 90, -30);
     View.track = tr; if (tr.chemin && window.ZoomChemin3D) { loadNature(tr); return; } const B = Track.BIOMES[tr.biome]; clearTrack();
     PicuiteGL.sky(scene, document.getElementById("gl-host"), B.sky[0], B.sky[1], T); postSky(B); clearMarks();
     scene.fog = tr.chemin ? new T.Fog(col(B.fog), 70, 330) : new T.Fog(col(B.fog), B.water ? 25 : B.storm ? 60 : 90, B.water ? 210 : B.storm ? 320 : B.stars ? 420 : 380); hemi.color.set(B.amb); hemi.groundColor.set(B.ground); sun.color.set(B.sun); hemi.intensity = B.storm ? 0.75 : B.water ? 0.85 : 0.9; sun.intensity = B.storm ? 0.5 : B.water ? 0.75 : 0.95; baseHemi = hemi.intensity; flashT = 0; nextFlash = 4 + Math.random() * 5;
@@ -608,7 +595,7 @@ void main(){
   // ---------- bord de piste, objets Kenney ----------
   // tribunes et tours à banderoles au départ, damiers à l'arrivée, réverbères en ville, tentes et panneaux à la fête et sur la côte
   function buildTrackside(tr) {
-    const MD = window.ZoomModels && ZoomModels.ready ? ZoomModels : null; if (!MD || !MD.deco.grandStandCovered) return null;
+    const MD = window.ZoomModels && ZoomModels.decoReady ? ZoomModels : null; if (!MD || !MD.deco.grandStandCovered) return null;
     const g = new T.Group(); const n = tr.n, FL = tr.flags, FG = Track.FLAG; const VW = tr.vw || [];
     const bad = (i) => (FL[i] & (FG.MAG | FG.OVER | FG.UNDER | FG.NOWALL | FG.FORK | FG.XING | FG.CUT | FG.GAP | FG.TUNNEL | FG.MOVE | FG.BANK)) !== 0;
     const place = (k, i, side, off, face, s) => { const o = MD.decoObject(k); if (!o) return null; const u = side * (tr.w[i] + (VW[i] || 0) + off); o.position.set(tr.x[i] - Math.cos(tr.h[i]) * u, tr.y[i] - 0.05, tr.z[i] + Math.sin(tr.h[i]) * u); o.rotation.y = tr.h[i] + (face ? (side > 0 ? -Math.PI / 2 : Math.PI / 2) : 0); if (s) o.scale.setScalar(s); g.add(o); return o; };
@@ -629,9 +616,12 @@ void main(){
     return g;
   }
   // quand les modèles arrivent, les voitures et les décors déjà posés sont remplacés
-  function onModelsReady() {
+  function onDecoReady() {
     if (View.track && group && !View.track.chemin && !View.track.piste) { if (decorMesh) { group.remove(decorMesh); disposeDecor(decorMesh); } decorMesh = bakeDecor(View.track.decor, View.track.biome); group.add(decorMesh); if (trackside) group.remove(trackside); trackside = buildTrackside(View.track); if (trackside) { group.add(trackside); fuse(trackside, 160); }; }
-    Object.keys(View.cars).forEach((id) => { const o = View.cars[id]; const c = makeCar(o.carId, o.hex, o.ghost, o.name); ["st", "tgt", "init", "rail", "air", "boost", "speed", "steer", "skid", "drTier", "draft", "hex", "name", "spin"].forEach((k) => { c[k] = o[k]; }); c.root.visible = o.root.visible; scene.remove(o.root); if (o.shadow) scene.remove(o.shadow); scene.add(c.root); if (c.shadow) scene.add(c.shadow); View.cars[id] = c; });
+  }
+  // un modèle vient d'arriver, les voitures de ce type prennent leur vraie forme
+  function remakeCars(carId) {
+    Object.keys(View.cars).forEach((id) => { const o = View.cars[id]; if (o.carId !== carId) return; const c = makeCar(o.carId, o.hex, o.ghost, o.name); ["st", "tgt", "init", "rail", "air", "boost", "speed", "steer", "skid", "drTier", "draft", "hex", "name", "spin"].forEach((k) => { c[k] = o[k]; }); c.root.visible = o.root.visible; scene.remove(o.root); if (o.shadow) scene.remove(o.shadow); scene.add(c.root); if (c.shadow) scene.add(c.shadow); View.cars[id] = c; });
   }
 
   // ombre de contact, sombre et douce sous toute la caisse, elle pose la voiture sur la route
@@ -645,9 +635,9 @@ void main(){
     const M = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: col(c), roughness: 0.55, metalness: 0.1, flatShading: true }, tr, o || {}));
     const mb = M(hex); const dark = M("#222a33"); const white = M("#f4f4f4"); const glass = M("#9fd8ff", { roughness: 0.2 });
     const add = (geo, m, x, y, z, rx, ry, rz) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); if (rx) o.rotation.x = rx; if (ry) o.rotation.y = ry; if (rz) o.rotation.z = rz; o.castShadow = !ghost; root.add(o); return o; };
-    const wheels = []; if (window.ZoomMotos && ZoomMotos.is(carId)) { const mo = ZoomMotos.make(carId, hex, ghost); root.add(mo.root); const c = finishCar(root, wheels, carId, ghost, name, 2.5, M, mb, dark, true); c.moto = mo; c.flame.scale.set(0.45, 0.45, 0.6); return c; }
+    const wheels = []; if (window.ZoomMotos && ZoomMotos.is(carId)) { const mo = ZoomMotos.make(carId, hex, ghost); root.add(mo.root); const c = finishCar(root, wheels, carId, ghost, name, 2.5, M, mb, dark, true); c.moto = mo; c.setFar = (on) => mo.setFar(on); c.flame.scale.set(0.45, 0.45, 0.6); return c; }
     const KM = window.ZoomModels && ZoomModels.ready ? ZoomModels.car(carId, hex, ghost) : null;
-    if (KM) { root.add(KM.root); KM.wheels.forEach((w) => wheels.push(w)); return finishCar(root, wheels, carId, ghost, name, KM.len, M, mb, dark, KM.baked); }
+    if (KM) { root.add(KM.root); KM.wheels.forEach((w) => wheels.push(w)); const c = finishCar(root, wheels, carId, ghost, name, KM.len, M, mb, dark, KM.baked); c.setFar = KM.setFar; return c; }
     const wheel = (x, y, z, r, wd) => { const w = new T.Mesh(G.cyl(r, r, wd, 10), dark); w.rotation.z = Math.PI / 2; w.castShadow = !ghost; const hub = new T.Mesh(G.cyl(r * 0.55, r * 0.55, wd * 1.05, 6), white); hub.rotation.z = Math.PI / 2; hub.position.x = Math.sign(x) * 0.02; const holder = new T.Group(); holder.rotation.order = "YXZ"; holder.position.set(x, y, z); holder.add(w); holder.add(hub); root.add(holder); wheels.push({ holder, front: z > 0 }); return w; };
     if (carId === "rallye") { add(G.box(2.1, 0.8, 4.0), mb, 0, 0.85, 0); add(G.box(1.8, 0.7, 2.0), glass, 0, 1.55, -0.2); add(G.box(1.9, 0.12, 2.1), white, 0, 1.95, -0.2); add(G.box(1.6, 0.18, 0.4), dark, 0, 1.2, 1.95); [[1.1, 1.3], [-1.1, 1.3], [1.1, -1.3], [-1.1, -1.3]].forEach(([x, z]) => wheel(x, 0.55, z, 0.55, 0.45)); for (let i = -1; i <= 1; i += 2) add(G.sph(0.14, 6, 5), M("#fff3a0", { emissive: col("#ffe060"), emissiveIntensity: 0.8 }), i * 0.55, 1.6, 2.0); }
     else if (carId === "toupie") { add(G.cyl(1.5, 1.6, 0.6, 14), mb, 0, 0.6, 0); const dome = add(new T.SphereGeometry(1.0, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, 0.9, 0.1); dome.scale.set(1, 0.9, 1.1); add(G.cyl(0.35, 0.35, 0.3, 8), white, 0, 1.0, -1.0); [[1.35, 1.0], [-1.35, 1.0], [1.35, -1.0], [-1.35, -1.0]].forEach(([x, z]) => wheel(x, 0.4, z, 0.4, 0.4)); }
@@ -852,7 +842,7 @@ void main(){
     // chute, la moto se couche et glisse, le pilote roule à côté puis revient
     const D = E("dn", dwn > 12 ? 1 : 0, dwn > 12 ? 9 : 6); if (D > 0.01) { if (!P.fs) { P.fs = sg || 1; P.ft0 = P.t; } const el = P.t - P.ft0; q.lean = lerp(q.lean, P.fs * 1.38, D); q.free = D; q.hang = 0; q.tuck = 0; q.foot = 0; q.wheel *= 1 - D; m.pose(q, dt); const g = m.rg; const fly = Math.sin(clamp(el / 0.42, 0, 1) * Math.PI) * 0.7, tum = 5.2 * (1 - Math.exp(-el * 2.2)); if (g.parent !== m.root) m.root.add(g); g.position.set(P.fs * 1.15 * D, (-0.62 + fly) * D, 1.9 * D * (1 - Math.exp(-el * 3))); g.rotation.set(D * 1.35, 0, P.fs * tum * D, "YXZ"); { const hy = m.D.hip[1] - 0.25; g.position.y += hy * 0.28 * D; } }
     else { if (P.fs) { P.fs = 0; } if (m.rg.parent !== m.chas) { m.chas.add(m.rg); m.rg.position.set(0, 0, 0); m.rg.rotation.set(0, 0, 0); } m.pose(q, dt); }
-    m.root.rotation.y = whp * -0.55; m.skin.visible = !(camMode === 2 && cid0(c) && !showroom && !lookBack && !podiumG && !tvOn); c.lean = L; c.knee = c.bk ? !!c.bk.kn : A > 0.75 && spd > 20 && !cross; if (c.shadow) c.shadow.scale.set(0.46 + A * 0.35, 0.62, 1);
+    m.root.rotation.y = whp * -0.55; m.skin.visible = !m.far && !(camMode === 2 && cid0(c) && !showroom && !lookBack && !podiumG && !tvOn); c.lean = L; c.knee = c.bk ? !!c.bk.kn : A > 0.75 && spd > 20 && !cross; if (c.shadow) c.shadow.scale.set(0.46 + A * 0.35, 0.62, 1);
   }
   // la caisse bouge sur ses ressorts pendant que les roues restent au sol
   function pisteBody(c) {
@@ -1032,18 +1022,25 @@ void main(){
   // ---------- boucle ----------
   let last = performance.now();
   function loop(now) { requestAnimationFrame(loop); PicuiteGL.frame(() => loopBody(now)); }
-  // en course, si l'ordinateur peine, l'image baisse un peu de définition par paliers pour rester fluide. Jamais en qualité haute, choisie exprès
-  let sharp = 1, slowT = 0, slowN = 0;
-  function setSharp(k) { if (k === sharp || !renderer) return; sharp = k; renderer.setPixelRatio(baseRatio() * k); View.resize(); }
-  const baseRatio = () => Math.min(window.devicePixelRatio || 1, View.quality === "high" ? 2 : 1.5);
+  // Le nombre de pixels calculés est plafonné, puis l'image est affinée. C'est ce qui pèse le plus sur une petite carte graphique.
+  // Si l'ordinateur peine quand même, on allège par petits paliers, du moins visible au plus visible. Voitures, murs, obstacles et boosts ne sont jamais touchés. Rien ne bouge en qualité haute, choisie exprès.
+  // r définition, d détails lointains, b halo, o ombres du décor
+  const CALM = [{ r: 1, d: 1, b: 1, o: 1 }, { r: 0.92, d: 1.6, b: 1, o: 1 }, { r: 0.84, d: 2.2, b: 1, o: 1 }, { r: 0.84, d: 2.2, b: 1, o: 0 }, { r: 0.75, d: 3, b: 1, o: 0 }, { r: 0.68, d: 3, b: 0, o: 0 }];
+  let sharp = 1, slowT = 0, slowN = 0, calm = 0, calmMs = 0, quick = 0, calmLock = false; const BUDGET = { high: 3.7e6, medium: 1.35e6, low: 1.0e6 };
+  const baseRatio = () => { const w = (host && host.clientWidth) || window.innerWidth, h = (host && host.clientHeight) || window.innerHeight; return Math.min(window.devicePixelRatio || 1, View.quality === "high" ? 2 : 1.5, Math.sqrt((BUDGET[View.quality] || 1.35e6) / Math.max(1, w * h))); };
+  function applyCalm(force) {
+    const q = CALM[calm]; View.detail = q.d * (View.quality === "low" ? 1.6 : 1); if (q.r !== sharp || force) { sharp = q.r; View.resize(); } if (bloom) bloom.enabled = !!q.b; const cast = !!q.o; if (View.decorShadow !== cast) { View.decorShadow = cast; if (group) group.traverse((o) => { if (o.isMesh && (o.castShadow || o.userData.cs)) { o.userData.cs = true; o.castShadow = cast; } }); }
+  }
+  View.decorShadow = true; View.detail = 1;
   function keepSmooth(ms) {
-    if (View.quality === "high") { if (sharp !== 1) setSharp(1); return; } if (ms > 180 || document.hidden) return; slowT += ms; slowN++; if (slowT < 2600) return; const avg = slowT / slowN; slowT = slowN = 0;
-    if (avg > 25 && sharp > 0.72) setSharp(sharp > 0.95 ? 0.86 : 0.72);
+    if (View.quality === "high") return; if (ms > 180 || document.hidden) return; slowT += ms; slowN++; if (slowT < 2200) return; const avg = slowT / slowN; slowT = slowN = 0;
+    if (avg > 20.5) { quick = 0; if (calmLock) return; if (calm === 0) calmMs = avg; if (calm === 3 && avg > calmMs * 0.93) { calm = 1; calmLock = true; applyCalm(); return; } if (calm < CALM.length - 1) { calm++; applyCalm(); } } // si trois paliers n'apportent rien, ce n'est pas l'image qui ralentit (économie d'énergie du navigateur par exemple), on la remet belle
+    else if (avg < 17.2 && calm) { if (++quick > 8) { quick = 0; calm--; applyCalm(); } } else quick = 0;
   }
   function loopBody(now) {
     const raw = now - last, dt = Math.min(0.05, raw / 1000); last = now; time += dt;
     if (!View.track || !renderer || View.paused) return;
-    if (View.track.piste) keepSmooth(raw);
+    if (followId && !showroom && !orbit) keepSmooth(raw);
     if (View.onFrame) View.onFrame(dt);
     const B = Track.BIOMES[View.track.biome], NAT = !!View.track.chemin;
     // rallye, l'ambiance change d'une zone à l'autre
@@ -1069,6 +1066,7 @@ void main(){
         if (c.landT > 0.95 && cid === followId) { shake = Math.max(shake, 0.12); [-1, 1].forEach((o) => puff(s.x - Math.cos(s.h) * o * 1.2, s.y + 0.25, s.z + Math.sin(s.h) * o * 1.2, "#d8d2c4", 3, 2.4, 0.4, 0.9)); }
       }
       if (c.label) { const d = camera.position.distanceTo(c.root.position); c.label.visible = d > 9 && d < 170; const sc = 2.6 + d * 0.02; c.label.scale.set(sc, sc * 0.25, 1); c.label.position.y = 3.1; }
+      if (c.setFar) c.setFar(!showroom && cid !== followId && camera.position.distanceTo(c.root.position) > 26 / Math.max(1, View.detail * 0.7));
       c.flame.visible = !!c.boost && !NAT; if (c.boost) { const k = 0.85 + Math.random() * 0.3; const mk0 = c.moto ? 0.42 : 1; c.flame.scale.set(k * mk0, k * mk0, (0.75 + Math.random() * 0.55) * (c.moto ? 0.6 : 1)); }
       c.spin += (c.speed || 0) * dt / 0.5; c.spin = c.spin % (Math.PI * 2); c.wheels.forEach((w) => { w.holder.rotation.x = c.spin; w.holder.rotation.y = w.front ? -(c.steer || 0) * 0.45 : 0; }); if (c.moto) motoPose(c, dt, PI3, NAT);
       if (c.shadow && PI3) { c.shadow.visible = c.root.visible && !c.air; if (c.v3) { c.shadow.position.set(s.x + c.v3.n.x * 0.045, s.y + c.v3.n.y * 0.045, s.z + c.v3.n.z * 0.045); c.shadow.quaternion.copy(c.root.quaternion).multiply(_qx); } }
@@ -1092,10 +1090,10 @@ void main(){
     if (sky) { sky.position.set(camera.position.x, 0, camera.position.z); if (cloudsG) cloudsG.rotation.y += dt * 0.004; }
     if (amb) { const A = amb.userData, a = amb.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + A.vy * dt, x = a.getX(i) + (Math.sin(time * 0.4 + i) * A.drift) * dt + A.drift * 0.4 * dt, z = a.getZ(i); if (y < 0) y += 36; if (y > 36) y -= 36; if (x > 45) x -= 90; if (x < -45) x += 90; a.setXYZ(i, x, y, z); } a.needsUpdate = true; amb.position.set(camera.position.x, camera.position.y - 14, camera.position.z); }
     const f = followId && View.cars[followId]; if (f) { sun.target.position.set(f.st.x, f.st.y, f.st.z); if (View.track.piste) sun.position.set(f.st.x + sunOff.x, f.st.y + sunOff.y, f.st.z + sunOff.z); else sun.position.set(f.st.x + 62, f.st.y + 72, f.st.z - 38); }
-    if (View.track.piste && window.ZoomPiste3D) ZoomPiste3D.update(camera, dt, time, View.moverClock ? View.moverClock() * 60 : null);
+    if (View.track.piste && window.ZoomPiste3D) { ZoomPiste3D.update(camera, dt, time, View.moverClock ? View.moverClock() * 60 : null); ZoomPiste3D.lod(camera, 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, canvasEl.height), View.detail); }
     updateCamera(dt);
     speedLinesUpdate(dt);
-    if (window.ZoomPBR) ZoomPBR.tick(now / 1000); PicuiteGL.frame(() => { if (composer && postOn) { const f2 = followId && View.cars[followId]; const kmh = f2 && !orbit && !showroom ? (f2.speed || 0) * 3.6 : 0; let amt = clamp((kmh - 150) / 140, 0, 1) * 0.9 + (f2 && f2.boost && kmh > 80 ? 0.22 : 0); if (NAT) amt *= 0.4; blurPass.uniforms.amount.value += (amt - blurPass.uniforms.amount.value) * Math.min(1, dt * 5); blurPass.enabled = blurPass.uniforms.amount.value > 0.02 && camMode !== 1; composer.render(dt); } else renderer.render(scene, camera); PicuiteGL.verify(renderer); });
+    if (window.ZoomPBR) ZoomPBR.tick(now / 1000); PicuiteGL.frame(() => { if (composer && postOn) { const f2 = followId && View.cars[followId]; const kmh = f2 && !orbit && !showroom ? (f2.speed || 0) * 3.6 : 0; let amt = clamp((kmh - 150) / 140, 0, 1) * 0.9 + (f2 && f2.boost && kmh > 80 ? 0.22 : 0); if (NAT) amt *= 0.4; blurA += (amt - blurA) * Math.min(1, dt * 5); finalPass.uniforms.amount.value = camMode !== 1 ? blurA : 0; composer.render(); } else renderer.render(scene, camera); PicuiteGL.verify(renderer); });
   }
   View.carState = (id) => (View.cars[id] ? View.cars[id].st : null);
   // ---------- garage et podium ----------
@@ -1115,6 +1113,7 @@ void main(){
       const e = list[k]; if (!e) return; const id = "pod" + k; const car = View.ensureCar(id, e.carId, e.hex, false, e.name); View.setCarState(id, { x: px, y: tr.y[i] + sp.hgt, z: pz, h, p: 0, a: 0, b: 0, speed: 0 }, true); car.hop = 1 - k * 0.25; });
   };
   View.podiumOff = function () { if (podiumG) { scene.remove(podiumG); podiumG = null; ["pod0", "pod1", "pod2"].forEach((id) => View.removeCar(id)); } };
+  View.dbg = () => ({ renderer, scene, camera, sun, group, draw() { if (composer && postOn) composer.render(); else renderer.render(scene, camera); }, get composer() { return composer; }, get bloom() { return bloom; }, get finalPass() { return finalPass; } });
   View.screenReady = () => !!View.track;
   window.ZoomView = View;
 })();
