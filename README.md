@@ -3664,6 +3664,47 @@ Deadlight
 - zoomalou/zoom-game.js, modifié.
 - Rien à supprimer.
 
+## Cent douzième mise à jour, Zoomalou, un rallye plus léger, des bords de route visibles et le mode Contact par défaut
+
+### Ce qui change
+
+- Mode course, les bas-côtés de sable, de gravier, d'herbe et de lave sont enfin visibles. Ils existaient pour la voiture, qui roulait dessus et freinait, mais rien n'était dessiné. Leurs faces étaient tournées vers le bas depuis la refonte des circuits. Ils sont maintenant bien dessinés et un peu plus clairs que la route.
+- Mode course, deux autres sols invisibles trouvés en cherchant le premier. Le sol des routes qui bougent, et les demi-tremplins posés sur une moitié de la route, qui portent maintenant des bandes jaunes et noires.
+- Rallye, le terrain existe en trois finesses. Le détail complet reste près de la voiture et baisse au loin.
+- Rallye, le sol caché sous la piste n'est plus calculé.
+- Rallye, chaque arbre est découpé au plus près de sa silhouette, au lieu d'un grand rectangle presque vide. Les arbres et les rochers hors de l'image ne sont plus envoyés à la carte graphique, et les arbres proches sont dessinés du plus près au plus loin.
+- Rallye, le feuillage et les rochers utilisent un filtrage d'image plus léger. En qualité Haute, les rochers gardent l'ancien.
+- Le mode Contact est choisi d'office dans les réglages du salon. Essence et Fantôme restent disponibles.
+
+### Mesuré
+
+- Temps de dessin d'une image en rallye, qualité moyenne, sur un ordinateur de test sans carte graphique. Forêt 453 à 361 millisecondes, campagne 317 à 268, montagne 350 à 289, neige 429 à 334. Ces chiffres servent à comparer deux versions, pas à deviner les images par seconde.
+- À huit voitures, forêt 495 à 388, campagne 368 à 308, falaise 364 à 324, neige 464 à 366.
+- Quantité de volumes à dessiner dans le pire moment, neige 394 000 à 198 000 triangles, campagne 327 000 à 152 000.
+- 120 circuits comparés point par point entre le sol de la voiture et le sol dessiné. Plus aucun bas-côté, sol mobile ou demi-tremplin invisible. Il reste parfois un point isolé, caché derrière le butoir jaune d'une fourche.
+- Une course entière en contact sur circuit et une en rallye contre quatre robots, sans erreur.
+- Les fichiers de conduite des voitures et des circuits sont identiques à la version précédente.
+
+### Non vérifié
+
+- La fluidité sur un vrai ordinateur avec une vraie carte graphique.
+- Une partie à plusieurs joueurs humains.
+
+### Libertés prises
+
+- Les deux autres sols invisibles n'étaient pas demandés. Je les ai corrigés car c'était le même défaut.
+- Le chargement d'un rallye peut prendre jusqu'à une demi-seconde de plus sur l'ordinateur de test, le temps de préparer les trois finesses et les silhouettes.
+
+### Ce qu'il faut déposer sur GitHub
+
+- README.md, modifié.
+- zoomalou/fichiers.json, modifié.
+- zoomalou/public/game/rules.js, modifié.
+- zoomalou/public/js/chemin3d.js, modifié.
+- zoomalou/public/js/mondes.js, modifié.
+- zoomalou/public/js/piste3d.js, modifié.
+- Rien à supprimer.
+
 ## Cent onzième mise à jour, l'affichage normal revient tout seul et Zoomalou demande beaucoup moins d'efforts
 
 ### Ce qui change

@@ -149,10 +149,20 @@
       if (H.FM[i] >= 0 && H.FM[i + 1] >= 0) { fork(tr, R, th, i, strip, st, H.FM[i]); continue; }
       if (a.c > 0.0005 || b.c > 0.0005) { tubeRow(tr, R, th, i, strip, st, zc); continue; }
       { const nc = Math.abs(H.TW[i]) > 0.004 || Math.abs(a.t[0] * b.t[2] - a.t[2] * b.t[0]) > 0.012 || (B && BLOC[B.k]) ? (Math.abs(H.TW[i]) > 0.012 ? 8 : 4) : 1; for (let q = 0; q < nc; q++) { const t0 = q / nc * 2 - 1, t1 = (q + 1) / nc * 2 - 1; strip(a, b, i, a.w * t0, a.w * t1, b.w * t0, b.w * t1, lift, lift, xg ? 0 : 2, zc, sf); } }
-      if (a.vw > 0.05 || b.vw > 0.05) [-1, 1].forEach((s) => { const o0 = [a.w * s, (a.w + a.vw) * s], o1 = [b.w * s, (b.w + b.vw) * s]; const P = s > 0 ? [pt(a, o0[1], -0.03), pt(b, o1[1], -0.03), pt(a, o0[0], -0.03), pt(b, o1[0], -0.03)] : [pt(a, o0[0], -0.03), pt(b, o1[0], -0.03), pt(a, o0[1], -0.03), pt(b, o1[1], -0.03)]; st.quad(...P, { c: th.verge || "#8f9aa2", l: th.vergeL == null ? L.roche : th.vergeL, s: 6, g: 0.05, e: th.vergeE || 0, uv: [o0[1] / 6, i / 3, o1[1] / 6, (i + 1) / 3, o0[0] / 6, i / 3, o1[0] / 6, (i + 1) / 3] }); });
+      if (a.vw > 0.05 || b.vw > 0.05) [-1, 1].forEach((s) => { const o0 = [a.w * s, (a.w + a.vw) * s], o1 = [b.w * s, (b.w + b.vw) * s]; const e = s > 0 ? [0, 1] : [1, 0], v0 = o0[e[0]], v1 = o1[e[0]], w0 = o0[e[1]], w1 = o1[e[1]]; const P = [pt(a, v0, -0.03), pt(b, v1, -0.03), pt(a, w0, -0.03), pt(b, w1, -0.03)]; // de gauche à droite, comme la route. Dans l'autre sens la face regarde vers le bas et le bas-côté est invisible
+        st.quad(...P, { c: th.verge || VERGE[tr.vergeK] || "#a39a8c", l: th.vergeL == null ? L.roche : th.vergeL, s: 6, g: 0.05, e: th.vergeE || (tr.vergeK === "lave" ? 0.12 : 0.04), uv: [v0 / 6, i / 3, v1 / 6, (i + 1) / 3, w0 / 6, i / 3, w1 / 6, (i + 1) / 3] }); });
       edges(tr, R, th, i, st, -a.w - a.vw, a.w + a.vw, -b.w - b.vw, b.w + b.vw, 0, 0, !(fl[i] & FL.NOWALL) || !!(fl[i] & FL.XING) && false, xg);
     }
-    flush(); joins(tr, R, th, st); st.at(null); const sg = st.mesh(uber()); group.add(sg); void dark; void slab; void rail; void q;
+    flush(); joins(tr, R, th, st); (tr.cuts || []).forEach((c) => ramp(tr, th, st, c)); st.at(null); const sg = st.mesh(uber()); group.add(sg); void dark; void slab; void rail; void q;
+  }
+  const VERGE = { gravier: "#b3a48c", herbe: "#7cc24e", sable: "#f0cf8c", lave: "#b04a24" }; // bas-côtés, une couleur claire qui se distingue de la route
+  // tremplin sur une moitié de la route. Il suit exactement la surface que la voiture touche
+  const _r = Piste.newFrame();
+  function ramp(tr, th, st, c) {
+    const H = tr.piste.H, at = (i, u) => { Piste.surface(tr, H, i, u, 0, _r); return [_r.px, _r.py, _r.pz]; }; const a = c.lip - c.len, z = c.lip + 0.98, N = Math.round((z - a) * 2), e = 0.03; const rows = []; for (let k = 0; k <= N; k++) { const i = a + (z - a) * k / N; rows.push([at(i, c.u0 + e), at(i, c.u1 - e), at(i, c.u0 - e), at(i, c.u1 + e)]); }
+    const both = (p, q, r, s, o) => { st.quad(p, q, r, s, o); st.quad(q, p, s, r, o); }; const jaune = "#ffcf33", noir = "#1c1c22"; st.at(tr.x[c.lip], tr.z[c.lip]);
+    for (let k = 0; k < N; k++) { const A = rows[k], B = rows[k + 1], o = { c: k % 2 ? noir : jaune, l: L.lisse, g: 0.35, e: k % 2 ? 0.02 : 0.22 + th.night * 0.6 }; st.quad(A[0], B[0], A[1], B[1], o); both(A[2], B[2], A[0], B[0], { c: jaune, l: L.lisse, g: 0.3, e: 0.12 + th.night * 0.4 }); both(A[3], B[3], A[1], B[1], { c: jaune, l: L.lisse, g: 0.3, e: 0.12 + th.night * 0.4 }); }
+    const Z = rows[N]; both(Z[2], Z[3], Z[0], Z[1], { c: noir, l: L.lisse, g: 0.3 });
   }
   // tranche de la route, dessous et barrières de chaque côté
   // only, 1 ou -1, ne dessine que ce côté là
